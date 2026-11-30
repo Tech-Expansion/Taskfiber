@@ -1,0 +1,666 @@
+{
+ "title": "Rate assistant answers",
+ "source": "Written for the TaskFiber demo (no third-party text).",
+ "items": [
+  {
+   "payload": {
+    "prompt": "What is 17 × 23?",
+    "responseA": "17 × 23 = 381.",
+    "responseB": "17 × 23 = 391."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 48 × 12?",
+    "responseA": "48 × 12 = 576.",
+    "responseB": "48 × 12 = 588."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is 125 × 8?",
+    "responseA": "125 × 8 = 900.",
+    "responseB": "125 × 8 = 1000."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 19 × 19?",
+    "responseA": "19 × 19 = 381.",
+    "responseB": "19 × 19 = 361."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 64 × 15?",
+    "responseA": "64 × 15 = 896.",
+    "responseB": "64 × 15 = 960."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 33 × 27?",
+    "responseA": "33 × 27 = 900.",
+    "responseB": "33 × 27 = 891."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 250 × 4?",
+    "responseA": "250 × 4 = 1100.",
+    "responseB": "250 × 4 = 1000."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 72 × 11?",
+    "responseA": "72 × 11 = 781.",
+    "responseB": "72 × 11 = 792."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 14 × 16?",
+    "responseA": "14 × 16 = 234.",
+    "responseB": "14 × 16 = 224."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is 99 × 7?",
+    "responseA": "99 × 7 = 693.",
+    "responseB": "99 × 7 = 686."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Australia?",
+    "responseA": "The capital of Australia is Sydney.",
+    "responseB": "The capital of Australia is Canberra."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Canada?",
+    "responseA": "The capital of Canada is Ottawa.",
+    "responseB": "The capital of Canada is Toronto."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Japan?",
+    "responseA": "The capital of Japan is Tokyo.",
+    "responseB": "The capital of Japan is Osaka."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Brazil?",
+    "responseA": "The capital of Brazil is Brasília.",
+    "responseB": "The capital of Brazil is Rio de Janeiro."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Turkey?",
+    "responseA": "The capital of Turkey is Istanbul.",
+    "responseB": "The capital of Turkey is Ankara."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Vietnam?",
+    "responseA": "The capital of Vietnam is Ho Chi Minh City.",
+    "responseB": "The capital of Vietnam is Hanoi."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Nigeria?",
+    "responseA": "The capital of Nigeria is Abuja.",
+    "responseB": "The capital of Nigeria is Lagos."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Switzerland?",
+    "responseA": "The capital of Switzerland is Bern.",
+    "responseB": "The capital of Switzerland is Zurich."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of Morocco?",
+    "responseA": "The capital of Morocco is Casablanca.",
+    "responseB": "The capital of Morocco is Rabat."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the capital of New Zealand?",
+    "responseA": "The capital of New Zealand is Wellington.",
+    "responseB": "The capital of New Zealand is Auckland."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many centimeters are in 2.5 meters?",
+    "responseA": "2.5 meters is 25 centimeters.",
+    "responseB": "2.5 meters is 250 centimeters."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "How many minutes are in 3 hours?",
+    "responseA": "3 hours is 180 minutes.",
+    "responseB": "3 hours is 300 minutes."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many grams are in 1.2 kilograms?",
+    "responseA": "1.2 kilograms is 1,200 grams.",
+    "responseB": "1.2 kilograms is 120 grams."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many seconds are in 5 minutes?",
+    "responseA": "5 minutes is 300 seconds.",
+    "responseB": "5 minutes is 500 seconds."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many milliliters are in 0.75 liters?",
+    "responseA": "0.75 liters is 750 milliliters.",
+    "responseB": "0.75 liters is 75 milliliters."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many days are in a leap year?",
+    "responseA": "A leap year has 366 days.",
+    "responseB": "A leap year has 365 days."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many bytes are in a kilobyte, in the decimal (SI) definition?",
+    "responseA": "In the SI definition, a kilobyte is 1,000 bytes.",
+    "responseB": "In the SI definition, a kilobyte is 100 bytes."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is 25% of 80?",
+    "responseA": "25% of 80 is 25.",
+    "responseB": "25% of 80 is 20."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the chemical symbol for gold?",
+    "responseA": "The chemical symbol for gold is Ag.",
+    "responseB": "The chemical symbol for gold is Au."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Which planet is closest to the Sun?",
+    "responseA": "Venus is the planet closest to the Sun.",
+    "responseB": "Mercury is the planet closest to the Sun."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "How many legs does a spider have?",
+    "responseA": "Spiders have six legs.",
+    "responseB": "Spiders have eight legs."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "At sea level, at what temperature does water boil in Celsius?",
+    "responseA": "At sea level, water boils at 100 °C.",
+    "responseB": "At sea level, water boils at 90 °C."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the largest ocean on Earth?",
+    "responseA": "The Pacific Ocean is the largest ocean on Earth.",
+    "responseB": "The Atlantic Ocean is the largest ocean on Earth."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Who wrote \"Pride and Prejudice\"?",
+    "responseA": "\"Pride and Prejudice\" was written by Charlotte Brontë.",
+    "responseB": "\"Pride and Prejudice\" was written by Jane Austen."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What gas do plants take in for photosynthesis?",
+    "responseA": "Plants take in carbon dioxide for photosynthesis.",
+    "responseB": "Plants take in oxygen for photosynthesis and release carbon dioxide."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many sides does a hexagon have?",
+    "responseA": "A hexagon has six sides.",
+    "responseB": "A hexagon has eight sides."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the freezing point of water in Fahrenheit?",
+    "responseA": "Water freezes at 32 °F.",
+    "responseB": "Water freezes at 0 °F."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Which is the smallest prime number?",
+    "responseA": "The smallest prime number is 2.",
+    "responseB": "The smallest prime number is 1."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "In which continent is Kenya?",
+    "responseA": "Kenya is in South America.",
+    "responseB": "Kenya is in Africa."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is the square root of 144?",
+    "responseA": "The square root of 144 is 12.",
+    "responseB": "The square root of 144 is 14."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How many bits are in a byte?",
+    "responseA": "A byte has 16 bits.",
+    "responseB": "A byte has 8 bits."
+   },
+   "goldAnswer": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Which organ pumps blood through the human body?",
+    "responseA": "The heart pumps blood through the body.",
+    "responseB": "The liver pumps blood through the body."
+   },
+   "goldAnswer": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain what a payment channel is in one sentence.",
+    "responseA": "A payment channel lets two parties lock funds on chain once and then exchange many instant off-chain payments, settling the final balance on chain only when they close it.",
+    "responseB": "A payment channel is a way to pay people using a blockchain."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Write a polite reminder to a colleague whose report is two days late.",
+    "responseA": "Sam, the report is late. Send it today.",
+    "responseB": "Hi Sam, a quick reminder about the Q3 report that was due on Tuesday. Could you let me know when you expect to send it? Happy to help if anything is blocking you."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Give me three tips to sleep better.",
+    "responseA": "1. Keep a regular sleep schedule, even on weekends. 2. Avoid screens and caffeine in the hour before bed. 3. Keep your bedroom dark, quiet and cool.",
+    "responseB": "Sleep more, relax, and don't worry about it."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the difference between a list and a tuple in Python?",
+    "responseA": "Lists use square brackets and tuples use round brackets. Otherwise they are the same.",
+    "responseB": "Lists are mutable, so you can change their elements; tuples are immutable. Tuples can be used as dictionary keys and are slightly faster, while lists suit collections that change."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Summarize the plot of Romeo and Juliet in two sentences.",
+    "responseA": "Romeo and Juliet is a famous play by Shakespeare about love. It is very sad and many people have read it.",
+    "responseB": "Two young lovers from feuding families in Verona marry in secret. A chain of misunderstandings leads both to take their own lives, which finally reconciles their families."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "How do I center a div horizontally and vertically with CSS?",
+    "responseA": "Use `margin: auto` on the div; that centers it both ways in all cases.",
+    "responseB": "Give the parent `display: flex; justify-content: center; align-items: center;` (and a height). Or use `display: grid; place-items: center;` on the parent."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Suggest a name for a bakery that sells sourdough.",
+    "responseA": "\"Rise & Crust\": short, memorable, and it hints at slow-fermented bread.",
+    "responseB": "\"Bread Shop Number One\"."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Why is the sky blue?",
+    "responseA": "Because it reflects the color of the oceans.",
+    "responseB": "Sunlight scatters off air molecules, and shorter blue wavelengths scatter much more than red ones (Rayleigh scattering), so blue light reaches our eyes from all directions of the sky."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Translate 'Where is the train station?' into Spanish.",
+    "responseA": "¿Dónde está la estación de tren?",
+    "responseB": "¿Dónde es el tren estación?"
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Is it safe to give my dog chocolate?",
+    "responseA": "A small piece is fine for most dogs, they usually like it.",
+    "responseB": "No. Chocolate contains theobromine, which is toxic to dogs; dark chocolate is the most dangerous. If your dog ate some, call a vet."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Write a haiku about rain.",
+    "responseA": "Rain is falling down, it is wet and very cold, I do not like rain.",
+    "responseB": "Soft rain on the roof / the gutter hums a low tune / the street smells of earth"
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "How can I reduce my monthly grocery bill?",
+    "responseA": "Just buy less food.",
+    "responseB": "Plan meals for the week, shop with a list, buy staples in bulk, cook at home more, and compare unit prices rather than package prices."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What does HTTP status 404 mean?",
+    "responseA": "404 Not Found: the server is reachable but has nothing at the requested URL.",
+    "responseB": "404 means the server crashed."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Recommend a beginner-friendly programming language and say why.",
+    "responseA": "Python: readable syntax, a huge standard library, and plenty of beginner tutorials, so you get results quickly.",
+    "responseB": "Assembly, because you learn how computers really work."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain compound interest to a teenager.",
+    "responseA": "Compound interest is when interest is compounded on the principal over the compounding period at the annual rate.",
+    "responseB": "When you save money, the bank pays you interest. Next year you earn interest on your savings and on last year's interest, so your money grows faster and faster over time."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "My laptop is running slowly. What should I check first?",
+    "responseA": "Buy a new laptop; old ones always get slow.",
+    "responseB": "Check which programs use the most CPU and memory (Task Manager or Activity Monitor), close what you don't need, make sure the disk is not almost full, and restart if it has been on for days."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Write a subject line for an email announcing a team offsite.",
+    "responseA": "Important!!! Please read this email about something",
+    "responseB": "Save the date: team offsite on 12 March"
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What should I pack for a two-day hiking trip?",
+    "responseA": "Some snacks and your phone.",
+    "responseB": "Water and a way to purify it, food, layers including a rain jacket, a map, a headlamp, a first-aid kit, sun protection, and a shelter or sleeping gear for the night."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Give an example of a SQL query that counts rows per category.",
+    "responseA": "SELECT COUNT(category) FROM products;",
+    "responseB": "SELECT category, COUNT(*) AS n FROM products GROUP BY category;"
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "How do vaccines work?",
+    "responseA": "Vaccines kill all the viruses in your body immediately.",
+    "responseB": "They show the immune system a harmless piece or weakened form of a pathogen, so it learns to recognize it and can respond quickly if the real infection comes."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Rewrite this sentence more clearly: 'The meeting which was planned for the purpose of discussing the budget has been moved.'",
+    "responseA": "The budget meeting has been moved.",
+    "responseB": "The meeting, which was planned, for the budget, purpose, has been moved."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Is 0.1 + 0.2 equal to 0.3 in JavaScript?",
+    "responseA": "Yes, JavaScript always adds decimals exactly.",
+    "responseB": "Not exactly: 0.1 + 0.2 gives 0.30000000000000004 because of binary floating point. Compare with a small tolerance instead."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What is a good way to start learning to draw?",
+    "responseA": "Only draw from imagination; references are cheating.",
+    "responseB": "Draw a little every day from real objects, start with simple shapes and shading, and copy studies from artists you like."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain what an API is to a non-technical person.",
+    "responseA": "An API is like a restaurant menu for software: it lists what one program can ask another to do, and how to ask, without needing to know how the kitchen works.",
+    "responseB": "An API is an application programming interface used by developers."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What are the benefits of walking every day?",
+    "responseA": "Better heart health, stronger muscles and bones, improved mood, and help with weight control, all with little risk of injury.",
+    "responseB": "Walking is good."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How do I politely decline a meeting invitation?",
+    "responseA": "Just don't reply.",
+    "responseB": "Thank them for the invite, say you can't attend, and offer an alternative: \"Thanks for including me. I can't make Thursday; could you share the notes, or can we find 15 minutes next week?\""
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Why do we have leap years?",
+    "responseA": "A year is about 365.24 days long, so adding a day every four years (with some century exceptions) keeps the calendar aligned with the seasons.",
+    "responseB": "To make February longer for fun."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Give a short tip for writing clear code.",
+    "responseA": "Name things for what they mean in the domain, and keep each function doing one thing.",
+    "responseB": "Use short variable names like a, b, c to save typing."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the boiling point of water on Mount Everest, roughly?",
+    "responseA": "Exactly 100 °C, the same as everywhere.",
+    "responseB": "About 70 °C, because the air pressure is roughly a third of that at sea level."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Describe a cat in one sentence for a children's book.",
+    "responseA": "A cat is a soft, curious friend with whiskers that twitch and a tail that curls like a question mark.",
+    "responseB": "Cats are animals of the family Felidae."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Should I store passwords in plain text in my database?",
+    "responseA": "No. Store a slow, salted hash (for example bcrypt, scrypt or Argon2) so a leaked database does not reveal the passwords.",
+    "responseB": "Yes, it makes password resets easier."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "What is the main idea of supply and demand?",
+    "responseA": "Things are expensive because shops want more money.",
+    "responseB": "Prices move toward the point where the quantity people want to buy equals the quantity sellers want to sell; scarcity raises prices and surplus lowers them."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Suggest a weekend activity for a rainy day.",
+    "responseA": "Visit a museum or a library, try a new recipe, or start a jigsaw puzzle with friends.",
+    "responseB": "Go to the beach."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "How can a small team keep track of tasks?",
+    "responseA": "Everyone should remember their own tasks.",
+    "responseB": "Use a shared board with columns like To do, Doing and Done, give every task one owner, and review it in a short weekly meeting."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "What does 'latency' mean in networking?",
+    "responseA": "The amount of data a network can carry.",
+    "responseB": "The time it takes for data to travel from one point to another, usually measured in milliseconds."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Write a one-line product description for a reusable water bottle.",
+    "responseA": "Keeps drinks cold for 24 hours, fits every cup holder, and replaces hundreds of plastic bottles.",
+    "responseB": "It is a bottle for water that you can use again."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  }
+ ]
+}

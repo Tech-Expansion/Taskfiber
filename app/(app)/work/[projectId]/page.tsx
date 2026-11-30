@@ -1,0 +1,309 @@
+"use client";
+
+import Link from "next/link";
+import { use, useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { AccountGate } from "~/components/app/account-gate";
+import { Btn, CopyValue, Display, Dot, Eyebrow, Notice, Panel, Spinner, Tag, usePoll } from "~/components/app/kit";
+import { NodePanel } from "~/components/node/node-panel";
+import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
+import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { api, errorText } from "~/lib/api";
+import { ckb, pct, short } from "~/lib/format";
+
+interface Qualification {
+  id: string;
+  items: ShownItem[];
+  submitted: boolean;
+  result: { passed: boolean; correct: number; total: number } | null;
+}
+
+interface Batch {
+  id: string;
+  projectId: string;
+  status: "open" | "passed" | "failed" | "expired";
+  expiresAt: number;
+  items: ShownItem[];
+}
+
+interface BatchResult {
+  batchId: string;
+  status: "passed" | "failed";
+  failure: "gold_miss" | "low_accuracy" | null;
+  goldCorrect: number;
+  goldTotal: number;
+  accuracy: number;
+  tier: "high" | "medium" | "blocked";
+  blocked: boolean;
+  payout: { id: string; amount: string } | null;
+  submittedAt: number;
+}
+
+export default function ProjectWorkPage({ params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = use(params);
+  return (
+    <AccountGate role="worker">
+      <ProjectWork projectId={projectId} />
+    </AccountGate>
+  );
+}
+
+function ProjectWork({ projectId }: { projectId: string }) {
+  const projects = usePoll(() => api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects), 10_000);
+  const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 2_000);
+  const project = projects.data?.find((p) => p.id === projectId) ?? null;
+  const [qualification, setQualification] = useState<Qualification | null>(null);
+  const [batch, setBatch] = useState<Batch | null>(null);
+  const [result, setResult] = useState<BatchResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+
+  const status = project?.standing.status;
+
+  useEffect(() => {
+    if (status === "qualifying" && !qualification) {
+      void api<{ qualification: Qualification | null }>(`/api/work/projects/${projectId}/qualification`).then((r) => setQualification(r.qualification));
+    }
+  }, [status, qualification, projectId]);
+
+  const startQualification = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ qualification: Qualification }>(`/api/work/projects/${projectId}/qualification`, { method: "POST" });
+      setQualification(r.qualification);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitQualification = async (answers: Answer[]) => {
+    setBusy(true);
+    try {
+      const r = await api<{ result: { passed: boolean; correct: number; total: number; accuracy: number } }>(`/api/work/projects/${projectId}/qualification/submit`, {
+        body: { answers: Object.fromEntries(answers.map((a) => [a.itemId, a.value])) },
+      });
+      setQualification((q) => (q ? { ...q, submitted: true, result: r.result } : q));
+      projects.reload();
+      if (r.result.passed) toast.success(`Qualified: ${r.result.correct}/${r.result.total}. Your payout channel is being set up.`);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextBatch = useCallback(async () => {
+    setBusy(true);
+    setRefusal(null);
+    setResult(null);
+    try {
+      const r = await api<{ batch: Batch }>(`/api/work/projects/${projectId}/batch`, { method: "POST" });
+      setBatch(r.batch);
+    } catch (e) {
+      setRefusal(errorText(e));
+      setBatch(null);
+    } finally {
+      setBusy(false);
+    }
+  }, [projectId]);
+
+  const submitBatch = async (answers: Answer[]) => {
+    if (!batch) return;
+    setBusy(true);
+    try {
+      const r = await api<{ result: Omit<BatchResult, "submittedAt"> }>(`/api/work/batches/${batch.id}/submit`, { body: { answers } });
+      setResult({ ...r.result, submittedAt: Date.now() });
+      setBatch(null);
+      projects.reload();
+      earnings.reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!projects.data) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (!project) {
+    return (
+      <div className="py-16">
+        <Notice tone="warn">This project is not open for work. <Link className="underline" href="/work">Back to projects</Link></Notice>
+      </div>
+    );
+  }
+
+  let main: React.ReactNode;
+  if (result) main = <BatchResultView result={result} earnings={earnings.data} onNext={nextBatch} busy={busy} />;
+  else if (batch)
+    main = (
+      <Labeler
+        key={batch.id}
+        items={batch.items}
+        taskType={project.taskType}
+        labelSet={project.labelSet}
+        instructions={project.instructions}
+        heading={`Batch ${short(batch.id.replace(/^bat_/, ""), 4, 0).replace("…", "")} · ${batch.items.length} items · 2 are hidden checks`}
+        submitLabel="Submit batch"
+        busy={busy}
+        onSubmit={submitBatch}
+      />
+    );
+  else if (status === "none")
+    main = (
+      <div className="space-y-6 tf-in">
+        <Eyebrow>02 / Qualification</Eyebrow>
+        <Display className="text-6xl md:text-7xl">PROVE IT ONCE</Display>
+        <p className="max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+          Ten items with known answers. Get at least 8 right to unlock paid batches. 9 or 10 makes you a high-trust worker: your
+          labels count on their own, with a 20% random audit.
+        </p>
+        <Panel label="Instructions">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">{project.instructions}</p>
+        </Panel>
+        <Btn tone="primary" size="lg" onClick={() => void startQualification()} disabled={busy} chevron>
+          Start qualification
+        </Btn>
+      </div>
+    );
+  else if (status === "qualifying" && qualification && !qualification.submitted)
+    main = (
+      <Labeler
+        items={qualification.items}
+        taskType={project.taskType}
+        labelSet={project.labelSet}
+        instructions={project.instructions}
+        heading="Qualification · 10 items · 8 to pass"
+        submitLabel="Submit test"
+        busy={busy}
+        onSubmit={submitQualification}
+      />
+    );
+  else if (status === "failed")
+    main = (
+      <Notice tone="error" title="Not qualified">
+        You scored below 8/10 on this project's qualification test. Each worker gets one attempt per project.
+      </Notice>
+    );
+  else if (status === "blocked")
+    main = (
+      <Notice tone="error" title="Blocked on this project">
+        Your accuracy on hidden check items fell to {pct(project.standing.accuracy)}, below the 80% minimum. Batches you were
+        already paid for stay paid.
+      </Notice>
+    );
+  else if (status === "active")
+    main = (
+      <div className="space-y-6 tf-in">
+        <Eyebrow>03 / Batches</Eyebrow>
+        <Display className="text-6xl md:text-7xl">READY FOR A BATCH</Display>
+        <div className="flex flex-wrap gap-2">
+          <Tag tone="ok">accuracy {pct(project.standing.accuracy)}</Tag>
+          {project.standing.tier && <Tag>{project.standing.tier} trust</Tag>}
+          <Tag>{project.itemsForYou} items left for you</Tag>
+          <Tag>{ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} CKB per full batch</Tag>
+        </div>
+        {refusal && <Notice tone="warn">{refusal}</Notice>}
+        <Btn tone="primary" size="lg" onClick={() => void nextBatch()} disabled={busy} chevron>
+          {project.openBatchId ? "Continue your batch" : "Get a batch"}
+        </Btn>
+      </div>
+    );
+  else
+    main = (
+      <div className="flex min-h-[30vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="min-w-0">
+        <Link href="/work" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
+          ← Projects
+        </Link>
+        <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-border/40 pb-4">
+          <div className="font-display text-3xl">{project.title}</div>
+          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+            <Dot tone={STANDING[project.standing.status].tone} />
+            {STANDING[project.standing.status].text}
+          </span>
+        </div>
+        {main}
+      </div>
+      <aside className="space-y-4">
+        <NodePanel purpose="worker" compact />
+        <EarningsPanel data={earnings.data} />
+        <PayoutSetupPanel qualified={status === "active" || status === "blocked"} />
+      </aside>
+    </div>
+  );
+}
+
+function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResult; earnings: EarningsData | null; onNext: () => void; busy: boolean }) {
+  const payout = result.payout ? earnings?.transfers.find((t) => t.id === result.payout!.id) : null;
+  const paid = payout?.status === "paid";
+  const [paidIn, setPaidIn] = useState<number | null>(null);
+  useEffect(() => {
+    if (paid && paidIn === null) setPaidIn(Date.now() - result.submittedAt);
+  }, [paid, paidIn, result.submittedAt]);
+
+  if (result.status === "failed") {
+    return (
+      <div className="space-y-6 tf-in">
+        <Eyebrow>Batch result</Eyebrow>
+        <Display className="text-7xl text-destructive md:text-8xl">NOT PAID</Display>
+        <p className="max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+          {result.failure === "low_accuracy"
+            ? `Your accuracy on hidden check items is now ${pct(result.accuracy)}, below the 80% minimum. You are blocked on this project.`
+            : `${result.goldCorrect} of ${result.goldTotal} hidden check items were right; a batch is paid only when all are. Your accuracy is ${pct(result.accuracy)}.`}
+        </p>
+        {!result.blocked && (
+          <Btn tone="outline" onClick={onNext} disabled={busy} chevron>
+            Next batch
+          </Btn>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-6 tf-in">
+      <Eyebrow>Batch result · checks {result.goldCorrect}/{result.goldTotal} · accuracy {pct(result.accuracy)}</Eyebrow>
+      <Display className={paid ? "text-7xl text-accent md:text-9xl" : "text-7xl md:text-9xl"}>
+        {paid ? `PAID ${ckb(result.payout?.amount, 4)} CKB` : "PASSED"}
+      </Display>
+      <Panel label="Fiber payout">
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 font-mono text-xs">
+            <Dot tone={payout ? TRANSFER_TEXT[payout.status].tone : "busy"} />
+            {payout ? TRANSFER_TEXT[payout.status].text : "Creating your payout"}
+            {paidIn !== null && <span className="text-muted-foreground">· {(paidIn / 1000).toFixed(1)} s after you submitted</span>}
+          </div>
+          {payout?.lastError && !paid && <p className="font-mono text-[11px] text-muted-foreground">{payout.lastError}</p>}
+          {payout?.paymentHash && (
+            <div className="grid gap-1">
+              <Eyebrow tone="muted">Payment hash</Eyebrow>
+              <CopyValue value={payout.paymentHash} />
+            </div>
+          )}
+          {payout?.preimage && (
+            <div className="grid gap-1">
+              <Eyebrow tone="muted">Preimage (your receipt)</Eyebrow>
+              <CopyValue value={payout.preimage} />
+            </div>
+          )}
+        </div>
+      </Panel>
+      <Btn tone="primary" onClick={onNext} disabled={busy} chevron>
+        Next batch
+      </Btn>
+    </div>
+  );
+}

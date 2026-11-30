@@ -1,0 +1,419 @@
+"use client";
+
+import Link from "next/link";
+import { use, useState } from "react";
+import { toast } from "sonner";
+import { AccountGate } from "~/components/app/account-gate";
+import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, usePoll, type DotTone } from "~/components/app/kit";
+import { NodePanel } from "~/components/node/node-panel";
+import { useFiberNode } from "~/components/node/node-provider";
+import { Qr } from "~/components/requester/qr";
+import { api, errorText } from "~/lib/api";
+import { ago, ckb, pct, short } from "~/lib/format";
+
+interface Dashboard {
+  project: { id: string; title: string; taskType: "pairwise" | "image"; labelSet: string[]; status: "funding" | "active" | "closing" | "closed"; price: string; instructions: string };
+  counts: { items: number; gold: number; open: number; final: number; needsReview: number; released: number; labelsValid: number; labelsPaid: number };
+  escrow: { funded: string; reserved: string; rewards: string; fees: string; refunded: string; available: string };
+  estimate: { expectedLabels: number; labels: string; goldOverhead: string; rewards: string; fee: string; total: string };
+  workers: { qualifying: number; active: number; blocked: number; failed: number };
+  batches: { open: number; passed: number; failed: number; expired: number };
+  fundings: { id: string; invoice: string; amount: string; expiresAt: number; status: "open" | "paid" | "expired" }[];
+  payouts: { paid: number; pending: number };
+}
+
+interface ResultRow {
+  itemId: string;
+  seq: number;
+  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string };
+  state: "final" | "needs_review";
+  finalLabel: string | null;
+  agreement: string | null;
+  confidence: number | null;
+  labels?: { worker: string; value: string }[];
+}
+
+interface ProjectData {
+  dashboard: Dashboard;
+  review: ResultRow[];
+  events: { id: number; at: number; level: string; kind: string; data: string | null }[];
+  refunds: { id: string; amount: string; status: string; paymentHash: string | null; preimage: string | null; lastError: string | null; paidAt: number | null }[];
+}
+
+const STATUS: Record<Dashboard["project"]["status"], { text: string; tone: DotTone }> = {
+  funding: { text: "Waiting for funding", tone: "warn" },
+  active: { text: "Live", tone: "ok" },
+  closing: { text: "Closing · refund on its way", tone: "busy" },
+  closed: { text: "Closed", tone: "idle" },
+};
+
+export default function ProjectDashboardPage({ params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = use(params);
+  return (
+    <AccountGate role="requester">
+      <ProjectDashboard projectId={projectId} />
+    </AccountGate>
+  );
+}
+
+function ProjectDashboard({ projectId }: { projectId: string }) {
+  const { data, error, reload } = usePoll(() => api<ProjectData>(`/api/projects/${projectId}`), 3_000, [projectId]);
+  const results = usePoll(() => api<{ results: ResultRow[] }>(`/api/projects/${projectId}/results`).then((r) => r.results), 6_000, [projectId]);
+  if (error && !data) return <Notice tone="error">{error}</Notice>;
+  if (!data)
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  const d = data.dashboard;
+  const p = d.project;
+  const spent = BigInt(d.escrow.rewards) + BigInt(d.escrow.fees);
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link href="/requester" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
+          ← Projects
+        </Link>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-border/40 pb-5">
+          <div>
+            <Eyebrow>{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"} · {ckb(p.price, 4)} CKB per label</Eyebrow>
+            <Display className="mt-2 text-5xl md:text-7xl">{p.title}</Display>
+          </div>
+          <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
+        </div>
+      </div>
+
+      {p.status === "funding" && <FundingPanel d={d} onChange={reload} />}
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <Panel label="Results released">
+          <Stat label="Paid & verified" value={`${d.counts.released}/${d.counts.items}`} accent sub={`${d.counts.final} final · ${d.counts.needsReview} need review`} />
+          <Bar className="mt-4" value={d.counts.released} max={d.counts.items} />
+        </Panel>
+        <Panel label="Labels">
+          <Stat label="Paid to workers" value={d.counts.labelsPaid} sub={`${d.payouts.paid} payouts · ${d.payouts.pending} on the way`} />
+        </Panel>
+        <Panel label="Workers">
+          <Stat label="Qualified" value={d.workers.active} sub={`${d.workers.blocked} blocked · ${d.workers.failed} failed test`} />
+        </Panel>
+        <Panel label="Budget · CKB">
+          <Stat label="Spent / funded" value={`${ckb(spent, 2)}`} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} available · ${ckb(d.escrow.reserved, 2)} reserved`} />
+          <Bar className="mt-4" value={Number(spent)} max={Number(BigInt(d.escrow.funded) || 1n)} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-6">
+          <Panel
+            label="Released results · paid first, released after"
+            right={
+              <span className="flex gap-3 font-mono text-[10px] uppercase tracking-widest">
+                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
+                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
+                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
+              </span>
+            }
+          >
+            {!results.data?.length ? (
+              <p className="font-mono text-[11px] text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>
+            ) : (
+              <div className="max-h-[480px] overflow-auto">
+                <table className="w-full font-mono text-[11px]">
+                  <thead className="sticky top-0 bg-card text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-2 py-2">#</th>
+                      <th className="px-2 py-2">Item</th>
+                      <th className="px-2 py-2">Label</th>
+                      <th className="px-2 py-2">Agreement</th>
+                      <th className="px-2 py-2 text-right">Conf.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.data.slice(0, 200).map((r) => (
+                      <tr key={r.itemId} className="border-t border-border/30">
+                        <td className="px-2 py-1.5 text-muted-foreground">{r.seq + 1}</td>
+                        <td className="max-w-[280px] truncate px-2 py-1.5">
+                          {r.payload.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={r.payload.image} alt="" className="h-9 w-auto" />
+                          ) : (
+                            r.payload.prompt
+                          )}
+                        </td>
+                        <td className="px-2 py-1.5 text-accent">{r.finalLabel ?? "—"}</td>
+                        <td className="px-2 py-1.5">{r.agreement}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{r.confidence === null ? "—" : pct(r.confidence)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+          {data.review.length > 0 && <ReviewPanel rows={data.review} labelSet={p.labelSet} onDone={reload} />}
+          <Panel label="Activity">
+            <ul className="max-h-80 space-y-1.5 overflow-auto font-mono text-[11px]">
+              {data.events.map((e) => (
+                <li key={e.id} className="flex gap-3">
+                  <span className="w-16 shrink-0 text-muted-foreground">{ago(e.at)}</span>
+                  <Dot tone={e.level === "error" ? "bad" : e.level === "warn" ? "warn" : e.kind.endsWith(".paid") ? "ok" : "idle"} />
+                  <span className="truncate">{describe(e)}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
+        <aside className="space-y-4">
+          <NodePanel purpose="requester" compact />
+          {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
+          <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
+          <Panel label="Escrow">
+            <div className="space-y-1.5 font-mono text-[11px]">
+              {(
+                [
+                  ["Funded", d.escrow.funded],
+                  ["Worker rewards", d.escrow.rewards],
+                  ["Platform fee", d.escrow.fees],
+                  ["Reserved for open batches", d.escrow.reserved],
+                  ["Refunded", d.escrow.refunded],
+                  ["Available", d.escrow.available],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k} className="flex justify-between">
+                  <span className="text-muted-foreground">{k}</span>
+                  <span className="tabular">{ckb(v, 4)}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-foreground">
+              Custodial: your unspent budget sits in TaskFiber's channel until it is spent or refunded. Worker pay never does.
+            </p>
+          </Panel>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function describe(e: { kind: string; data: string | null }): string {
+  const d = e.data ? (JSON.parse(e.data) as Record<string, unknown>) : {};
+  switch (e.kind) {
+    case "funding.paid":
+      return `Funded ${ckb(String(d.amount ?? 0), 4)} CKB over Fiber`;
+    case "batch.issued":
+      return `Batch issued (${d.real} items + ${d.gold} hidden checks)`;
+    case "batch.passed":
+      return `Batch passed · accuracy ${pct(Number(d.accuracy))}`;
+    case "batch.failed":
+      return `Batch not paid: ${d.failure === "low_accuracy" ? "accuracy below 80%" : "a hidden check was wrong"}`;
+    case "payout.paid":
+      return `Worker paid ${ckb(String(d.amount ?? 0), 4)} CKB · ${short(String(d.paymentHash ?? ""), 6, 4)}`;
+    case "worker.blocked":
+      return `A worker was blocked (accuracy ${pct(Number(d.accuracy))})`;
+    case "worker.audit_miss":
+      return "An audit disagreed with a high-trust label";
+    case "refund.paid":
+      return `Refunded ${ckb(String(d.amount ?? 0), 4)} CKB over Fiber`;
+    case "item.needs_review":
+      return "An item needs your review (three different labels)";
+    default:
+      return e.kind.replace(/[._]/g, " ");
+  }
+}
+
+/** Funding: from the requester's own browser node (grant → channel → pay), or from any Fiber node by invoice. */
+function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
+  const n = useFiberNode();
+  const [invoice, setInvoice] = useState<{ invoice: string; amount: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const setup = n.setup[`requester:${d.project.id}`];
+
+  const getInvoice = async () => {
+    const r = await api<{ funding: { invoice: string; amount: string } }>(`/api/projects/${d.project.id}/funding`, { body: {} });
+    setInvoice(r.funding);
+    return r.funding;
+  };
+
+  const fundWithNode = async () => {
+    setBusy(true);
+    try {
+      const ready = await n.ensureSetup("requester", d.project.id);
+      if (!ready) return;
+      const f = await getInvoice();
+      const r = await n.pay(f.invoice);
+      if (r.ok) {
+        toast.success("Funded over Fiber.");
+        onChange();
+      } else toast.error(`Payment failed: ${r.error}`);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel label="01 / Fund the project">
+      <div className="grid gap-8 md:grid-cols-[1fr_1fr]">
+        <div className="space-y-4">
+          <div className="font-display text-6xl text-accent tabular">{ckb(d.estimate.total, 4)} CKB</div>
+          <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
+            <div>{d.counts.items} items × {1.4} labels (estimate) × {ckb(d.project.price, 4)} CKB = {ckb(d.estimate.labels, 4)}</div>
+            <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
+            <div>Unspent budget is refunded over Fiber when you close the project.</div>
+          </div>
+          {n.state.phase !== "running" ? (
+            <Notice tone="info">Start your Fiber node (right) to fund from this browser. TaskFiber gives it the testnet CKB and opens a channel.</Notice>
+          ) : (
+            <Btn tone="primary" size="lg" onClick={() => void fundWithNode()} disabled={busy} chevron>
+              {busy ? "Funding" : "Fund from my Fiber node"}
+            </Btn>
+          )}
+          {setup && setup.step !== "ready" && (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              <Spinner className="mr-2 align-middle" />
+              {setup.detail ?? setup.step}
+            </p>
+          )}
+          {setup?.step === "error" && <Notice tone="error">{setup.detail}</Notice>}
+        </div>
+        <div className="space-y-3">
+          <Eyebrow tone="muted">Or pay from any Fiber node with a route to TaskFiber</Eyebrow>
+          {invoice ? (
+            <div className="space-y-3">
+              <Qr value={invoice.invoice} size={180} />
+              <CopyValue value={invoice.invoice} display={short(invoice.invoice, 18, 10)} />
+            </div>
+          ) : (
+            <Btn onClick={() => void getInvoice().catch((e) => toast.error(errorText(e)))}>Show invoice</Btn>
+          )}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () => void }) {
+  const n = useFiberNode();
+  const [amount, setAmount] = useState("10");
+  const [invoice, setInvoice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const topUp = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ funding: { invoice: string } }>(`/api/projects/${projectId}/funding`, { body: { amountCkb: amount } });
+      setInvoice(r.funding.invoice);
+      if (n.state.phase === "running") {
+        const paid = await n.pay(r.funding.invoice);
+        if (paid.ok) {
+          toast.success(`Topped up ${amount} CKB.`);
+          setInvoice(null);
+          onChange();
+        } else toast.error(`Payment failed: ${paid.error}. Pay the invoice from another node, or top up your channel.`);
+      }
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel label="Top up">
+      <div className="flex gap-2">
+        <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+        <Btn onClick={() => void topUp()} disabled={busy}>
+          Add CKB
+        </Btn>
+      </div>
+      {invoice && (
+        <div className="mt-3">
+          <CopyValue value={invoice} display={short(invoice, 14, 8)} />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectData["refunds"]; onChange: () => void }) {
+  const n = useFiberNode();
+  const [busy, setBusy] = useState(false);
+  const close = async () => {
+    if (!confirm("Close the project? No new batches will be issued, and the unspent budget is refunded to your Fiber node.")) return;
+    setBusy(true);
+    try {
+      await api(`/api/projects/${d.project.id}/close`, { method: "POST" });
+      onChange();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (d.project.status === "funding") return null;
+  return (
+    <Panel label="Close & refund">
+      {d.project.status === "active" ? (
+        <div className="space-y-3">
+          <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+            Stops new batches. Once open batches finish, the {ckb(d.escrow.available, 4)} CKB not spent goes back to your Fiber node.
+          </p>
+          <Btn tone="danger" onClick={() => void close()} disabled={busy}>
+            Close project
+          </Btn>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {refunds.length === 0 && <p className="font-mono text-[11px] text-muted-foreground">Waiting for open batches to finish.</p>}
+          {refunds.map((r) => (
+            <div key={r.id} className="space-y-1">
+              <div className="flex items-center gap-2 font-mono text-xs">
+                <Dot tone={r.status === "paid" ? "ok" : "busy"} />
+                Refund {ckb(r.amount, 4)} CKB · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
+              </div>
+              {r.paymentHash && <CopyValue value={r.paymentHash} display={short(r.paymentHash, 10, 6)} />}
+              {r.status !== "paid" && n.state.phase !== "running" && <Notice tone="warn">Start your Fiber node: the refund is paid to it.</Notice>}
+            </div>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function ReviewPanel({ rows, labelSet, onDone }: { rows: ResultRow[]; labelSet: string[]; onDone: () => void }) {
+  const decide = async (itemId: string, label: string) => {
+    try {
+      await api(`/api/items/${itemId}/review`, { body: { label } });
+      onDone();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+  return (
+    <Panel label={`Needs your review · ${rows.length}`}>
+      <div className="space-y-5">
+        {rows.map((r) => (
+          <div key={r.itemId} className="space-y-2 border-b border-border/30 pb-4">
+            <div className="text-sm">
+              {r.payload.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={r.payload.image} alt="" className="h-32 w-auto" />
+              ) : (
+                r.payload.prompt
+              )}
+            </div>
+            <div className="font-mono text-[11px] text-muted-foreground">Workers said: {r.labels?.map((l) => `${l.worker} → ${l.value}`).join(" · ")}</div>
+            <div className="flex flex-wrap gap-2">
+              {labelSet.map((l) => (
+                <Btn key={l} size="sm" onClick={() => void decide(r.itemId, l)}>
+                  {l}
+                </Btn>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}

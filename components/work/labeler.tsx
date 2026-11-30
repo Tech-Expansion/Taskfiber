@@ -1,0 +1,218 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Bar, Btn, Eyebrow } from "~/components/app/kit";
+import { cn } from "~/lib/utils";
+
+export interface ShownItem {
+  id: string;
+  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string };
+}
+
+export interface Answer {
+  itemId: string;
+  value: string;
+  extra?: Record<string, string> | null;
+  ms: number;
+}
+
+/**
+ * Labels a list of items one at a time. Keyboard: pairwise A/B (or 1/2), E toggles "contains a factual error";
+ * images 1–9 for the labels; ← → move; Enter goes on. Large tap targets on mobile. Time per item is measured for the
+ * too-fast signal (never shown to the worker as a rule).
+ */
+export function Labeler({
+  items,
+  taskType,
+  labelSet,
+  instructions,
+  heading,
+  submitLabel,
+  busy,
+  onSubmit,
+}: {
+  items: ShownItem[];
+  taskType: "pairwise" | "image";
+  labelSet: string[];
+  instructions: string;
+  heading: string;
+  submitLabel: string;
+  busy?: boolean;
+  onSubmit: (answers: Answer[]) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, { value: string; extra?: Record<string, string>; ms: number }>>({});
+  const shownAt = useRef(Date.now());
+  const item = items[index]!;
+  const done = items.every((i) => answers[i.id]?.value);
+  const answered = items.filter((i) => answers[i.id]?.value).length;
+
+  const leave = useCallback(() => {
+    const spent = Date.now() - shownAt.current;
+    shownAt.current = Date.now();
+    return spent;
+  }, []);
+
+  const go = useCallback(
+    (to: number) => {
+      if (to < 0 || to >= items.length) return;
+      const spent = leave();
+      setAnswers((a) => (a[item.id] ? { ...a, [item.id]: { ...a[item.id]!, ms: a[item.id]!.ms + spent } } : a));
+      setIndex(to);
+    },
+    [items.length, leave, item.id],
+  );
+
+  const choose = useCallback(
+    (value: string) => {
+      const spent = leave();
+      setAnswers((a) => ({ ...a, [item.id]: { value, extra: a[item.id]?.extra, ms: (a[item.id]?.ms ?? 0) + spent } }));
+      if (index < items.length - 1) setTimeout(() => setIndex((i) => Math.min(i + 1, items.length - 1)), 120);
+    },
+    [item.id, index, items.length, leave],
+  );
+
+  const toggleError = useCallback(() => {
+    setAnswers((a) => {
+      const cur = a[item.id];
+      const next = cur?.extra?.factualError === "yes" ? "no" : cur?.extra?.factualError === "no" ? undefined : "yes";
+      const extra = next ? { factualError: next } : undefined;
+      return { ...a, [item.id]: { value: cur?.value ?? "", extra, ms: cur?.ms ?? 0 } };
+    });
+  }, [item.id]);
+
+  const submit = useCallback(() => {
+    if (!done || busy) return;
+    const spent = leave();
+    const list = items.map((i) => {
+      const a = answers[i.id]!;
+      return { itemId: i.id, value: a.value, extra: a.extra ?? null, ms: a.ms + (i.id === item.id ? spent : 0) };
+    });
+    onSubmit(list);
+  }, [done, busy, leave, items, answers, item.id, onSubmit]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "arrowright") go(index + 1);
+      else if (k === "arrowleft") go(index - 1);
+      else if (k === "enter") {
+        if (done) submit();
+        else go(index + 1);
+      } else if (taskType === "pairwise" && (k === "a" || k === "1")) choose("A");
+      else if (taskType === "pairwise" && (k === "b" || k === "2")) choose("B");
+      else if (taskType === "pairwise" && k === "e") toggleError();
+      else if (taskType === "image" && /^[1-9]$/.test(k) && labelSet[Number(k) - 1]) choose(labelSet[Number(k) - 1]!);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, index, done, submit, taskType, choose, toggleError, labelSet]);
+
+  const current = answers[item.id];
+  const shortcuts = useMemo(
+    () => (taskType === "pairwise" ? "A / B choose · E factual error · ← → move · Enter next" : `${labelSet.map((l, i) => `${i + 1} ${l}`).join(" · ")} · ← → move`),
+    [taskType, labelSet],
+  );
+
+  return (
+    <div className="space-y-6 tf-in">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Eyebrow>{heading}</Eyebrow>
+          <div className="mt-2 font-display text-5xl tabular leading-none">
+            {String(index + 1).padStart(2, "0")} <span className="text-muted-foreground/50">/ {String(items.length).padStart(2, "0")}</span>
+          </div>
+        </div>
+        <div className="max-w-md font-mono text-[11px] leading-relaxed text-muted-foreground">{instructions}</div>
+      </div>
+      <Bar value={answered} max={items.length} />
+
+      {taskType === "pairwise" ? (
+        <div className="space-y-4">
+          <div className="border border-border/60 bg-card/50 p-5">
+            <Eyebrow tone="muted">Prompt</Eyebrow>
+            <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed">{item.payload.prompt}</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {(["A", "B"] as const).map((side) => {
+              const text = side === "A" ? item.payload.responseA : item.payload.responseB;
+              const picked = current?.value === side;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => choose(side)}
+                  className={cn(
+                    "group flex flex-col border bg-card/40 p-5 text-left transition-all",
+                    picked ? "border-accent bg-accent/10" : "border-border/60 hover:border-foreground/40",
+                  )}
+                >
+                  <span className="flex items-center justify-between">
+                    <span className={cn("font-display text-3xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
+                    <span className="border border-border px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{side}</span>
+                  </span>
+                  <span className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{text}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={toggleError}
+            className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
+          >
+            <span className="border border-border px-2 py-0.5 text-[10px]">E</span>
+            Contains a factual error?{" "}
+            <span className={cn(current?.extra?.factualError ? "text-accent" : "")}>{current?.extra?.factualError ?? "not answered (optional)"}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex justify-center border border-border/60 bg-card/50 p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[52vh] w-auto object-contain" />
+          </div>
+          {item.payload.caption && <p className="font-mono text-xs text-muted-foreground">{item.payload.caption}</p>}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {labelSet.map((label, i) => {
+              const picked = current?.value === label;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => choose(label)}
+                  className={cn(
+                    "flex items-center justify-between border px-4 py-4 text-left transition-all",
+                    picked ? "border-accent bg-accent/10 text-accent" : "border-border/60 hover:border-foreground/40",
+                  )}
+                >
+                  <span className="font-display text-2xl uppercase">{label}</span>
+                  {i < 9 && <span className="font-mono text-[10px] text-muted-foreground">{i + 1}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/40 pt-5">
+        <div className="flex items-center gap-2">
+          <Btn size="sm" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous">
+            <ArrowLeft className="size-3" />
+          </Btn>
+          <Btn size="sm" onClick={() => go(index + 1)} disabled={index === items.length - 1} aria-label="Next">
+            <ArrowRight className="size-3" />
+          </Btn>
+          <span className="hidden font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:inline">{shortcuts}</span>
+        </div>
+        <Btn tone="primary" onClick={submit} disabled={!done || busy} chevron>
+          {busy ? "Submitting" : done ? submitLabel : `${answered} / ${items.length} answered`}
+        </Btn>
+      </div>
+    </div>
+  );
+}

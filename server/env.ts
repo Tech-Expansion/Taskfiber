@@ -37,7 +37,7 @@ const list = (raw: string | undefined): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export function readEnv(e: NodeJS.ProcessEnv = process.env): Env {
+export function readEnv(e: Record<string, string | undefined> = process.env): Env {
   return {
     databasePath: e.DATABASE_PATH || "data/taskfiber.db",
     paymentsDriver: e.PAYMENTS_DRIVER === "fake" ? "fake" : "fiber",

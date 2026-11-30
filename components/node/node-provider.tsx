@@ -1,0 +1,303 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// The browser Fiber node is CKBolt's, vendored byte for byte (vendor/ckbolt/SOURCE.md).
+import { useNodeController } from "@/components/app/fiber-node/use-node-controller";
+import { useNodeKey, type NodeKey } from "@/components/app/fiber-node/use-node-key";
+import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
+import { FIBER_CURRENCY } from "@/lib/wallets/fiber-browser/constants";
+import { acceptHubChannel } from "@/lib/wallets/fiber-browser/hub-accept";
+import { dialHub } from "@/lib/wallets/fiber-browser/hub-link";
+import { canRunNode, checkIsolation, type IsolationReport } from "@/lib/wallets/fiber-browser/isolation";
+import type { NodeState } from "@/lib/wallets/fiber-browser/node-controller";
+import { dialableAddresses, needsTlsPeers } from "@/lib/wallets/fiber-browser/node-config";
+import type { BrowserFiberNode } from "@/lib/wallets/fiber-browser/node-port";
+import { api, ApiError, errorText } from "~/lib/api";
+import { useAccount } from "~/components/app/account-provider";
+
+/**
+ * The visitor's own Fiber node, running in this tab (fiber-js 0.10.1 WASM through CKBolt's library), and everything
+ * TaskFiber does with it:
+ * - registers it with the platform (node id and funding lock, for grants);
+ * - keeps it connected to the platform's node over WebSocket;
+ * - answers invoice requests: every payout and refund waiting for this account gets an invoice made by this node;
+ * - sets up the channel the platform pays into (grant → open → accept, docs/ARCHITECTURE.md "Node setup");
+ * - pays the platform's funding invoices.
+ * The keys never leave the browser: they are encrypted with the visitor's password (CKBolt keystore).
+ */
+
+export interface PlatformInfo {
+  nodeId: string;
+  network: string;
+  dialAddrs: string[];
+  payments: "fiber" | "fake";
+}
+
+export type SetupStep = "idle" | "grant" | "grant-sent" | "channel" | "accepting" | "opening" | "ready" | "error";
+
+export interface SetupProgress {
+  step: SetupStep;
+  detail: string | null;
+}
+
+interface SetupView {
+  connected: boolean;
+  grant: { status: "queued" | "sent" | "confirmed" | "failed"; amount: string; txHash: string | null; error: string | null } | null;
+  channel: { status: "none" | "requested" | "opening" | "ready"; platformCanSend: string; nodeCanSend: string; temporaryChannelId: string | null };
+}
+
+interface NodeCtx {
+  platform: PlatformInfo | null;
+  platformError: string | null;
+  isolation: IsolationReport | null;
+  canRun: boolean;
+  key: NodeKey;
+  state: NodeState;
+  node: BrowserFiberNode | null;
+  connected: boolean;
+  registered: boolean;
+  startWithPassword: (password: string, confirmation?: string) => Promise<boolean>;
+  setup: Record<string, SetupProgress>;
+  ensureSetup: (purpose: "worker" | "requester", ref?: string) => Promise<boolean>;
+  pay: (invoice: string) => Promise<{ ok: boolean; error: string | null }>;
+  invoicesAnswered: number;
+  responderError: string | null;
+}
+
+const Ctx = createContext<NodeCtx | null>(null);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hex32 = () => "0x" + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+const SETUP_TIMEOUT_MS = 15 * 60_000;
+
+export function NodeProvider({ children }: { children: ReactNode }) {
+  const { account } = useAccount();
+  const config = useMemo(() => readBrowserNodeConfig(), []);
+  const key = useNodeKey(config.network);
+  const { controller, state } = useNodeController(config);
+  const [platform, setPlatform] = useState<PlatformInfo | null>(null);
+  const [platformError, setPlatformError] = useState<string | null>(null);
+  const [isolation, setIsolation] = useState<IsolationReport | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [registeredFor, setRegisteredFor] = useState<string | null>(null);
+  const [setup, setSetup] = useState<Record<string, SetupProgress>>({});
+  const [invoicesAnswered, setInvoicesAnswered] = useState(0);
+  const [responderError, setResponderError] = useState<string | null>(null);
+  const inFlight = useRef(new Set<string>());
+  const setupRuns = useRef(new Map<string, Promise<boolean>>());
+
+  const node = state.phase === "running" ? controller.node : null;
+  const nodeId = state.info?.nodeId ?? null;
+
+  useEffect(() => {
+    setIsolation(checkIsolation());
+    api<PlatformInfo>("/api/platform")
+      .then(setPlatform)
+      .catch((e) => setPlatformError(errorText(e)));
+  }, []);
+
+  const dialAddrs = useMemo(() => {
+    if (!platform || typeof window === "undefined") return [];
+    return dialableAddresses(platform.dialAddrs, needsTlsPeers(window.location));
+  }, [platform]);
+
+  const startWithPassword = useCallback(
+    async (password: string, confirmation?: string) => {
+      const keys = confirmation === undefined ? await key.unlock(password) : await key.create(password, confirmation);
+      if (!keys) return false;
+      return controller.start(keys, dialAddrs);
+    },
+    [key, controller, dialAddrs],
+  );
+
+  // Register the running node with the platform, once per account and node.
+  useEffect(() => {
+    if (!node || !account || !state.info) return;
+    const tag = `${account.id}:${state.info.nodeId}`;
+    if (registeredFor === tag) return;
+    let cancelled = false;
+    api("/api/node", { body: { nodeId: state.info.nodeId, kind: "browser", fundingLock: state.info.fundingLockScript } })
+      .then(() => !cancelled && setRegisteredFor(tag))
+      .catch(() => undefined);
+    key.rememberNode(state.info.nodeId, null);
+    return () => {
+      cancelled = true;
+    };
+  }, [node, account, state.info, registeredFor, key]);
+
+  // Keep the node connected to the platform's node: a WASM node cannot listen, so it always dials.
+  useEffect(() => {
+    if (!node || !platform) return;
+    let stop = false;
+    const loop = async () => {
+      while (!stop) {
+        try {
+          const peers = await node.listPeers();
+          const ok = peers.includes(platform.nodeId.replace(/^0x/, "").toLowerCase());
+          setConnected(ok);
+          if (!ok) await dialHub(node, dialAddrs);
+        } catch {
+          setConnected(false);
+        }
+        await sleep(5_000);
+      }
+    };
+    void loop();
+    return () => {
+      stop = true;
+    };
+  }, [node, platform, dialAddrs]);
+
+  // Answer invoice requests: payouts and refunds the platform owes this account, paid to this node.
+  const registered = !!account && !!nodeId && registeredFor === `${account.id}:${nodeId}`;
+  useEffect(() => {
+    if (!node || !registered) return;
+    let stop = false;
+    const loop = async () => {
+      while (!stop) {
+        try {
+          const { requests } = await api<{ requests: { transferId: string; amount: string; description: string }[] }>("/api/invoice-requests");
+          for (const r of requests) {
+            if (inFlight.current.has(r.transferId)) continue;
+            inFlight.current.add(r.transferId);
+            try {
+              const created = await node.newInvoice({
+                amount: BigInt(r.amount),
+                currency: FIBER_CURRENCY.testnet,
+                preimage: hex32(),
+                expirySeconds: 3_600,
+                description: r.description,
+                udtTypeScript: null,
+              });
+              await api(`/api/transfers/${r.transferId}/invoice`, { body: { invoice: created.invoice } });
+              setInvoicesAnswered((n) => n + 1);
+              setResponderError(null);
+            } catch (e) {
+              setResponderError(errorText(e));
+            } finally {
+              // A request answered successfully disappears from the list; a failed one is tried again next round.
+              setTimeout(() => inFlight.current.delete(r.transferId), 10_000);
+            }
+          }
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 401)) setResponderError(errorText(e));
+        }
+        await sleep(3_000);
+      }
+    };
+    void loop();
+    return () => {
+      stop = true;
+    };
+  }, [node, registered]);
+
+  const progress = useCallback((k: string, step: SetupStep, detail: string | null = null) => {
+    setSetup((s) => (s[k]?.step === step && s[k]?.detail === detail ? s : { ...s, [k]: { step, detail } }));
+  }, []);
+
+  /** Grant → channel → accept, until the platform's channel to this node is ready. Safe to call again: one run per key. */
+  const ensureSetup = useCallback(
+    (purpose: "worker" | "requester", ref?: string) => {
+      const k = purpose === "worker" ? "worker" : `requester:${ref}`;
+      const running = setupRuns.current.get(k);
+      if (running) return running;
+      const run = (async () => {
+        const end = Date.now() + SETUP_TIMEOUT_MS;
+        const query = purpose === "worker" ? "purpose=worker" : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
+        let accepted: string | null = null;
+        while (Date.now() < end) {
+          if (!controller.node) {
+            progress(k, "error", "Start your Fiber node first.");
+            return false;
+          }
+          try {
+            const view = await api<SetupView>(`/api/node/setup?${query}`);
+            if (view.channel.status === "ready") {
+              progress(k, "ready");
+              return true;
+            }
+            if (view.channel.status === "opening" || (accepted && view.channel.temporaryChannelId === accepted)) {
+              progress(k, "opening", "The channel's funding transaction is confirming on CKB testnet (about a minute).");
+            } else if (!view.grant || view.grant.status === "failed") {
+              progress(k, "grant", "Asking TaskFiber for testnet CKB for your node's channel reserve.");
+              await api("/api/node/grant", { body: { purpose, ref } });
+            } else if (view.grant.status !== "confirmed") {
+              progress(k, "grant-sent", view.grant.txHash ? `Grant transaction ${view.grant.txHash.slice(0, 12)}… is confirming.` : "The grant is queued.");
+            } else {
+              progress(k, "channel", "Asking TaskFiber's node to open a channel to yours.");
+              try {
+                const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", { body: { purpose, ref } });
+                progress(k, "accepting", "Your node is accepting the channel.");
+                await acceptHubChannel(controller.node, { temporaryChannelId, fundingAmount: BigInt(peerShare) });
+                accepted = temporaryChannelId;
+                progress(k, "opening", "Channel accepted. Its funding transaction is confirming on CKB testnet.");
+              } catch (e) {
+                // Not enough on chain yet (indexer lag), not connected yet, or already opening: wait and look again.
+                const code = e instanceof ApiError ? e.code : null;
+                if (code === "not_connected" && dialAddrs.length) await dialHub(controller.node, dialAddrs);
+                if (code !== "fund_first" && code !== "not_connected" && code !== "channel_opening" && code !== "channel_exists") {
+                  progress(k, "error", errorText(e));
+                }
+              }
+            }
+          } catch (e) {
+            progress(k, "error", errorText(e));
+          }
+          await sleep(4_000);
+        }
+        progress(k, "error", "Setting up the channel took too long. Reload the page to try again.");
+        return false;
+      })();
+      setupRuns.current.set(k, run);
+      void run.finally(() => setupRuns.current.delete(k));
+      return run;
+    },
+    [controller, progress, dialAddrs],
+  );
+
+  const pay = useCallback(
+    async (invoice: string) => {
+      const n = controller.node;
+      if (!n) return { ok: false, error: "Start your Fiber node first." };
+      try {
+        const sent = await n.sendPayment(invoice.trim());
+        const end = Date.now() + 60_000;
+        let status = sent;
+        while (status.status !== "Success" && status.status !== "Failed" && Date.now() < end) {
+          await sleep(300);
+          status = await n.getPayment(sent.paymentHash);
+        }
+        if (status.status === "Success") return { ok: true, error: null };
+        return { ok: false, error: status.failedError ?? `Payment ${status.status.toLowerCase()}.` };
+      } catch (e) {
+        return { ok: false, error: errorText(e) };
+      }
+    },
+    [controller],
+  );
+
+  const value: NodeCtx = {
+    platform,
+    platformError,
+    isolation,
+    canRun: isolation ? canRunNode(isolation) : false,
+    key,
+    state,
+    node,
+    connected,
+    registered,
+    startWithPassword,
+    setup,
+    ensureSetup,
+    pay,
+    invoicesAnswered,
+    responderError,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useFiberNode(): NodeCtx {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useFiberNode outside NodeProvider");
+  return ctx;
+}

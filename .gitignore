@@ -13,3 +13,4 @@ interface.zip
 next-env.d.ts
 coverage/
 *.tsbuildinfo
+data/uploads/

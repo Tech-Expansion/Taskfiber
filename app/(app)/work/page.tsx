@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { AccountGate } from "~/components/app/account-gate";
+import { Display, Eyebrow, Tag, usePoll } from "~/components/app/kit";
+import { NodePanel } from "~/components/node/node-panel";
+import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { api } from "~/lib/api";
+import { ckb, pct } from "~/lib/format";
+
+export default function WorkPage() {
+  return (
+    <AccountGate role="worker">
+      <WorkHome />
+    </AccountGate>
+  );
+}
+
+function WorkHome() {
+  const projects = usePoll(() => api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects), 8_000);
+  const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 4_000);
+  const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="space-y-8">
+        <div className="tf-in">
+          <Eyebrow>01 / Work</Eyebrow>
+          <Display className="mt-3 text-6xl md:text-8xl">PICK A PROJECT</Display>
+          <p className="mt-4 max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+            Batches of {projects.data?.[0]?.batchSize ?? 20} items. Two of them are hidden check items. Get both right and keep your
+            accuracy at 80% or more, and the whole batch is paid to your Fiber node within seconds.
+          </p>
+        </div>
+        <div className="grid gap-4">
+          {projects.data?.length === 0 && <p className="font-mono text-sm text-muted-foreground">No open projects right now. Come back soon.</p>}
+          {projects.data?.map((p, i) => {
+            const s = STANDING[p.standing.status];
+            const perBatch = BigInt(p.price) * BigInt(p.batchSize);
+            return (
+              <Link
+                key={p.id}
+                href={`/work/${p.id}`}
+                className="group relative grid gap-4 border border-border/60 bg-card/50 p-6 transition-all hover:-translate-y-0.5 hover:border-accent/60 md:grid-cols-[1fr_auto]"
+              >
+                <div>
+                  <Eyebrow tone="muted">
+                    {String(i + 1).padStart(2, "0")} / {p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"}
+                  </Eyebrow>
+                  <div className="mt-2 font-display text-3xl tracking-tight transition-colors group-hover:text-accent md:text-4xl">{p.title}</div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Tag tone={s.tone}>{s.text}</Tag>
+                    {p.standing.accuracy !== null && <Tag>accuracy {pct(p.standing.accuracy)}</Tag>}
+                    {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
+                    <Tag>{p.itemsForYou} items left for you</Tag>
+                  </div>
+                </div>
+                <div className="text-left md:text-right">
+                  <div className="font-display text-4xl tabular text-accent">{ckb(p.price, 4)}</div>
+                  <Eyebrow tone="muted">CKB per label</Eyebrow>
+                  <div className="mt-2 font-mono text-[11px] text-muted-foreground">up to {ckb(perBatch, 2)} CKB per batch</div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+        <HistoryPanel data={earnings.data} />
+      </div>
+      <aside className="space-y-4">
+        <NodePanel purpose="worker" />
+        <EarningsPanel data={earnings.data} />
+        <PayoutSetupPanel qualified={qualified} />
+      </aside>
+    </div>
+  );
+}

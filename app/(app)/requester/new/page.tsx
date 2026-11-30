@@ -1,0 +1,252 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { AccountGate } from "~/components/app/account-gate";
+import { Btn, Display, Eyebrow, Field, Input, Notice, Panel, TextArea } from "~/components/app/kit";
+import { parseItems, type DraftItem } from "~/components/requester/items-input";
+import { api, errorText } from "~/lib/api";
+import { ckb } from "~/lib/format";
+import { cn } from "~/lib/utils";
+import { DEFAULT_SETTINGS, minGoldItems } from "~/server/domain/config";
+import { estimateBudget, parseCkb } from "~/server/domain/money";
+
+const INSTRUCTIONS = {
+  pairwise:
+    "Read the prompt and both responses. Choose the response that is more correct, helpful and honest. If both are similar, prefer the one with no factual errors. Optionally mark whether the response you did not choose contains a factual error.",
+  image: "Look at the image and choose the label that best describes its main subject. Choose \"other\" when it is neither a cat nor a dog.",
+};
+
+export default function NewProjectPage() {
+  return (
+    <AccountGate role="requester">
+      <NewProject />
+    </AccountGate>
+  );
+}
+
+function NewProject() {
+  const router = useRouter();
+  const [taskType, setTaskType] = useState<"pairwise" | "image">("pairwise");
+  const [title, setTitle] = useState("");
+  const [instructions, setInstructions] = useState(INSTRUCTIONS.pairwise);
+  const [labels, setLabels] = useState("cat, dog, other");
+  const [price, setPrice] = useState("0.5");
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [source, setSource] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const labelSet = taskType === "pairwise" ? ["A", "B"] : labels.split(",").map((l) => l.trim()).filter(Boolean);
+  const gold = items.filter((i) => i.goldAnswer).length;
+  const real = items.length - gold;
+  const priceShannons = parseCkb(price);
+  const estimate = useMemo(() => (priceShannons && real > 0 ? estimateBudget(real, priceShannons, DEFAULT_SETTINGS) : null), [priceShannons, real]);
+  const need = minGoldItems(DEFAULT_SETTINGS);
+
+  const switchType = (t: "pairwise" | "image") => {
+    setTaskType(t);
+    setInstructions(INSTRUCTIONS[t]);
+    setItems([]);
+    setSource(null);
+  };
+
+  const loadSample = async () => {
+    const res = await fetch(taskType === "pairwise" ? "/samples/pairwise.json" : "/samples/pets.json");
+    const data = (await res.json()) as { title: string; items: DraftItem[] };
+    setItems(data.items);
+    setSource(`Sample dataset: ${data.items.length} items`);
+    if (!title) setTitle(data.title);
+  };
+
+  const loadFile = async (file: File) => {
+    try {
+      const parsed = parseItems(await file.text(), file.name);
+      setItems(parsed);
+      setSource(`${file.name}: ${parsed.length} items`);
+    } catch (e) {
+      toast.error(`Could not read ${file.name}: ${errorText(e)}`);
+    }
+  };
+
+  const uploadImages = async (files: FileList) => {
+    setBusy(true);
+    try {
+      const form = new FormData();
+      for (const f of Array.from(files)) form.append("files", f);
+      const res = await fetch("/api/uploads", { method: "POST", body: form });
+      const data = (await res.json()) as { files?: { original: string; path: string }[]; error?: { message: string } };
+      if (!res.ok || !data.files) throw new Error(data.error?.message ?? "Upload failed");
+      setItems((cur) => [...cur, ...data.files!.map((f) => ({ payload: { image: f.path, caption: "" }, goldAnswer: null }))]);
+      setSource(`${data.files.length} images uploaded`);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setGold = (index: number, answer: string | null) => setItems((cur) => cur.map((it, i) => (i === index ? { ...it, goldAnswer: answer } : it)));
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ project: { id: string } }>("/api/projects", {
+        body: {
+          title,
+          taskType,
+          labelSet: taskType === "image" ? labelSet : undefined,
+          instructions,
+          priceCkb: price,
+          items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer })),
+        },
+      });
+      router.push(`/requester/${r.project.id}`);
+    } catch (e) {
+      toast.error(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="space-y-8">
+        <div className="tf-in">
+          <Eyebrow>02 / New project</Eyebrow>
+          <Display className="mt-3 text-6xl md:text-7xl">DESCRIBE THE WORK</Display>
+        </div>
+        <Panel label="Task">
+          <div className="grid gap-5">
+            <div className="grid grid-cols-2 gap-3">
+              {(["pairwise", "image"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => switchType(t)}
+                  className={cn("border p-4 text-left transition-all", taskType === t ? "border-accent bg-accent/10" : "border-border/60 hover:border-foreground/40")}
+                >
+                  <div className={cn("font-display text-2xl", taskType === t && "text-accent")}>{t === "pairwise" ? "Pairwise AI rating" : "Image classification"}</div>
+                  <div className="mt-1 font-mono text-[11px] text-muted-foreground">{t === "pairwise" ? "Which response is better, A or B?" : "One label per image from a fixed set."}</div>
+                </button>
+              ))}
+            </div>
+            <Field label="Title">
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Rate assistant answers" maxLength={120} />
+            </Field>
+            <Field label="Instructions for workers">
+              <TextArea value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+            </Field>
+            {taskType === "image" && (
+              <Field label="Labels" hint="Comma-separated. Workers press 1–9 for them.">
+                <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
+              </Field>
+            )}
+            <Field label="Price per label (CKB)" hint="Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top.">
+              <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+            </Field>
+          </div>
+        </Panel>
+
+        <Panel label="Items" right={source ? <span className="font-mono text-[10px] text-muted-foreground">{source}</span> : null}>
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <Btn type="button" onClick={() => void loadSample()} disabled={busy}>
+                Use the sample dataset
+              </Btn>
+              <label className="inline-flex cursor-pointer items-center gap-3 border border-foreground/20 px-5 py-2.5 font-mono text-[11px] uppercase tracking-widest hover:border-accent hover:text-accent">
+                Upload CSV / JSON
+                <input type="file" accept=".csv,.json,application/json,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void loadFile(e.target.files[0])} />
+              </label>
+              {taskType === "image" && (
+                <label className="inline-flex cursor-pointer items-center gap-3 border border-foreground/20 px-5 py-2.5 font-mono text-[11px] uppercase tracking-widest hover:border-accent hover:text-accent">
+                  Upload images
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className="hidden" onChange={(e) => e.target.files?.length && void uploadImages(e.target.files)} />
+                </label>
+              )}
+            </div>
+            <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+              {taskType === "pairwise"
+                ? "CSV or JSON with prompt, response_a, response_b and an optional gold column (A or B). Rows with a gold answer are hidden check items."
+                : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}
+            </p>
+            {items.length > 0 && (
+              <div className="max-h-[420px] overflow-auto border border-border/40">
+                <table className="w-full font-mono text-[11px]">
+                  <thead className="sticky top-0 bg-card text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2">#</th>
+                      <th className="px-3 py-2">{taskType === "pairwise" ? "Prompt" : "Image"}</th>
+                      <th className="px-3 py-2">Gold</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((it, i) => (
+                      <tr key={i} className="border-t border-border/30">
+                        <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
+                        <td className="max-w-md truncate px-3 py-1.5">
+                          {taskType === "pairwise" ? (
+                            it.payload.prompt
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={it.payload.image} alt="" className="h-10 w-auto" />
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <select
+                            value={it.goldAnswer ?? ""}
+                            onChange={(e) => setGold(i, e.target.value || null)}
+                            className="border border-border bg-input/60 px-2 py-1 text-[11px] outline-none focus:border-accent"
+                          >
+                            <option value="">real item</option>
+                            {labelSet.map((l) => (
+                              <option key={l} value={l}>
+                                gold: {l}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Panel>
+      </div>
+
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <Panel label="Budget estimate">
+          <div className="space-y-2 font-mono text-xs">
+            <Row k="Items to label" v={String(real)} />
+            <Row k="Gold check items" v={`${gold} (need ${need}+)`} warn={gold < need} />
+            <Row k={`Labels (× ${DEFAULT_SETTINGS.expectedLabelsPerItem}, an estimate)`} v={estimate ? `${estimate.expectedLabels}` : "—"} />
+            <Row k="Worker rewards" v={estimate ? `${ckb(estimate.labels, 4)} CKB` : "—"} />
+            <Row k="Gold overhead (~10%)" v={estimate ? `${ckb(estimate.goldOverhead, 4)} CKB` : "—"} />
+            <Row k="Platform fee (12%)" v={estimate ? `${ckb(estimate.fee, 4)} CKB` : "—"} />
+            <div className="border-t border-border/50 pt-3">
+              <div className="flex items-baseline justify-between">
+                <span className="uppercase tracking-widest text-[10px] text-muted-foreground">Fund once</span>
+                <span className="font-display text-4xl text-accent tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">You pay only for labels that were paid to workers, plus 12%. The rest is refunded over Fiber when you close the project.</p>
+            </div>
+          </div>
+        </Panel>
+        {gold < need && items.length > 0 && <Notice tone="warn">Mark at least {need} gold items: {DEFAULT_SETTINGS.qualificationItems} for the qualification test and 2 per batch. About 50 is better.</Notice>}
+        <Btn tone="primary" size="lg" className="w-full" disabled={busy || !title.trim() || real === 0 || gold < need || !priceShannons} onClick={() => void create()} chevron>
+          {busy ? "Creating" : "Create project"}
+        </Btn>
+      </aside>
+    </div>
+  );
+}
+
+function Row({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <span className="text-muted-foreground">{k}</span>
+      <span className={cn("tabular", warn && "text-amber-400")}>{v}</span>
+    </div>
+  );
+}
