@@ -1,0 +1,114 @@
+# TaskFiber
+
+**Paid per batch. Over Fiber. Released after payment.**
+
+TaskFiber is a microtask marketplace for AI data work:
+- workers anywhere are paid over Fiber within seconds after each batch of 20 tasks passes hidden quality checks;
+- requesters see a result only after the worker behind it has been paid.
+
+Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by TEX Labs. **CKB testnet.**
+
+| | |
+| --- | --- |
+| Hosted demo | _URL (to fill in after deploy)_ |
+| Demo requester | `<URL>/api/demo/login` opens a seeded, funded project. Anyone can also start fresh at `/requester`. |
+| Worker | `<URL>/work`: pick a name and a node password; a Fiber node starts in your browser. |
+| Video | _link_ |
+| Code | private repository, access given to the judges |
+
+## The problem
+
+Microtasks pay a few cents each, but the rails that pay workers were built for bigger amounts:
+- fixed fees force minimum withdrawals and weekly payout cycles;
+- many countries are served badly or not at all, for example gift cards instead of money;
+- requesters pay high commissions on top.
+
+The market research, with sources, is in [MARKET.md](MARKET.md).
+
+## What TaskFiber does
+
+1. **The requester funds once over Fiber.** They upload items and gold items with known answers, see a budget estimate
+   (items × 1.4 labels × price + ~10% gold overhead + 12% fee), and pay it from a Fiber node: the one in their browser,
+   or any node with a route.
+2. **The worker qualifies once** (8 of 10 gold items), then labels batches of 18 real items plus 2 hidden gold items,
+   with keyboard shortcuts or on a phone.
+3. **Paid in about a second.** If both hidden items are right and the worker's rolling accuracy is at least 80%, the
+   whole batch is paid at once into the worker's own Fiber node. The payment hash and preimage are the receipt.
+4. **Published rules, not reviewers.**
+   - High-trust workers (accuracy ≥ 90%) finalize items alone, with a 20% random audit.
+   - Medium-trust labels always get a second worker.
+   - Disagreements get a third worker and a trust-weighted majority.
+   - If all three disagree, the item goes to the requester.
+   - Workers below 80% are blocked.
+5. **Pay first, release after.** The requester's dashboard and CSV/JSON exports contain only items whose every label
+   has been paid.
+6. **Refund.** Closing the project returns the unspent budget over Fiber.
+
+## How it uses Fiber
+
+[docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) has the full technical breakdown. In short:
+- the platform's own **fnn v0.10.1** node;
+- a **Fiber node in each user's browser** (fiber-js WASM);
+- **onboarding grant** → **platform-opened private channel** accepted by the browser node;
+- **regular invoices** for funding, payouts and refunds;
+- **`send_payment` with `tlc_expiry_limit`**, idempotent per hash, retried, and waiting while the payee is offline;
+- the **preimage kept as the receipt**;
+- **`shutdown_channel`** to cash out to any CKB address.
+
+```mermaid
+flowchart LR
+  R["Requester's browser<br/>Fiber node"] -- "funding invoice" --> P["TaskFiber fnn<br/>(platform node)"]
+  P -- "payout per passed batch<br/>(worker's invoice)" --> W["Worker's browser<br/>Fiber node"]
+  P -- "refund of unspent budget" --> R
+  A["TaskFiber app<br/>verification engine · escrow · payouts"] -- JSON-RPC --> P
+  W -- "labels" --> A
+  A -- "released results only after payment" --> R
+```
+
+## Measured on CKB testnet
+
+| What | Result |
+| --- | --- |
+| Batch payout to a worker's browser node | **1.0 s** after submit (the worker page's own timer) |
+| Batch payout to an fnn node | 1.3 s (integration test) |
+| New browser node: grant + channel ready | about 2 minutes |
+| Requester funding from a new browser node | about 110 s; refund about 6 s |
+| 50 sequential payments (prep-week spike) | p50 137 ms, 0 failures |
+| Full demo flow (fund → worker paid → clicker blocked → results → refund) | 3 runs, see docs/TEST_REPORT.md |
+
+## Real vs mocked
+
+| Real (CKB testnet) | Simulated or not included |
+| --- | --- |
+| Every payment shown: funding, payouts, refunds, channel opens, grants | The demo's bot workers are scripted (named "bot · …"); their payouts are real |
+| Browser Fiber nodes, the platform's fnn node | No mainnet funds, no fiat ramp; cash-out ends at a CKB address |
+| Verification rules, escrow, release-after-payment | The pairwise dataset was written for the demo; the images are public datasets |
+
+[docs/REAL_VS_MOCKED.md](../docs/REAL_VS_MOCKED.md) is the full table.
+
+## Limitations
+
+- **Requesters' unspent budget is custodial.** It sits in the platform's channel until it is spent or refunded. Worker
+  pay is never custodial.
+- **Browser nodes have no watchtower,** and a worker's tab must be open to receive. Payouts wait until it is.
+- **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
+- **Browsers.** Chrome was tested. Firefox and Safari are not verified yet.
+- **Edge cases in the known-limitations list of docs/TEST_REPORT.md:** a top-up from the same browser node, and
+  re-opening a channel after a cash-out.
+
+## Roadmap
+
+- Mainnet with a stable asset.
+- LSP or Claim Cell onboarding.
+- Hold-invoice tranches, so the escrow becomes trust-minimized.
+- More task types.
+- A requester API.
+- Worker cash-out to local currency through ecosystem partners (Twine, Dular).
+
+## Built with
+
+- Next.js 16, SQLite, TypeScript.
+- fnn v0.10.1 and fiber-js 0.10.1.
+- TEX Labs' own CKBolt Fiber code, vendored byte for byte with the organiser's permission.
+
+The full list is in [docs/THIRD_PARTY.md](../docs/THIRD_PARTY.md).
