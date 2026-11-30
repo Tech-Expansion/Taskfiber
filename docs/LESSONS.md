@@ -1,0 +1,33 @@
+# Lessons learned
+
+Mistakes and surprises met while building TaskFiber, so they are not repeated. Add an entry whenever something goes wrong, with what happened, why, and the rule that prevents it next time.
+
+## Fiber and CKB facts (measured, not assumed)
+
+| # | What happened | Rule |
+| --- | --- | --- |
+| F1 | A worker node holding 101 CKB could not accept a 100 CKB channel: "can not create change cell, left capacity=0.99". The channel ended FUNDING_ABORTED, and topping up did not revive it. | The node putting X CKB into a channel needs X plus at least 61 CKB for the change cell. The worker grant is 170 CKB for a 100 CKB share. |
+| F2 | `tlc_expiry_limit` of 220 minutes was refused: "too small for random expiry reserve 14400000". | `tlc_expiry_limit` must cover the payee's final expiry delta plus fnn's 4 h random reserve. Use 420 minutes for payouts. |
+| F3 | Without `tlc_expiry_limit`, the payer adds a random expiry of up to 14 days. | Always set `tlc_expiry_limit` on payouts. |
+| F4 | Hop hints were refused: "invoice does not support hop hints". | Hop hints need an invoice made with `allow_trampoline_routing: true`. |
+| F5 | We subtracted the 99 CKB reserve from `list_channels` balances, but fnn already leaves it out: a 1,000 + 100 CKB channel lists 900 in all. | Before writing balance math, print real RPC output and check what a field means. Tests on fakes cannot catch a wrong unit. |
+| F6 | `list_channels` omits closed channels, so the S1 spike waited forever for a channel that had failed. | Look for failures with `only_pending` and `failure_detail` (or `include_closed`), not only for success. |
+| F7 | A browser (WASM) node cannot listen. A full page reload stops it, and it stays locked until the password is typed again. | The platform never dials browser nodes; they dial it. Keep the node in a layout shared by all app pages, and navigate client-side. |
+
+## Next.js, TypeScript, tests
+
+| # | What happened | Rule |
+| --- | --- | --- |
+| N1 | A page file exported a constant (`STANDING`). Next.js App Router pages may only export the page and its config. | Shared constants and types live in components/ or lib/, not in page files. |
+| N2 | `readEnv(e: NodeJS.ProcessEnv)` stopped compiling once Next's types made `NODE_ENV` required. | Type env readers as `Record<string, string \| undefined>`. |
+| N3 | Playwright's `isEnabled()` waits up to 30 s for an element that does not exist yet, so each item of the test took 30 s. | Check `count()` before `isEnabled()` or `isVisible()` in loops. |
+| N4 | A test helper assumed every payload had a `prompt` (the image items have none). A test expected one fraud flag where two were right. A hand-computed amount in a test was wrong. | Write test helpers per task type. Compute expected values step by step (and say how in a comment). When a test fails, first ask whether the test or the code is wrong. |
+| N5 | We almost uppercased invoices for a denser QR code without checking that fnn parses uppercase invoices. | No unverified "optimizations" on payment data. |
+
+## Product and security
+
+| # | What happened | Rule |
+| --- | --- | --- |
+| P1 | The first sample dataset was in `public/`: anyone could download the gold answers. Image file names from the source datasets (breed names) would reveal labels too. | Gold answers and source maps stay server-side (`data/samples`). Projects are created from samples by name. Served item files get random names. |
+| P2 | The first simulator run never showed the random clicker being blocked. Careful bots used up the items first, and the clicker qualified at 10/10, which needs several misses to block. | Design demo scripts around the story the video must show: the clicker goes first and barely passes (8/10). Leave items for people. |
+| P3 | Pay-first-release-after depends on a query (`releasedResults`), not on a flag that could drift. | Derive "released" from payments every time. Never cache it. |
