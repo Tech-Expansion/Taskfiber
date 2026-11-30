@@ -343,11 +343,11 @@ describe("node setup with the fake chain and node", () => {
       kind: "browser",
       fundingLock: { codeHash: "0x" + "1".repeat(64), hashType: "type", args: "0xabcdef" },
     });
-    expect(() => requestGrant(w.ctx, account.id, "worker", "worker")).toThrow(/qualification/);
+    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/qualification/);
     qualify(w, account.id, project.id);
-    const g = requestGrant(w.ctx, account.id, "worker", "worker");
+    const g = await requestGrant(w.ctx, account.id, "worker", "worker");
     expect(g).toMatchObject({ status: "queued", amount: 170n * CKB });
-    expect(requestGrant(w.ctx, account.id, "worker", "worker").id).toBe(g.id);
+    expect((await requestGrant(w.ctx, account.id, "worker", "worker")).id).toBe(g.id);
     await sendGrants(w.ctx);
     expect(w.chain.sent).toHaveLength(1);
     w.chain.confirmAll();
@@ -368,6 +368,20 @@ describe("node setup with the fake chain and node", () => {
     expect(view.channel.status).toBe("ready");
     expect(view.channel.platformCanSend).toBe(500n * CKB);
     await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/already has a ready channel/);
+    // While the channel is usable, asking again returns the same grant.
+    expect((await requestGrant(w.ctx, account.id, "worker", "worker")).id).toBe(g.id);
+
+    // Cash-out: the channel closes and its share leaves the node. A refill grant is allowed, then a new channel.
+    await w.payments.abandonChannel(view.channel.channelId!);
+    w.chain.balances.set("ckt-fake-abcdef", 0n);
+    const refill = await requestGrant(w.ctx, account.id, "worker", "worker");
+    expect(refill.id).not.toBe(g.id);
+    expect(refill.status).toBe("queued");
+    await sendGrants(w.ctx);
+    w.chain.confirmAll();
+    await sendGrants(w.ctx);
+    expect((await setupView(w.ctx, account.id, "worker", "worker")).grant?.status).toBe("confirmed");
+    await expect(requestChannel(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ peerShare: 100n * CKB });
   });
 
   it("the whole tick runs without a funded project", async () => {

@@ -50,16 +50,24 @@ export interface SetupView {
   platform: { nodeId: string; dialAddrs: string[] };
 }
 
+/** The latest grant for a node, purpose and ref (a refill is stored as "<ref>~2", "<ref>~3"). */
 function grantRow(ctx: AppContext, nodeId: string, purpose: Purpose, ref: string): GrantView | null {
   const r = one<{ id: string; status: GrantView["status"]; amount: string; tx_hash: string | null; error: string | null }>(
     ctx.db,
-    "SELECT * FROM grants WHERE node_id = ? AND purpose = ? AND ref = ?",
+    "SELECT * FROM grants WHERE node_id = ? AND purpose = ? AND (ref = ? OR ref LIKE ?) ORDER BY created_at DESC, rowid DESC LIMIT 1",
     nodeId,
     purpose,
     ref,
+    `${ref}~%`,
   );
   return r ? { id: r.id, status: r.status, amount: BigInt(r.amount), txHash: r.tx_hash, error: r.error } : null;
 }
+
+const grantCount = (ctx: AppContext, nodeId: string, purpose: Purpose, ref: string): number =>
+  one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM grants WHERE node_id = ? AND purpose = ? AND (ref = ? OR ref LIKE ?)", nodeId, purpose, ref, `${ref}~%`)!.n;
+
+/** Grants a node may get for one purpose and ref: the first, plus refills after its channel was closed (cash-out). */
+export const MAX_GRANTS_PER_REF = 3;
 
 /**
  * Spendable amounts over ready CKB channels with `peer`. fnn's list_channels balances already leave out each side's
@@ -128,16 +136,33 @@ function assertEligible(ctx: AppContext, accountId: string, purpose: Purpose, re
   }
 }
 
-/** Queues the grant (once per node, purpose and ref); the engine sends it (jobs.ts, sendGrants). */
-export function requestGrant(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): GrantView {
+/**
+ * Queues the grant; the engine sends it (jobs.ts, sendGrants). One grant per node, purpose and ref, except a refill:
+ * once the first grant is spent on a channel that is now closed (the worker cashed out), and the node can no longer
+ * fund a new share, it may get another, up to MAX_GRANTS_PER_REF in all.
+ */
+export async function requestGrant(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): Promise<GrantView> {
   assertEligible(ctx, accountId, purpose, ref);
   const node = nodeOf(ctx, accountId);
   if (!node?.address) throw new AppError(409, "no_node", "Start your Fiber node in this browser first.");
   const existing = grantRow(ctx, node.nodeId, purpose, ref);
-  if (existing && existing.status !== "failed") return existing;
-  const { grant } = sharesFor(ctx, accountId, purpose, ref);
+  const { grant, peerShare } = sharesFor(ctx, accountId, purpose, ref);
+  let refill = false;
+  if (existing?.status === "confirmed") {
+    const channels = await ctx.payments.channels(node.nodeId);
+    const usable = channels.some((c) => c.isCkb && (c.status === "opening" || (c.status === "ready" && (purpose === "worker" ? c.localBalance > 0n : c.remoteBalance > 0n))));
+    const balance = await ctx.chain.balanceOf(node.address);
+    refill = !usable && balance < peerShare + CHANGE_CELL_AND_FEE;
+    if (!refill) return existing;
+    if (grantCount(ctx, node.nodeId, purpose, ref) >= MAX_GRANTS_PER_REF) {
+      throw new AppError(409, "grant_limit", "This node already received its reserve grants. Fund it with testnet CKB from the faucet to open a new channel.");
+    }
+  } else if (existing && existing.status !== "failed") return existing;
   const now = ctx.now();
-  if (existing) {
+  if (refill) {
+    ref = `${ref}~${grantCount(ctx, node.nodeId, purpose, ref) + 1}`;
+  }
+  if (existing && !refill) {
     run(ctx.db, "UPDATE grants SET status = 'queued', error = NULL, tx_hash = NULL, updated_at = ? WHERE id = ?", now, existing.id);
   } else {
     run(
@@ -154,8 +179,8 @@ export function requestGrant(ctx: AppContext, accountId: string, purpose: Purpos
       now,
     );
   }
-  logEvent(ctx, "info", "grant.queued", { accountId, ref, data: { purpose, amount: grant, address: node.address } });
-  return grantRow(ctx, node.nodeId, purpose, ref)!;
+  logEvent(ctx, "info", "grant.queued", { accountId, ref, data: { purpose, amount: grant, address: node.address, refill } });
+  return grantRow(ctx, node.nodeId, purpose, ref.replace(/~\d+$/, ""))!;
 }
 
 /** How long the platform waits for a node to accept its channel before giving up on it (CKBolt uses 10 minutes). */

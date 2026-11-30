@@ -215,6 +215,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
         const end = Date.now() + SETUP_TIMEOUT_MS;
         const query = purpose === "worker" ? "purpose=worker" : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
         let accepted: string | null = null;
+        let askedRefill = false;
         while (Date.now() < end) {
           if (!controller.node) {
             progress(k, "error", "Start your Fiber node first.");
@@ -245,6 +246,11 @@ export function NodeProvider({ children }: { children: ReactNode }) {
                 // Not enough on chain yet (indexer lag), not connected yet, or already opening: wait and look again.
                 const code = e instanceof ApiError ? e.code : null;
                 if (code === "not_connected" && dialAddrs.length) await dialHub(controller.node, dialAddrs);
+                // The confirmed grant was spent on a channel that is closed now (a cash-out): ask once for a refill.
+                if (code === "fund_first" && !askedRefill) {
+                  askedRefill = true;
+                  await api("/api/node/grant", { body: { purpose, ref } }).catch((err) => progress(k, "error", errorText(err)));
+                }
                 if (code !== "fund_first" && code !== "not_connected" && code !== "channel_opening" && code !== "channel_exists") {
                   progress(k, "error", errorText(e));
                 }

@@ -67,7 +67,7 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
   grant is given once per project. So a top-up from the same browser node fails ("Payment failed…"), and its node
   cannot open a second channel. A top-up paid from another Fiber node (the invoice is shown) works. Fix: a top-up
   grant and channel sized to the top-up amount.
-- **A worker who cashes out** closes the only payout channel. A new channel would need a new grant, which is given once
-  per node. Until that is added, an operator has to step in.
+- **A worker who cashes out** closes the only payout channel. Fixed the same night: such a node can get up to two refill
+  grants, then a new channel (unit-tested; not yet run in a browser).
 - **The seeded demo requester** pays from an fnn node (the spike requester). In the hosted demo, its refunds need that
   node to make an invoice. Requesters who use the browser node do not have this problem.
