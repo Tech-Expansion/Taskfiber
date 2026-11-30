@@ -54,6 +54,9 @@ function WorkHome() {
                     {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
                     <Tag>{p.itemsForYou} items left for you</Tag>
                   </div>
+                  <div className="mt-3 font-mono text-[11px] text-muted-foreground">
+                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · {ckb(p.requester.paidToWorkers, 2)} CKB paid to workers in {p.requester.payouts} payouts
+                  </div>
                 </div>
                 <div className="text-left md:text-right">
                   <div className="font-display text-4xl tabular text-accent">{ckb(p.price, 4)}</div>

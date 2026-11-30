@@ -17,6 +17,19 @@ export interface WorkerProjectCard {
   itemsForYou: number;
   openBatchId: string | null;
   batchSize: number;
+  /** Requester reputation: who pays, and what they have paid workers so far on TaskFiber. */
+  requester: { name: string; fundedProjects: number; paidToWorkers: bigint; payouts: number };
+}
+
+function requesterStats(ctx: AppContext, requesterId: string): WorkerProjectCard["requester"] {
+  const name = one<{ name: string }>(ctx.db, "SELECT name FROM accounts WHERE id = ?", requesterId)?.name ?? "—";
+  const fundedProjects = one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM projects WHERE requester_id = ? AND status != 'funding'", requesterId)!.n;
+  const paid = one<{ s: number | null; n: number }>(
+    ctx.db,
+    "SELECT SUM(CAST(t.amount AS INTEGER)) s, COUNT(*) n FROM transfers t JOIN projects p ON p.id = t.project_id WHERE p.requester_id = ? AND t.kind = 'payout' AND t.status = 'paid'",
+    requesterId,
+  )!;
+  return { name, fundedProjects, paidToWorkers: BigInt(paid.s ?? 0), payouts: paid.n };
 }
 
 export function workerProjects(ctx: AppContext, accountId: string): WorkerProjectCard[] {
@@ -42,6 +55,7 @@ export function workerProjects(ctx: AppContext, accountId: string): WorkerProjec
         itemsForYou,
         openBatchId: open?.id ?? null,
         batchSize: p.settings.batchSize,
+        requester: requesterStats(ctx, p.requesterId),
       };
     });
 }

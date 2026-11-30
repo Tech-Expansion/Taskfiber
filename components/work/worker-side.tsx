@@ -136,6 +136,7 @@ export interface WorkerProject {
   itemsForYou: number;
   openBatchId: string | null;
   batchSize: number;
+  requester: { name: string; fundedProjects: number; paidToWorkers: string; payouts: number };
 }
 
 export const STANDING: Record<WorkerProject["standing"]["status"], { text: string; tone: DotTone }> = {
