@@ -28,12 +28,12 @@ export function AppHeader() {
     state.phase === "running" ? (connected ? "Node online" : "Node connecting") : state.phase === "starting" ? "Node starting" : state.phase === "other-tab" ? "Node in other tab" : state.phase === "failed" ? "Node failed" : "Node locked";
   return (
     <header className="sticky top-0 z-40 border-b border-border/40 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 md:px-8">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 md:px-8">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-display text-2xl tracking-wide">TASKFIBER</span>
           <span className="hidden font-mono text-[9px] uppercase tracking-[0.3em] text-accent sm:inline">testnet</span>
         </Link>
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-3 sm:gap-5">
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -47,14 +47,14 @@ export function AppHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex min-w-0 items-center gap-4">
           <span className="hidden items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:inline-flex">
             <Dot tone={nodeTone(state.phase, connected)} />
             {nodeText}
           </span>
           {account && (
-            <span className="flex items-center gap-3 border-l border-border/50 pl-4">
-              <span className="max-w-32 truncate font-mono text-[11px] text-foreground">{account.name}</span>
+            <span className="flex items-center gap-3 border-l border-border/50 pl-3 sm:pl-4">
+              <span className="hidden max-w-32 truncate font-mono text-[11px] text-foreground sm:inline">{account.name}</span>
               <button onClick={() => void signOut()} className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
                 Exit
               </button>

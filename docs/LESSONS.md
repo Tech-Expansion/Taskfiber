@@ -25,6 +25,7 @@ Mistakes and surprises met while building TaskFiber, so they are not repeated. A
 | N6 | `next build` failed: Turbopack's file tracing read the whole project, including the running spike nodes' locked store files (os error 32). The cause is runtime file access built from `process.cwd()`. | Keep `outputFileTracingExcludes` (spikes, docs, tests, scripts, deploy), and stop the spike nodes before a local production build. Docker builds have `.dockerignore`. |
 | N7 | In `next dev`, the landing animation looked broken: the page kept reloading, because files were written inside the project (a test script, then `data/` state) while the dev server watched it. | Keep runtime state outside the repository locally (`DATABASE_PATH=../taskfiber-state/…`). Never create files in the project while a browser test runs. Judge visuals on a production build. |
 | N8 | `page.evaluate(fetch…)` died with "Execution context was destroyed" on a dev-mode reload. | Set cookies through `page.context().request`, not `page.evaluate`. |
+| N9 | A wide header made the whole phone page scroll sideways; the fix `overflow-x-hidden` on the page wrapper would have broken the sticky header (it makes a scroll container). | Check every page at 390 px. Use `overflow-x-clip`, not `overflow-x-hidden`, around sticky elements. |
 | N5 | We almost uppercased invoices for a denser QR code without checking that fnn parses uppercase invoices. | No unverified "optimizations" on payment data. |
 
 ## Product and security

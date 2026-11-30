@@ -69,7 +69,8 @@ function WorkHome() {
         </div>
         <HistoryPanel data={earnings.data} />
       </div>
-      <aside className="space-y-4">
+      {/* On phones the node comes first: a new worker has to start it before anything is paid. */}
+      <aside className="order-first space-y-4 lg:order-none">
         <NodePanel purpose="worker" />
         <EarningsPanel data={earnings.data} />
         <PayoutSetupPanel qualified={qualified} />
