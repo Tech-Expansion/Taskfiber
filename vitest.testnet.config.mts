@@ -1,15 +1,25 @@
-import { defineConfig, mergeConfig } from "vitest/config";
-import base from "./vitest.config.mts";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
 
-/** Integration tests against real fnn nodes on CKB testnet (the spike nodes). They move testnet CKB. */
-export default mergeConfig(
-  base,
-  defineConfig({
-    test: {
-      include: ["tests/testnet/**/*.test.ts"],
-      testTimeout: 15 * 60_000,
-      hookTimeout: 15 * 60_000,
-      fileParallelism: false,
-    },
-  }),
-);
+const root = fileURLToPath(new URL(".", import.meta.url));
+
+/**
+ * Integration tests against real fnn nodes on CKB testnet (the spike nodes: spikes/nodes.ps1 start). They move testnet
+ * CKB. Same aliases as vitest.config.mts, only tests/testnet.
+ */
+export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^~\//, replacement: `${root}` },
+      { find: /^@\//, replacement: `${root}vendor/ckbolt/web/` },
+    ],
+  },
+  test: {
+    include: ["tests/testnet/**/*.test.ts"],
+    environment: "node",
+    env: { TASKFIBER_QUIET_LOGS: "1" },
+    testTimeout: 15 * 60_000,
+    hookTimeout: 15 * 60_000,
+    fileParallelism: false,
+  },
+});
