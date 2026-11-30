@@ -1,0 +1,137 @@
+import type { AppContext } from "../context";
+import { all, one } from "../db/db";
+import { escrow, listProjects, type Project } from "./projects";
+import { standing, type WorkerStanding } from "./work";
+
+/** Read models for the pages: the worker's project list, the admin overview, the landing page's live numbers. */
+
+export interface WorkerProjectCard {
+  id: string;
+  title: string;
+  taskType: Project["taskType"];
+  labelSet: string[];
+  instructions: string;
+  price: bigint;
+  standing: WorkerStanding;
+  /** Real items that still want a label and that this worker has not seen. */
+  itemsForYou: number;
+  openBatchId: string | null;
+  batchSize: number;
+}
+
+export function workerProjects(ctx: AppContext, accountId: string): WorkerProjectCard[] {
+  return listProjects(ctx, { status: ["active"] })
+    .filter((p) => p.requesterId !== accountId)
+    .map((p) => {
+      const itemsForYou = one<{ n: number }>(
+        ctx.db,
+        `SELECT COUNT(*) n FROM items i WHERE i.project_id = ? AND i.is_gold = 0 AND i.state = 'open'
+         AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.account_id = ? AND e.item_id = i.id)`,
+        p.id,
+        accountId,
+      )!.n;
+      const open = one<{ id: string }>(ctx.db, "SELECT id FROM batches WHERE project_id = ? AND account_id = ? AND status = 'open' AND expires_at > ?", p.id, accountId, ctx.now());
+      return {
+        id: p.id,
+        title: p.title,
+        taskType: p.taskType,
+        labelSet: p.labelSet,
+        instructions: p.instructions,
+        price: p.price,
+        standing: standing(ctx, accountId, p.id),
+        itemsForYou,
+        openBatchId: open?.id ?? null,
+        batchSize: p.settings.batchSize,
+      };
+    });
+}
+
+export interface PublicStats {
+  payoutsPaid: number;
+  ckbPaid: bigint;
+  labelsPaid: number;
+  workersBlocked: number;
+  medianPayoutMs: number | null;
+  projects: number;
+}
+
+/** Live numbers for the landing page: all from this deployment's database, on CKB testnet. */
+export function publicStats(ctx: AppContext): PublicStats {
+  const paid = all<{ amount: string; ms: number }>(
+    ctx.db,
+    `SELECT t.amount, t.paid_at - b.submitted_at ms FROM transfers t JOIN batches b ON b.id = t.batch_id
+     WHERE t.kind = 'payout' AND t.status = 'paid' ORDER BY t.paid_at DESC LIMIT 500`,
+  );
+  const times = paid.map((p) => p.ms).filter((m) => m >= 0).sort((a, b) => a - b);
+  return {
+    payoutsPaid: one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM transfers WHERE kind = 'payout' AND status = 'paid'")!.n,
+    ckbPaid: BigInt(one<{ s: number | null }>(ctx.db, "SELECT SUM(CAST(amount AS INTEGER)) s FROM transfers WHERE kind = 'payout' AND status = 'paid'")!.s ?? 0),
+    labelsPaid: one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM labels l JOIN transfers t ON t.batch_id = l.batch_id WHERE l.valid = 1 AND t.status = 'paid'")!.n,
+    workersBlocked: one<{ n: number }>(ctx.db, "SELECT COUNT(DISTINCT account_id) n FROM worker_projects WHERE status = 'blocked'")!.n,
+    medianPayoutMs: times.length ? times[Math.floor(times.length / 2)]! : null,
+    projects: one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM projects WHERE status != 'funding'")!.n,
+  };
+}
+
+export interface AdminOverview {
+  projects: { id: string; title: string; status: string; taskType: string; requester: string; available: bigint; funded: bigint; spent: bigint; items: number; final: number; needsReview: number }[];
+  workers: { accountId: string; name: string; projectId: string; project: string; status: string; accuracy: number | null; tier: string | null; batches: number; flagged: number }[];
+  transfers: { id: string; kind: string; account: string; project: string; amount: bigint; status: string; attempts: number; lastError: string | null; paymentHash: string | null; createdAt: number; paidAt: number | null }[];
+  review: { itemId: string; projectId: string; project: string; seq: number }[];
+  grants: { id: string; account: string; amount: bigint; status: string; txHash: string | null; error: string | null }[];
+  events: { id: number; at: number; level: string; kind: string; projectId: string | null; accountId: string | null; ref: string | null; data: string | null }[];
+}
+
+export function adminOverview(ctx: AppContext): AdminOverview {
+  const projects = all<{ id: string; title: string; status: string; task_type: string; requester: string }>(
+    ctx.db,
+    "SELECT p.id, p.title, p.status, p.task_type, a.name requester FROM projects p JOIN accounts a ON a.id = p.requester_id ORDER BY p.created_at DESC",
+  ).map((p) => {
+    const e = escrow(ctx, p.id);
+    const c = one<{ items: number; final: number; review: number }>(
+      ctx.db,
+      "SELECT SUM(is_gold = 0) items, SUM(is_gold = 0 AND state = 'final') final, SUM(state = 'needs_review') review FROM items WHERE project_id = ?",
+      p.id,
+    )!;
+    return {
+      id: p.id,
+      title: p.title,
+      status: p.status,
+      taskType: p.task_type,
+      requester: p.requester,
+      available: e.available,
+      funded: e.funded,
+      spent: e.rewards + e.fees,
+      items: c.items ?? 0,
+      final: c.final ?? 0,
+      needsReview: c.review ?? 0,
+    };
+  });
+  const workers = all<{ account_id: string; name: string; project_id: string; title: string; status: string; accuracy: number | null; tier: string | null; batches: number; flagged: number }>(
+    ctx.db,
+    `SELECT wp.account_id, a.name, wp.project_id, p.title, wp.status, wp.accuracy, wp.tier,
+       (SELECT COUNT(*) FROM batches b WHERE b.account_id = wp.account_id AND b.project_id = wp.project_id AND b.status IN ('passed', 'failed')) batches,
+       (SELECT COUNT(*) FROM batches b WHERE b.account_id = wp.account_id AND b.project_id = wp.project_id AND b.flags IS NOT NULL AND b.flags != '[]') flagged
+     FROM worker_projects wp JOIN accounts a ON a.id = wp.account_id JOIN projects p ON p.id = wp.project_id
+     ORDER BY (wp.status = 'blocked') DESC, wp.updated_at DESC`,
+  ).map((w) => ({ accountId: w.account_id, name: w.name, projectId: w.project_id, project: w.title, status: w.status, accuracy: w.accuracy, tier: w.tier, batches: w.batches, flagged: w.flagged }));
+  const transfers = all<{ id: string; kind: string; name: string; title: string; amount: string; status: string; attempts: number; last_error: string | null; payment_hash: string | null; created_at: number; paid_at: number | null }>(
+    ctx.db,
+    `SELECT t.id, t.kind, a.name, p.title, t.amount, t.status, t.attempts, t.last_error, t.payment_hash, t.created_at, t.paid_at
+     FROM transfers t JOIN accounts a ON a.id = t.account_id JOIN projects p ON p.id = t.project_id
+     ORDER BY (t.status != 'paid') DESC, (t.last_error IS NOT NULL) DESC, t.created_at DESC LIMIT 200`,
+  ).map((t) => ({ id: t.id, kind: t.kind, account: t.name, project: t.title, amount: BigInt(t.amount), status: t.status, attempts: t.attempts, lastError: t.last_error, paymentHash: t.payment_hash, createdAt: t.created_at, paidAt: t.paid_at }));
+  const review = all<{ id: string; project_id: string; title: string; seq: number }>(
+    ctx.db,
+    "SELECT i.id, i.project_id, p.title, i.seq FROM items i JOIN projects p ON p.id = i.project_id WHERE i.state = 'needs_review' ORDER BY i.finalized_at DESC LIMIT 100",
+  ).map((r) => ({ itemId: r.id, projectId: r.project_id, project: r.title, seq: r.seq }));
+  const grants = all<{ id: string; name: string; amount: string; status: string; tx_hash: string | null; error: string | null }>(
+    ctx.db,
+    "SELECT g.id, a.name, g.amount, g.status, g.tx_hash, g.error FROM grants g JOIN accounts a ON a.id = g.account_id ORDER BY g.created_at DESC LIMIT 100",
+  ).map((g) => ({ id: g.id, account: g.name, amount: BigInt(g.amount), status: g.status, txHash: g.tx_hash, error: g.error }));
+  const events = all<AdminOverview["events"][number] & { project_id: string | null; account_id: string | null }>(
+    ctx.db,
+    "SELECT id, at, level, kind, project_id, account_id, ref, data FROM events ORDER BY id DESC LIMIT 150",
+  ).map((e) => ({ id: e.id, at: e.at, level: e.level, kind: e.kind, projectId: e.project_id, accountId: e.account_id, ref: e.ref, data: e.data }));
+  return { projects, workers, transfers, review, grants, events };
+}

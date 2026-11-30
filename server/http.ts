@@ -1,0 +1,117 @@
+import { timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { NextResponse, type NextRequest } from "next/server";
+import type { ZodType } from "zod";
+import { getApp, type AppContext } from "./context";
+import { accountForToken, type Account } from "./services/accounts";
+import { AppError, bigintJson, logEvent } from "./util";
+
+/** Route handler helpers: errors as JSON, bigints as strings, the session cookie, same-origin POSTs, the admin token. */
+
+export const SESSION_COOKIE = "tf_session";
+export const ADMIN_COOKIE = "tf_admin";
+
+export function json(data: unknown, init?: ResponseInit): NextResponse {
+  return new NextResponse(JSON.stringify(data, bigintJson), { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+}
+
+type Handler<P> = (req: NextRequest, ctx: { app: AppContext; params: P }) => Promise<Response> | Response;
+
+/**
+ * Wraps a route handler: same-origin check on writes, AppError → its status and message, anything else → 500 with a
+ * generic message (the details go to the log).
+ */
+export function route<P = Record<string, string>>(handler: Handler<P>) {
+  return async (req: NextRequest, context: { params: Promise<P> }): Promise<Response> => {
+    const app = getApp();
+    try {
+      if (req.method !== "GET" && req.method !== "HEAD") assertSameOrigin(req);
+      return await handler(req, { app, params: await context.params });
+    } catch (error) {
+      if (error instanceof AppError) return json({ error: { code: error.code, message: error.message } }, { status: error.status });
+      const message = error instanceof Error ? error.message : String(error);
+      logEvent(app, "error", "http.error", { data: { path: req.nextUrl.pathname, method: req.method, error: message } });
+      return json({ error: { code: "internal", message: "Something went wrong on our side. Try again in a moment." } }, { status: 500 });
+    }
+  };
+}
+
+/** Browsers send Origin on POST: it must be this site (CSRF guard; the session cookie is also SameSite=Lax). */
+function assertSameOrigin(req: NextRequest): void {
+  const origin = req.headers.get("origin");
+  if (!origin) return; // non-browser clients (the simulator, curl) send none and carry their own cookie
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    throw new AppError(403, "bad_origin", "This request did not come from TaskFiber.");
+  }
+  if (!host || originHost !== host) throw new AppError(403, "bad_origin", "This request did not come from TaskFiber.");
+}
+
+export async function body<T>(req: NextRequest, schema: ZodType<T>): Promise<T> {
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    throw new AppError(400, "bad_request", "The request body must be JSON.");
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new AppError(400, "bad_request", issue ? `${issue.path.join(".") || "body"}: ${issue.message}` : "Invalid request.");
+  }
+  return parsed.data;
+}
+
+export async function sessionToken(req?: NextRequest): Promise<string | undefined> {
+  const header = req?.headers.get("authorization");
+  if (header?.startsWith("Bearer ")) return header.slice(7).trim();
+  return (await cookies()).get(SESSION_COOKIE)?.value;
+}
+
+export async function currentAccount(app: AppContext, req?: NextRequest): Promise<Account | null> {
+  return accountForToken(app, await sessionToken(req));
+}
+
+export async function requireAccount(app: AppContext, req?: NextRequest): Promise<Account> {
+  const account = await currentAccount(app, req);
+  if (!account) throw new AppError(401, "no_session", "Start a session first.");
+  return account;
+}
+
+export function sessionCookie(token: string, maxAgeMs: number) {
+  return {
+    name: SESSION_COOKIE,
+    value: token,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "1",
+    path: "/",
+    maxAge: Math.floor(maxAgeMs / 1000),
+  };
+}
+
+const sameSecret = (a: string, b: string): boolean => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+/** The admin pages and API need ADMIN_TOKEN, as the tf_admin cookie or a Bearer header. No token configured: no admin. */
+export async function requireAdmin(app: AppContext, req?: NextRequest): Promise<void> {
+  const expected = app.env.adminToken;
+  if (!expected) throw new AppError(403, "admin_disabled", "The admin view is off: set ADMIN_TOKEN.");
+  const given = req?.headers.get("x-admin-token") ?? (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (!given || !sameSecret(given, expected)) throw new AppError(401, "admin_only", "Admin token required.");
+}
+
+export async function isAdmin(app: AppContext): Promise<boolean> {
+  try {
+    await requireAdmin(app);
+    return true;
+  } catch {
+    return false;
+  }
+}
