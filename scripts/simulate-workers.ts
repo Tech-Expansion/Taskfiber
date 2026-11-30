@@ -100,8 +100,14 @@ async function main(): Promise<void> {
 
   for (const project of projects) {
     console.log(`\n${project.title} (${project.id})`);
-    const bots: { id: string; name: string; kind: Kind }[] = [];
-    for (let i = 0; i < honestCount + clickerCount; i++) {
+    // Bots that already work on this project are reused (another round); otherwise new ones are made and qualified.
+    const bots: { id: string; name: string; kind: Kind }[] = all<{ id: string; name: string }>(
+      ctx.db,
+      "SELECT a.id, a.name FROM accounts a JOIN worker_projects wp ON wp.account_id = a.id WHERE a.is_bot = 1 AND wp.project_id = ? ORDER BY a.name LIKE '%clicker%' DESC, a.created_at",
+      project.id,
+    ).map((b) => ({ ...b, kind: b.name.includes("clicker") ? "clicker" : "honest" }));
+    const fresh = bots.length === 0;
+    for (let i = 0; fresh && i < honestCount + clickerCount; i++) {
       // Clickers first, so they get a batch while items are left.
       const kind: Kind = i < clickerCount ? "clicker" : "honest";
       const name = kind === "honest" ? `bot · careful ${i - clickerCount + 1}` : `bot · random clicker ${i + 1}`;
@@ -109,7 +115,7 @@ async function main(): Promise<void> {
       await registerNode(ctx, account.id, { nodeId: workerNodeId, kind: "external" });
       bots.push({ id: account.id, name, kind });
     }
-    for (const bot of bots) {
+    for (const bot of fresh ? bots : []) {
       const q = startQualification(ctx, bot.id, project.id);
       const answers = Object.fromEntries(q.items.map((it, i) => [it.id, answerFor(bot.kind, "qualification", it.id, project.labelSet, i)]));
       const r = submitQualification(ctx, bot.id, project.id, answers);

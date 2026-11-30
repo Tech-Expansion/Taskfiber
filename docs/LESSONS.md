@@ -22,6 +22,9 @@ Mistakes and surprises met while building TaskFiber, so they are not repeated. A
 | N2 | `readEnv(e: NodeJS.ProcessEnv)` stopped compiling once Next's types made `NODE_ENV` required. | Type env readers as `Record<string, string \| undefined>`. |
 | N3 | Playwright's `isEnabled()` waits up to 30 s for an element that does not exist yet, so each item of the test took 30 s. | Check `count()` before `isEnabled()` or `isVisible()` in loops. |
 | N4 | A test helper assumed every payload had a `prompt` (the image items have none). A test expected one fraud flag where two were right. A hand-computed amount in a test was wrong. | Write test helpers per task type. Compute expected values step by step (and say how in a comment). When a test fails, first ask whether the test or the code is wrong. |
+| N6 | `next build` failed: Turbopack's file tracing read the whole project, including the running spike nodes' locked store files (os error 32). The cause is runtime file access built from `process.cwd()`. | Keep `outputFileTracingExcludes` (spikes, docs, tests, scripts, deploy), and stop the spike nodes before a local production build. Docker builds have `.dockerignore`. |
+| N7 | In `next dev`, the landing animation looked broken: the page kept reloading, because files were written inside the project (a test script, then `data/` state) while the dev server watched it. | Keep runtime state outside the repository locally (`DATABASE_PATH=../taskfiber-state/…`). Never create files in the project while a browser test runs. Judge visuals on a production build. |
+| N8 | `page.evaluate(fetch…)` died with "Execution context was destroyed" on a dev-mode reload. | Set cookies through `page.context().request`, not `page.evaluate`. |
 | N5 | We almost uppercased invoices for a denser QR code without checking that fnn parses uppercase invoices. | No unverified "optimizations" on payment data. |
 
 ## Product and security

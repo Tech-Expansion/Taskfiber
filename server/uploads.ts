@@ -8,5 +8,11 @@ export const UPLOAD_MAX_FILES = 200;
 /** Stored names: 24 hex characters and a known extension. */
 export const UPLOAD_NAME = /^[0-9a-f]{24}\.(jpg|png|webp|gif)$/;
 
+/** Runtime state (database, uploads, demo.json) lives in the database's folder: data/ by default, outside the repo locally. */
+export const stateDir = (): string => dirname(process.env.DATABASE_PATH || "data/taskfiber.db");
+
 /** Uploaded images live next to the database. */
-export const uploadDir = (): string => join(dirname(process.env.DATABASE_PATH || "data/taskfiber.db"), "uploads");
+export const uploadDir = (): string => join(stateDir(), "uploads");
+
+/** The seeded demo's ids (scripts/seed.ts). */
+export const demoFile = (): string => join(stateDir(), "demo.json");

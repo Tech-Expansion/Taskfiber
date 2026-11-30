@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+spikes
+data/*.db*
+data/uploads
+data/demo.json
+.env
+.env.*
+!.env.example
+interface.zip
+coverage
+deploy/.env
+deploy/app.env

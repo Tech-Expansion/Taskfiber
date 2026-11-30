@@ -1,0 +1,1062 @@
+{
+ "title": "Cat, dog or other?",
+ "source": "Oxford-IIIT Pet Dataset (CC BY-SA 4.0) and Caltech-101 (CC BY 4.0), resized; see data/samples/pets-SOURCES.md",
+ "labelSet": [
+  "cat",
+  "dog",
+  "other"
+ ],
+ "instructions": "Look at the photo and choose its main subject: a cat, a dog, or other (anything that is neither). Keys 1, 2, 3.",
+ "items": [
+  {
+   "payload": {
+    "image": "/samples/pets/eb538c7caf6bee0c.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a1dd73bf9011095c.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e6ba7c6633ec14a2.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/27af3225e968aa37.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a813df6cbda1b893.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3f0bdbaba3425049.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/39f23e4813bd71f1.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/2c682b816e4a7a09.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8073ef7b112a0298.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f50350d309a3f9cf.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0aaef67f1f72528f.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/44f9d8366dc443ee.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/05c93a14d7dc6548.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/80fe5a7e03082377.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0032a3ae4a7c756e.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f42d297efb0543e1.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d07f0d54bf67f18c.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3ca6ef45158ad2a6.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/75b8fe9f59f3bab3.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/23c7d2bfb63c09c3.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/2534345e17ccfdf1.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/fb27cfa39936f34d.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d826d4c579c6d81f.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/876ec772ec866f3d.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3081e41da6e61581.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/efeee4a2dc8be48c.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0fe72d70d2f6664c.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0f5a253a46761ccb.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d85da312ab67fb11.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b5b68f5e94782ecc.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0d5377eec2c9cfb6.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/80b700085cc67101.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3b6da290abb6d393.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/87f5ed86b2f703e2.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/be863542d948258a.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f5bf4673bc8ce227.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/6444589a292b39e4.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5d142b1cde0e843d.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/c4a16d7b0c715e71.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/4b4af68fbfe9c3ba.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3d49a045f8dca383.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d53ed90597298315.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/bc54fb630970f741.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b5118314b317640f.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d5198ba6cf1a351c.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/84fbbb48f42d3fd1.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/280e214e7f3c4ab8.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3a5cee62325d4d6a.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/63cb5c1093b1df17.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/616a8b76533f517d.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5515bb0994d3cca5.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/36ad2bf6bc52e978.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/7b4a3dfacba1b3db.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f2608a552c931feb.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8a07085d4b9d7eb8.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f379e3ca94549f03.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/cc6501f958b70461.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e1a753c5c4359a2a.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0059647abc68bc83.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/2a589b39320f8cdc.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/ba6ed2ab69a48688.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f48d8abe5099cc50.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/fb3170a96235e7b9.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0a76b42da92cd094.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b2784bb016953496.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/76a7ea415f13904e.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/113f254e645a3a04.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b66f9d1eda9c24e3.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0cb58d4a4d18feb3.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/db3e9fe38296b421.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e3ceae1b421b725e.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/be784a862502ba7b.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5e4f9ff0abe0b789.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/4a8cbbfea9418dd3.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/4a45475dbd932dc6.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5c5d1677f4403385.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/bde8854b24a58ce4.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/4f40a9d63191d55e.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/388a16b6422d998f.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a41861cbff2df96e.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/4c8dcf5837937b44.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/952bce04c2dd4278.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/96bba2dfa0909373.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8e22027cffb3abdc.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5e6864129df593b4.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/6b86dca24d1d7bdc.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/7d098004eac2e41a.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/83de521de120a9ed.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/aa0437f8d94638b3.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/ec6fccf20257cdb6.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/95a9c4d3d02c2c1a.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/12ca5b58cc3b08c9.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/1a38a28d1ae1d0c6.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/c8c934abab036911.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/745553c05f8bb115.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/85ff1cba04776ec6.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/dbce38f3f54fbb1e.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/83bcd281fe5fcecf.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/495bb89971c13f8e.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/ee2c2d73912db8db.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/29d5750b89b62bdb.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5af2c28d484bb623.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d44d1ee9a8a3c928.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/0f3e33f2cbaaf8dd.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/1626509b8654de28.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/53abf5c85c8f8d4f.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/22cb2fa4ab43812b.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/354e2f8740394a88.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/af4d527b66225766.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a435b93480eeb525.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/ddd0d7e629c1ef69.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/53886d5c2da6b84b.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b9b0e1114db7283d.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/5f14de8f25b977ce.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/843241a1c6fa34d1.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/20d99485a9c655f6.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a3282536c343d231.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/c748e835ada8659f.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f9daa5cbaec88edc.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8b2c59b62c69a89c.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f76229172448dbce.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a5c665b765460261.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a7bac2155164ccc1.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/fb10bc9d41665f56.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e9d38cef67222558.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/afd611a01ec5b3ca.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/320d503b198dad30.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/f943fda1ffe42968.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/72b241807e54a1c4.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/bb9455f30a4120be.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/d7567b068c74f6af.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b977ff8b093d26e5.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/3605d3d2bd3ca297.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/6a9b766665ce6bbd.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/765cf5a584605ca4.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/233c39105491865e.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8042997201701cc2.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/782760fd79de0955.jpg"
+   },
+   "goldAnswer": "other",
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e3a3e7d09b992ddb.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/afb39a59ff09f4dd.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/95a8af0470a51521.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/a9d6af03c92ac3b3.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/8f76c002722632ea.jpg"
+   },
+   "goldAnswer": "cat",
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/b1e414fc009f4eb5.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "other"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/06fbbd14e75750c8.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/6d5d0fbd46b71b8a.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/927f955f28436bda.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/e9aa57a0de74154b.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/77eb8e4b1e71d22f.jpg"
+   },
+   "goldAnswer": "dog",
+   "simTruth": "dog"
+  },
+  {
+   "payload": {
+    "image": "/samples/pets/390f77dd4e3f77af.jpg"
+   },
+   "goldAnswer": null,
+   "simTruth": "cat"
+  }
+ ]
+}

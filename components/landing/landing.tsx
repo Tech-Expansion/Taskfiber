@@ -82,13 +82,13 @@ function Hero() {
   return (
     <section ref={section} id="hero" className="relative flex min-h-screen items-center pl-6 pr-6 md:pl-28 md:pr-12">
       <AnimatedNoise opacity={0.03} />
-      <div className="absolute left-4 top-1/2 -translate-y-1/2 md:left-6">
+      <div className="absolute left-4 top-1/2 hidden -translate-y-1/2 md:left-6 md:block">
         <span className="block origin-left -rotate-90 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">Fiber · CKB</span>
       </div>
       <div ref={content} className="w-full flex-1">
         <SplitFlapAudioProvider>
           <div className="relative">
-            <SplitFlapText text="TASKFIBER" speed={80} />
+            <SplitFlapText text="TASKFIBER" speed={80} fontSize="clamp(2.4rem, 10.5vw, 11rem)" />
             <div className="mt-4">
               <SplitFlapMuteToggle />
             </div>

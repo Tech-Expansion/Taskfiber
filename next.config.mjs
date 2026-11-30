@@ -14,6 +14,15 @@ const ISOLATION = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  turbopack: { root: import.meta.dirname },
+  // The server reads data/samples at run time (process.cwd()), so file tracing would walk the whole project: keep it
+  // out of the spike nodes' live stores (locked files) and everything else that is not the app.
+  outputFileTracingExcludes: {
+    "*": ["spikes/**", "docs/**", "tests/**", "deploy/**", "scripts/**", ".git/**", "interface.zip", "coverage/**"],
+  },
+  outputFileTracingIncludes: {
+    "*": ["data/samples/**"],
+  },
   poweredByHeader: false,
   images: { unoptimized: true },
   // Server-only packages loaded by Node at run time instead of bundled: the native SQLite module and the vendored

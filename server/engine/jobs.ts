@@ -3,9 +3,9 @@ import { all, one, run, tx } from "../db/db";
 import { SHANNONS_PER_CKB } from "../domain/money";
 import { nodeOf } from "../services/accounts";
 import { ACCEPT_TIMEOUT_MS, liquidity, openChannelRequests } from "../services/nodes";
-import { escrow, ledgerWrite } from "../services/projects";
+import { escrow, getProject, ledgerWrite } from "../services/projects";
 import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
-import { expireBatch } from "../services/work";
+import { applyFinalization, expireBatch } from "../services/work";
 import { logEvent, newId } from "../util";
 import type { OutgoingPayment } from "../payments/port";
 
@@ -261,6 +261,41 @@ export function expireBatches(ctx: AppContext): void {
   for (const b of stale) expireBatch(ctx, b.id);
 }
 
+/** A payout nobody collects within this time is voided. */
+export const UNCOLLECTED_PAYOUT_MS = 24 * 3_600_000;
+
+/**
+ * Voids payouts that waited a day for the worker's node (no invoice, or the node never came online to be paid): the
+ * batch's labels stop counting, its items go back to the queue for other workers, and its reservation returns to the
+ * escrow. A payout in flight (`sending`) is never voided: only get_payment can say how it ended.
+ */
+export function voidUncollectedPayouts(ctx: AppContext): void {
+  const stale = all<{ id: string; batch_id: string; project_id: string; account_id: string; status: string }>(
+    ctx.db,
+    "SELECT id, batch_id, project_id, account_id, status FROM transfers WHERE kind = 'payout' AND status IN ('awaiting_invoice', 'ready') AND created_at < ?",
+    ctx.now() - UNCOLLECTED_PAYOUT_MS,
+  );
+  for (const t of stale) {
+    tx(ctx.db, () => {
+      const changed = run(
+        ctx.db,
+        "UPDATE transfers SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ? AND status IN ('awaiting_invoice', 'ready')",
+        "voided: not collected within 24 hours",
+        ctx.now(),
+        t.id,
+      );
+      if (changed === 0) return;
+      run(ctx.db, "UPDATE labels SET valid = 0 WHERE batch_id = ?", t.batch_id);
+      const b = one<{ reserved: string }>(ctx.db, "SELECT reserved FROM batches WHERE id = ?", t.batch_id);
+      if (b) ledgerWrite(ctx, t.project_id, "release", BigInt(b.reserved), t.batch_id);
+      const project = getProject(ctx, t.project_id);
+      const items = all<{ item_id: string }>(ctx.db, "SELECT item_id FROM batch_items WHERE batch_id = ? AND is_gold = 0", t.batch_id);
+      for (const i of items) applyFinalization(ctx, project, i.item_id);
+    });
+    logEvent(ctx, "warn", "payout.voided", { projectId: t.project_id, accountId: t.account_id, ref: t.id, data: { batchId: t.batch_id } });
+  }
+}
+
 /* ------------------------------------------------------------------------------------------------ Closing */
 
 /**
@@ -305,6 +340,7 @@ export async function tick(ctx: AppContext): Promise<void> {
   const jobs: [string, () => Promise<void> | void][] = [
     ["fundings", () => watchFundings(ctx)],
     ["batches", () => expireBatches(ctx)],
+    ["uncollected", () => voidUncollectedPayouts(ctx)],
     ["closing", () => closeProjects(ctx)],
     ["grants", () => sendGrants(ctx)],
     ["channels", () => watchChannels(ctx)],

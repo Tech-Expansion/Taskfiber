@@ -2,11 +2,11 @@
 /**
  * Seeds the demo: a requester ("Demo Lab") whose Fiber node is the spike requester fnn node, one project per task type
  * from the server-side sample datasets, each funded for real over Fiber (the requester node pays the platform's
- * invoice on CKB testnet). Writes data/demo.json so /api/demo/login can sign judges in as the demo requester.
+ * invoice on CKB testnet). Writes demo.json next to the database so /api/demo/login can sign judges in as the demo requester.
  *
  *   npx tsx scripts/seed.ts [--price 0.5] [--sample pairwise|pets]
  *
- * Run again to add a sample that was not installed the first time: the demo requester in data/demo.json is reused, and
+ * Run again to add a sample that was not installed the first time: the demo requester in demo.json is reused, and
  * a sample that already has a project is skipped.
  *
  * Needs the platform and requester fnn nodes (spikes/nodes.ps1 start). The app's engine credits the funding when it
@@ -20,6 +20,7 @@ import { createProject, getProject, startFunding } from "../server/services/proj
 import { listSamples, loadSample, sampleItems } from "../server/services/samples";
 import { watchFundings } from "../server/engine/jobs";
 import { parseCkb, formatCkb } from "../server/domain/money";
+import { demoFile, stateDir } from "../server/uploads";
 import { loadEnvFiles } from "./lib/env";
 import { TestNode } from "./lib/fnn-node";
 
@@ -37,7 +38,7 @@ async function main(): Promise<void> {
 
   const ctx = createContext(readEnv());
   type Demo = { requesterId: string; requesterToken: string; projects: { id: string; title: string; funded: string; sample: string }[] };
-  const previous: Demo | null = existsSync("data/demo.json") ? (JSON.parse(readFileSync("data/demo.json", "utf8")) as Demo) : null;
+  const previous: Demo | null = existsSync(demoFile()) ? (JSON.parse(readFileSync(demoFile(), "utf8")) as Demo) : null;
   const existing = previous && getAccount(ctx, previous.requesterId);
   const account = existing ?? createAccount(ctx, "Demo Lab").account;
   const token = existing ? newSession(ctx, account.id) : null;
@@ -71,9 +72,9 @@ async function main(): Promise<void> {
     projects.push({ id: project.id, title: project.title, funded: formatCkb(funding.amount), sample: s.name });
   }
 
-  mkdirSync("data", { recursive: true });
-  writeFileSync("data/demo.json", JSON.stringify({ requesterId: account.id, requesterToken: token ?? previous?.requesterToken, projects }, null, 2) + "\n");
-  console.log("wrote data/demo.json (demo requester login: /api/demo/login)");
+  mkdirSync(stateDir(), { recursive: true });
+  writeFileSync(demoFile(), JSON.stringify({ requesterId: account.id, requesterToken: token ?? previous?.requesterToken, projects }, null, 2) + "\n");
+  console.log(`wrote ${demoFile()} (demo requester login: /api/demo/login)`);
   process.exit(0);
 }
 

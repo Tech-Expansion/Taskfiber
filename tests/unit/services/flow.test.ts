@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { all, one } from "~/server/db/db";
 import { SHANNONS_PER_CKB as CKB, labelsCost } from "~/server/domain/money";
-import { closeProjects, expireBatches, sendGrants, sendTransfers, tick, watchChannels, watchFundings } from "~/server/engine/jobs";
+import { closeProjects, expireBatches, sendGrants, sendTransfers, tick, voidUncollectedPayouts, watchChannels, watchFundings } from "~/server/engine/jobs";
 import { createAccount, registerNode } from "~/server/services/accounts";
 import { requestChannel, requestGrant, setupView } from "~/server/services/nodes";
 import { closeProject, escrow, getProject, resolveReview, startFunding } from "~/server/services/projects";
@@ -237,6 +237,29 @@ describe("end-to-end flow with the fake Fiber node", () => {
     expect(() => requestBatch(w.ctx, account.id, project.id)).toThrow(/budget is used up/);
     await fund(w, requester.id, project.id, 100n * CKB);
     expect(requestBatch(w.ctx, account.id, project.id).items).toHaveLength(20);
+  });
+
+  it("voids a payout nobody collects in 24 hours and requeues its items", async () => {
+    const w = world(17);
+    const { requester, project } = requesterWithProject(w, { gold: 40, real: 10 });
+    await fund(w, requester.id, project.id);
+    const { account } = await connectedWorker(w, "Gone");
+    qualify(w, account.id, project.id, 2); // medium trust: every item wants a second label
+    const batch = requestBatch(w.ctx, account.id, project.id);
+    const { payout } = submitBatch(w.ctx, account.id, batch.id, answer(w, batch));
+    expect(escrow(w.ctx, project.id).reserved).toBeGreaterThan(0n);
+    w.advance(23 * 3_600_000);
+    voidUncollectedPayouts(w.ctx);
+    expect(getTransfer(w.ctx, payout!.id).status).toBe("awaiting_invoice");
+    w.advance(2 * 3_600_000);
+    voidUncollectedPayouts(w.ctx);
+    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "failed", lastError: "voided: not collected within 24 hours" });
+    expect(escrow(w.ctx, project.id).reserved).toBe(0n);
+    // The items want a first label again, from someone else.
+    const { account: other } = await connectedWorker(w, "Next");
+    qualify(w, other.id, project.id);
+    const next = requestBatch(w.ctx, other.id, project.id);
+    expect(next.items.filter((i) => goldOf(w, i.id) === null)).toHaveLength(10);
   });
 
   it("expires an unanswered batch and returns its budget", async () => {

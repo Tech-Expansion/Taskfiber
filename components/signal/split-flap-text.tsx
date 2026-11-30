@@ -123,11 +123,15 @@ interface SplitFlapTextProps {
   text: string
   className?: string
   speed?: number
+  /** Tile size (CSS font-size). TaskFiber: smaller than the template's default so nine letters fit a phone. */
+  fontSize?: string
 }
+
+const DEFAULT_FONT_SIZE = "clamp(4rem, 15vw, 14rem)"
 
 const CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("")
 
-function SplitFlapTextInner({ text, className = "", speed = 50 }: SplitFlapTextProps) {
+function SplitFlapTextInner({ text, className = "", speed = 50, fontSize = DEFAULT_FONT_SIZE }: SplitFlapTextProps) {
   const chars = useMemo(() => text.split(""), [text])
   const [animationKey, setAnimationKey] = useState(0)
   const [hasInitialized, setHasInitialized] = useState(false)
@@ -159,6 +163,7 @@ function SplitFlapTextInner({ text, className = "", speed = 50 }: SplitFlapTextP
           animationKey={animationKey}
           skipEntrance={hasInitialized}
           speed={speed}
+          fontSize={fontSize}
           playClick={audio?.playClick}
         />
       ))}
@@ -176,10 +181,11 @@ interface SplitFlapCharProps {
   animationKey: number
   skipEntrance: boolean
   speed: number
+  fontSize: string
   playClick?: () => void
 }
 
-function SplitFlapChar({ char, index, animationKey, skipEntrance, speed, playClick }: SplitFlapCharProps) {
+function SplitFlapChar({ char, index, animationKey, skipEntrance, speed, fontSize, playClick }: SplitFlapCharProps) {
   const displayChar = CHARSET.includes(char) ? char : " "
   const isSpace = char === " "
   const [currentChar, setCurrentChar] = useState(skipEntrance ? displayChar : " ")
@@ -239,7 +245,7 @@ function SplitFlapChar({ char, index, animationKey, skipEntrance, speed, playCli
       <div
         style={{
           width: "0.3em",
-          fontSize: "clamp(4rem, 15vw, 14rem)",
+          fontSize,
         }}
       />
     )
@@ -252,7 +258,7 @@ function SplitFlapChar({ char, index, animationKey, skipEntrance, speed, playCli
       transition={{ delay: tileDelay, duration: 0.3, ease: "easeOut" }}
       className="relative overflow-hidden flex items-center justify-center font-[family-name:var(--font-bebas)]"
       style={{
-        fontSize: "clamp(4rem, 15vw, 14rem)",
+        fontSize,
         width: "0.65em",
         height: "1.05em",
         backgroundColor: bgColor,
