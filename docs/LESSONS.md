@@ -12,6 +12,7 @@ Mistakes and surprises met while building TaskFiber, so they are not repeated. A
 | F4 | Hop hints were refused: "invoice does not support hop hints". | Hop hints need an invoice made with `allow_trampoline_routing: true`. |
 | F5 | We subtracted the 99 CKB reserve from `list_channels` balances, but fnn already leaves it out: a 1,000 + 100 CKB channel lists 900 in all. | Before writing balance math, print real RPC output and check what a field means. Tests on fakes cannot catch a wrong unit. |
 | F6 | `list_channels` omits closed channels, so the S1 spike waited forever for a channel that had failed. | Look for failures with `only_pending` and `failure_detail` (or `include_closed`), not only for success. |
+| F8 | fiber-js 0.10.1 panicked in Firefox at start ("Atomics.waitAsync is not a function", fiber-wasm-db-worker). Chrome and Edge work. | Check `Atomics.waitAsync` before starting a browser node, and tell Firefox users to switch browsers. Test every browser we claim to support. |
 | F7 | A browser (WASM) node cannot listen. A full page reload stops it, and it stays locked until the password is typed again. | The platform never dials browser nodes; they dial it. Keep the node in a layout shared by all app pages, and navigate client-side. |
 
 ## Next.js, TypeScript, tests

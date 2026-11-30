@@ -72,8 +72,10 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 ## Not tested yet
 
 - The hosted deployment behind Cloudflare: WSS to the platform node, HTTPS, cookies.
-- Firefox and Safari. Only Chrome ran here. CKBolt's browser node is known to work in Chromium; Safari has no
-  `credentialless`, so we use `require-corp`.
+- Safari. Only Chrome ran here; Safari 16.4+ has `Atomics.waitAsync`, but it is unverified.
+- **Firefox: tested, does not work.** Playwright's Firefox, headless: the page is cross-origin isolated, but fiber-js
+  0.10.1 panics at start ("Atomics.waitAsync is not a function", in its database worker). The app now detects this and
+  tells Firefox users to switch to Chrome or Edge. This is a fiber-js limitation, to report upstream.
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
 
 ## Known limitations found while testing

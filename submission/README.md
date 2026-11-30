@@ -105,7 +105,8 @@ flowchart LR
   pay is never custodial.
 - **Browser nodes have no watchtower,** and a worker's tab must be open to receive. Payouts wait until it is.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
-- **Browsers.** Chrome was tested. Firefox and Safari are not verified yet.
+- **Browsers.** The browser Fiber node runs in Chrome and Edge. Firefox lacks `Atomics.waitAsync`, which fiber-js 0.10.1
+  needs, and the app says so. Safari is untested.
 - **A top-up from the same browser node** needs a new channel, which is not built yet. A top-up paid by invoice from
   any node works. See the known-limitations list in docs/TEST_REPORT.md.
 

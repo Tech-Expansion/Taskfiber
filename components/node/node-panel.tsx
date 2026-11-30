@@ -32,6 +32,17 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
     </span>
   );
 
+  if (n.isolation && !n.hasWaitAsync) {
+    return (
+      <Panel label="Your Fiber node" right={right}>
+        <Notice tone="error" title="This browser cannot run a Fiber node yet">
+          The Fiber node (fiber-js) needs a browser feature, Atomics.waitAsync, that Firefox does not have yet. Open TaskFiber in
+          Chrome or Edge (or a recent Safari) to get paid.
+        </Notice>
+      </Panel>
+    );
+  }
+
   if (n.isolation && !n.canRun) {
     return (
       <Panel label="Your Fiber node" right={right}>

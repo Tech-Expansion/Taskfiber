@@ -51,6 +51,11 @@ interface NodeCtx {
   platformError: string | null;
   isolation: IsolationReport | null;
   canRun: boolean;
+  /**
+   * fiber-js 0.10.1 needs Atomics.waitAsync in its database worker; Firefox has none and the node panics at start
+   * (measured 2026-11-30). Chrome and Edge have it; Safari since 16.4 (untested here).
+   */
+  hasWaitAsync: boolean;
   key: NodeKey;
   state: NodeState;
   node: BrowserFiberNode | null;
@@ -80,6 +85,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
   const [platformError, setPlatformError] = useState<string | null>(null);
   const [isolation, setIsolation] = useState<IsolationReport | null>(null);
+  const [hasWaitAsync, setHasWaitAsync] = useState(true);
   const [connected, setConnected] = useState(false);
   const [registeredFor, setRegisteredFor] = useState<string | null>(null);
   const [setup, setSetup] = useState<Record<string, SetupProgress>>({});
@@ -94,6 +100,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setIsolation(checkIsolation());
+    setHasWaitAsync(typeof (Atomics as unknown as { waitAsync?: unknown }).waitAsync === "function");
     api<PlatformInfo>("/api/platform")
       .then(setPlatform)
       .catch((e) => setPlatformError(errorText(e)));
@@ -296,7 +303,8 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     platform,
     platformError,
     isolation,
-    canRun: isolation ? canRunNode(isolation) : false,
+    canRun: isolation ? canRunNode(isolation) && hasWaitAsync : false,
+    hasWaitAsync,
     key,
     state,
     node,
