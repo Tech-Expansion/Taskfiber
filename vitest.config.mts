@@ -13,5 +13,6 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     environment: "node",
+    env: { TASKFIBER_QUIET_LOGS: "1" },
   },
 });

@@ -1,0 +1,256 @@
+/**
+ * SQLite schema, as ordered migrations. A migration never changes once committed: add a new one instead.
+ * Amounts are shannons stored as TEXT (bigint-safe); times are ms since the epoch (INTEGER).
+ * See docs/ARCHITECTURE.md, "Data model".
+ */
+export const MIGRATIONS: readonly string[] = [
+  /* 1: initial schema */ `
+CREATE TABLE accounts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  is_bot INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+-- The Fiber node an account is paid on and pays from: a browser node, or an fnn node the account runs (external).
+CREATE TABLE nodes (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+  node_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('browser', 'external')),
+  funding_lock TEXT,
+  address TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX nodes_node_id ON nodes(node_id);
+
+-- Testnet CKB sent to a node so it can put its reserve into the platform's channel.
+CREATE TABLE grants (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  node_id TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('worker', 'requester')),
+  ref TEXT NOT NULL,
+  address TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'sent', 'confirmed', 'failed')),
+  tx_hash TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (node_id, purpose, ref)
+);
+
+-- Channels the platform opens to a node, which the node accepts with its own contribution.
+CREATE TABLE channel_opens (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  node_id TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('worker', 'requester')),
+  ref TEXT NOT NULL,
+  platform_amount TEXT NOT NULL,
+  peer_amount TEXT NOT NULL,
+  temporary_channel_id TEXT,
+  channel_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('requested', 'ready', 'failed')),
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX channel_opens_node ON channel_opens(node_id, status);
+
+CREATE TABLE projects (
+  id TEXT PRIMARY KEY,
+  requester_id TEXT NOT NULL REFERENCES accounts(id),
+  title TEXT NOT NULL,
+  task_type TEXT NOT NULL CHECK (task_type IN ('pairwise', 'image')),
+  label_set TEXT NOT NULL,
+  instructions TEXT NOT NULL,
+  price TEXT NOT NULL,
+  settings TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('funding', 'active', 'closing', 'closed')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  closed_at INTEGER
+);
+
+CREATE TABLE items (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  seq INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  is_gold INTEGER NOT NULL,
+  gold_answer TEXT,
+  state TEXT NOT NULL CHECK (state IN ('open', 'final', 'needs_review')),
+  next_slot TEXT,
+  labels_needed INTEGER NOT NULL,
+  audited INTEGER,
+  final_label TEXT,
+  agreement TEXT,
+  confidence REAL,
+  finalized_at INTEGER,
+  UNIQUE (project_id, seq)
+);
+CREATE INDEX items_queue ON items(project_id, is_gold, state);
+
+CREATE TABLE worker_projects (
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  status TEXT NOT NULL CHECK (status IN ('qualifying', 'failed', 'active', 'blocked')),
+  accuracy REAL,
+  tier TEXT,
+  joined_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, project_id)
+);
+
+CREATE TABLE qualifications (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  item_ids TEXT NOT NULL,
+  answers TEXT,
+  correct INTEGER,
+  passed INTEGER,
+  started_at INTEGER NOT NULL,
+  submitted_at INTEGER,
+  UNIQUE (account_id, project_id)
+);
+
+-- Every item ever shown to a worker (qualification or batch): no item reaches the same worker twice.
+CREATE TABLE exposures (
+  account_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (account_id, item_id)
+);
+
+-- The rolling window: gold answers (qualification and batches) and audit misses, oldest first by id.
+CREATE TABLE trust_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('qualification', 'gold', 'audit_miss')),
+  correct INTEGER NOT NULL,
+  ref TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX trust_events_worker ON trust_events(account_id, project_id, id);
+
+CREATE TABLE batches (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  status TEXT NOT NULL CHECK (status IN ('open', 'passed', 'failed', 'expired')),
+  reserved TEXT NOT NULL,
+  issued_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  submitted_at INTEGER,
+  failure TEXT,
+  gold_correct INTEGER,
+  gold_total INTEGER,
+  accuracy REAL,
+  tier TEXT,
+  flags TEXT
+);
+CREATE UNIQUE INDEX batches_one_open ON batches(project_id, account_id) WHERE status = 'open';
+CREATE INDEX batches_status ON batches(status, expires_at);
+
+CREATE TABLE batch_items (
+  batch_id TEXT NOT NULL REFERENCES batches(id),
+  item_id TEXT NOT NULL REFERENCES items(id),
+  position INTEGER NOT NULL,
+  is_gold INTEGER NOT NULL,
+  slot TEXT NOT NULL,
+  PRIMARY KEY (batch_id, item_id)
+);
+CREATE INDEX batch_items_item ON batch_items(item_id);
+
+CREATE TABLE labels (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  batch_id TEXT NOT NULL REFERENCES batches(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  value TEXT NOT NULL,
+  extra TEXT,
+  ms_spent INTEGER,
+  valid INTEGER NOT NULL,
+  tier TEXT,
+  weight REAL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (item_id, account_id)
+);
+CREATE INDEX labels_item ON labels(item_id, valid, created_at);
+
+-- Outgoing Fiber payments: a payout per passed batch, or a refund of a project's unspent budget.
+CREATE TABLE transfers (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('payout', 'refund')),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  batch_id TEXT UNIQUE REFERENCES batches(id),
+  amount TEXT NOT NULL,
+  fee TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('awaiting_invoice', 'ready', 'sending', 'paid', 'failed')),
+  invoice TEXT,
+  invoice_expires_at INTEGER,
+  payment_hash TEXT UNIQUE,
+  preimage TEXT,
+  routing_fee TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  paid_at INTEGER
+);
+CREATE INDEX transfers_status ON transfers(status, next_attempt_at);
+CREATE INDEX transfers_account ON transfers(account_id, status);
+
+-- Invoices of the platform node that a requester pays to fund a project.
+CREATE TABLE fundings (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  amount TEXT NOT NULL,
+  invoice TEXT NOT NULL,
+  payment_hash TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('open', 'paid', 'expired')),
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  paid_at INTEGER
+);
+
+-- The project escrow. UNIQUE (kind, ref) makes every write idempotent.
+CREATE TABLE ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  kind TEXT NOT NULL CHECK (kind IN ('funding', 'reserve', 'release', 'reward', 'fee', 'refund')),
+  amount TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (kind, ref)
+);
+CREATE INDEX ledger_project ON ledger(project_id);
+
+-- Structured activity log: what the engine and the API did, for the admin view and the dashboards.
+CREATE TABLE events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  level TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  project_id TEXT,
+  account_id TEXT,
+  ref TEXT,
+  data TEXT
+);
+CREATE INDEX events_project ON events(project_id, id);
+`,
+];
