@@ -96,8 +96,8 @@ try {
   step("channel", "worker's payout channel ready (grant + platform channel accepted by the browser node)");
   await wrk.getByRole("button", { name: /get a batch|continue your batch/i }).click();
   await wrk.locator("[data-item-id]").waitFor();
-  const submitted = Date.now();
   await answerAll(wrk, project.labelSet);
+  const submitted = Date.now(); // answerAll returns right after clicking "Submit batch"
   await wrk.getByText(/^PAID /).waitFor({ timeout: 5 * 60_000 });
   summary.workerPaidSecondsAfterSubmit = Math.round((Date.now() - submitted) / 100) / 10;
   step("workerPaid", `worker paid into the browser node ${summary.workerPaidSecondsAfterSubmit} s after submit`);

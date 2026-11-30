@@ -84,8 +84,8 @@ try {
   await page.getByRole("button", { name: /get a batch|continue your batch/i }).click();
   await page.locator("[data-item-id]").waitFor();
   step("batch issued");
-  const submitted = Date.now();
   await answerAll(project.labelSet);
+  const submitted = Date.now(); // right after the click on "Submit batch"
   await page.getByText(/^PAID /).waitFor({ timeout: 5 * 60_000 });
   step(`batch paid to the browser node ${((Date.now() - submitted) / 1000).toFixed(1)} s after submit`);
   await shot("e2e-3-paid");
