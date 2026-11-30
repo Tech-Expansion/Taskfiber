@@ -21,7 +21,7 @@ The hosted deployment is not tested yet (docs/DEPLOY.md).
 | --- | --- | --- |
 | 1 | Seed + simulator, pairwise project (`scripts/seed.ts`, `scripts/simulate-workers.ts`) | Funded 60.368 CKB over Fiber. The random clicker was **blocked in its first batch** (accuracy 75%, flagged too_fast). Three careful bots were each paid 10 CKB. |
 | 2 | Seed + simulator, image project, two rounds | Funded 77.616 CKB. The clicker got lucky in round 1 (both checks right, a 1-in-9 chance) and was paid. It was **blocked in round 2** (79%). Its random first labels were caught by second labels: many "2/3 tiebreak" items and one needs-review item. |
-| 3 | Real browser, worker (`scripts/e2e/browser-worker-flow.mjs`) | Node online 3.9 s → qualified 18.5 s → payout channel ready 120.5 s (grant confirmed in 30 s, then channel opened by the platform and accepted by the browser node) → batch paid into the browser node, shown 8.1 s after submit. |
+| 3 | Real browser, worker (`scripts/e2e/browser-worker-flow.mjs`) | Node online 3.9 s → qualified 18.5 s → payout channel ready 120.5 s (grant confirmed in 30 s, then channel opened by the platform and accepted by the browser node) → batch paid into the browser node, shown 8.1 s after submit (before the latency fix; 1.0 s after it, see full demo runs). |
 | 4 | Real browser, requester (`scripts/e2e/browser-requester-flow.mjs`) | Node online 13 s → funded from the browser node at 107 s (grant 199 CKB, channel, payment) → closed, refund paid to the browser node 5.5 s later. |
 | 5–7 | Full demo flow, three times (`scripts/e2e/full-demo.mjs`): requester funds from a browser node; a worker in a second browser qualifies, gets the channel, labels a batch and is paid; bots work the project; released results downloaded as CSV; project closed and refunded | See "Full demo runs" below |
 
@@ -47,7 +47,7 @@ _Filled in from `scripts/e2e/full-demo.mjs` output._
 
 The full list, with the rule each one led to, is in docs/LESSONS.md. The ones that changed product behaviour:
 - **Liquidity math (F5).** Channel balances already exclude the reserve; it was being subtracted twice.
-- **Payout latency.** First 14.8 s, mostly polling. The API now pays as soon as the invoice arrives, and the worker page wakes its invoice responder after a passed batch: paid 8.1 s after submit in the browser, about 2 s for bots.
+- **Payout latency.** First 14.8 s, mostly polling. The API now pays as soon as the invoice arrives, and the worker page wakes its invoice responder after a passed batch: the worker page now shows "Paid · 1.0 s after you submitted", and bots are paid in about 2 s.
 - **Gold answers in public files (P1).** Samples moved server-side; image names randomized.
 - **Demo story (P2).** The clicker now goes first and barely qualifies, so the block shows up.
 - **Production build (N6).** Output tracing walked locked files; excludes and `.dockerignore` added.
@@ -60,3 +60,14 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
   `credentialless`, so we use `require-corp`.
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
 - Worker cash-out (closing the channel to an address) in a real browser.
+
+## Known limitations found while testing
+
+- **Top-up from the browser node.** After the first funding, the requester's channel holds only its reserve, and the
+  grant is given once per project. So a top-up from the same browser node fails ("Payment failed…"), and its node
+  cannot open a second channel. A top-up paid from another Fiber node (the invoice is shown) works. Fix: a top-up
+  grant and channel sized to the top-up amount.
+- **A worker who cashes out** closes the only payout channel. A new channel would need a new grant, which is given once
+  per node. Until that is added, an operator has to step in.
+- **The seeded demo requester** pays from an fnn node (the spike requester). In the hosted demo, its refunds need that
+  node to make an invoice. Requesters who use the browser node do not have this problem.
