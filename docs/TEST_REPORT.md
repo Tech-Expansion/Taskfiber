@@ -1,0 +1,62 @@
+# Test report
+
+Status: 2026-11-30 (late evening). Everything below ran on **CKB testnet with real Fiber payments**, on the local stack:
+- the TaskFiber app as a production build (`next build`, standalone server);
+- the platform, worker and requester fnn v0.10.1 nodes (the spike nodes);
+- the system Chrome for browser runs.
+
+The hosted deployment is not tested yet (docs/DEPLOY.md).
+
+## Automated tests
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Unit and service tests (domain rules, every branch of the state machines, full flows on a fake node) | `npm test` | **63 passed** |
+| Testnet integration test (server-level; real fnn nodes) | `npm run test:testnet` | **Passed**: funding 3.4496 CKB settled in 261 ms; batch payout 2 CKB paid 1.27 s after submit; refund 1.2096 CKB; results released only after the payout |
+| Typecheck, vendor check | `npm run check` | Passing |
+
+## End-to-end runs on testnet
+
+| # | Run | Result |
+| --- | --- | --- |
+| 1 | Seed + simulator, pairwise project (`scripts/seed.ts`, `scripts/simulate-workers.ts`) | Funded 60.368 CKB over Fiber. The random clicker was **blocked in its first batch** (accuracy 75%, flagged too_fast). Three careful bots were each paid 10 CKB. |
+| 2 | Seed + simulator, image project, two rounds | Funded 77.616 CKB. The clicker got lucky in round 1 (both checks right, a 1-in-9 chance) and was paid. It was **blocked in round 2** (79%). Its random first labels were caught by second labels: many "2/3 tiebreak" items and one needs-review item. |
+| 3 | Real browser, worker (`scripts/e2e/browser-worker-flow.mjs`) | Node online 3.9 s → qualified 18.5 s → payout channel ready 120.5 s (grant confirmed in 30 s, then channel opened by the platform and accepted by the browser node) → batch paid into the browser node, shown 8.1 s after submit. |
+| 4 | Real browser, requester (`scripts/e2e/browser-requester-flow.mjs`) | Node online 13 s → funded from the browser node at 107 s (grant 199 CKB, channel, payment) → closed, refund paid to the browser node 5.5 s later. |
+| 5–7 | Full demo flow, three times (`scripts/e2e/full-demo.mjs`): requester funds from a browser node; a worker in a second browser qualifies, gets the channel, labels a batch and is paid; bots work the project; released results downloaded as CSV; project closed and refunded | See "Full demo runs" below |
+
+### Full demo runs
+
+_Filled in from `scripts/e2e/full-demo.mjs` output._
+
+## Edge cases
+
+| Case | How it was tested | Result |
+| --- | --- | --- |
+| Payment failure mid-batch | Unit: the fake node fails the next 2 payments. Testnet: the payee's fnn node stopped after making its invoice (`scripts/e2e/edge-offline-payee.ts`). | Unit: retried with backoff (5 s, 30 s), paid on attempt 3, never twice. Testnet: while the payee was offline the payout waited ("the payee's node is offline", 0 attempts used). Paid on the first attempt once the node came back (32 s in all). |
+| Worker submits twice | Unit | Second submit refused ("already submitted"); one payout only. |
+| Requester budget runs out | Unit, and seen on testnet | Batches are issued only up to what the escrow can pay. Then "The project's budget is used up. The requester can top it up." A top-up re-enables batches (unit). On testnet both demo projects ran out: 1.4 labels per item is an estimate, and the clicker's random labels caused extra tiebreak labels. |
+| Node restart | Testnet: the platform fnn stopped and started again; the payee fnn stopped and started (above) | The app kept serving pages. After the restart the next batch was paid normally (6 CKB), and the spike nodes reconnected by themselves. Not tested: a crash *while* a payment is in flight. The code keeps such a payout in `sending` and decides only from `get_payment`, but no real test has forced it. |
+| All three labels differ | Unit; seen on testnet (image project) | Item marked needs-review. The requester picks the label in the dashboard. |
+| Batch not submitted in 30 min | Unit | Expired; reservation released; items back to the queue. |
+| Payout nobody collects for 24 h | Unit | Voided; labels stop counting; items requeued; reservation released. |
+| Invoice checks | Unit | Refused: wrong amount, another node's invoice, expiring within 5 min, garbage, someone else's payout. |
+| Results before payment | Unit, integration, every run | No result is listed or exported until every label behind it is paid. |
+
+## Issues found and fixed during testing
+
+The full list, with the rule each one led to, is in docs/LESSONS.md. The ones that changed product behaviour:
+- **Liquidity math (F5).** Channel balances already exclude the reserve; it was being subtracted twice.
+- **Payout latency.** First 14.8 s, mostly polling. The API now pays as soon as the invoice arrives, and the worker page wakes its invoice responder after a passed batch: paid 8.1 s after submit in the browser, about 2 s for bots.
+- **Gold answers in public files (P1).** Samples moved server-side; image names randomized.
+- **Demo story (P2).** The clicker now goes first and barely qualifies, so the block shows up.
+- **Production build (N6).** Output tracing walked locked files; excludes and `.dockerignore` added.
+- **Mobile landing.** The title overflowed a 390 px screen; it is now sized to fit.
+
+## Not tested yet
+
+- The hosted deployment behind Cloudflare: WSS to the platform node, HTTPS, cookies.
+- Firefox and Safari. Only Chrome ran here. CKBolt's browser node is known to work in Chromium; Safari has no
+  `credentialless`, so we use `require-corp`.
+- Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
+- Worker cash-out (closing the channel to an address) in a real browser.

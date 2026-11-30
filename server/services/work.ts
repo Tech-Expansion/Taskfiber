@@ -288,14 +288,15 @@ export interface BatchResult {
 
 /** Below this median time per item, a batch is flagged as too fast (a signal for the admin, not a rule). */
 export const TOO_FAST_MEDIAN_MS = 1_500;
-/** One answer for more than this share of a batch's items is flagged as a repeated pattern. */
+/** One answer for more than this share of a batch's items is flagged as a repeated pattern (batches of 15+ items). */
 export const REPEATED_SHARE = 0.9;
+const REPEATED_MIN_ITEMS = 15;
 
 export function antiFraudFlags(answers: readonly AnswerInput[]): string[] {
   const flags: string[] = [];
   const times = answers.map((a) => a.ms).filter((m): m is number => typeof m === "number" && m >= 0).sort((a, b) => a - b);
   if (times.length >= 5 && times[Math.floor(times.length / 2)]! < TOO_FAST_MEDIAN_MS) flags.push("too_fast");
-  if (answers.length >= 10) {
+  if (answers.length >= REPEATED_MIN_ITEMS) {
     const counts = new Map<string, number>();
     for (const a of answers) counts.set(a.value.toLowerCase(), (counts.get(a.value.toLowerCase()) ?? 0) + 1);
     if (Math.max(...counts.values()) / answers.length > REPEATED_SHARE) flags.push("repeated");
