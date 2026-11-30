@@ -23,11 +23,26 @@ The hosted deployment is not tested yet (docs/DEPLOY.md).
 | 2 | Seed + simulator, image project, two rounds | Funded 77.616 CKB. The clicker got lucky in round 1 (both checks right, a 1-in-9 chance) and was paid. It was **blocked in round 2** (79%). Its random first labels were caught by second labels: many "2/3 tiebreak" items and one needs-review item. |
 | 3 | Real browser, worker (`scripts/e2e/browser-worker-flow.mjs`) | Node online 3.9 s → qualified 18.5 s → payout channel ready 120.5 s (grant confirmed in 30 s, then channel opened by the platform and accepted by the browser node) → batch paid into the browser node, shown 8.1 s after submit (before the latency fix; 1.0 s after it, see full demo runs). |
 | 4 | Real browser, requester (`scripts/e2e/browser-requester-flow.mjs`) | Node online 13 s → funded from the browser node at 107 s (grant 199 CKB, channel, payment) → closed, refund paid to the browser node 5.5 s later. |
-| 5–7 | Full demo flow, three times (`scripts/e2e/full-demo.mjs`): requester funds from a browser node; a worker in a second browser qualifies, gets the channel, labels a batch and is paid; bots work the project; released results downloaded as CSV; project closed and refunded | See "Full demo runs" below |
+| 5–7 | Full demo flow, three times (`scripts/e2e/full-demo.mjs`): requester funds from a browser node; a worker in a second browser qualifies, gets the channel, labels a batch and is paid; bots work the project; released results downloaded as CSV; project closed and refunded | **3 of 3 passed** (below) |
 
 ### Full demo runs
 
-_Filled in from `scripts/e2e/full-demo.mjs` output._
+Three consecutive runs of `scripts/e2e/full-demo.mjs` against the production build, 2026-11-30, 16:05–16:28 UTC. Each
+run used a new requester and a new worker, each with a new browser Fiber node, and a new project. Times are seconds
+from the start of the run.
+
+| Run | Sample | Requester funded from browser node | Worker qualified | Worker's channel ready | Worker paid (after submit) | Bots: random clicker | Released results (CSV) | Refund paid | Page errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | images, 0.2 CKB/label | 110.0 | 130.9 | 208.7 | 214.4 (1.0 s, worker page's timer) | blocked in batch 1 (75%) | 89 rows | 245.9 | none |
+| 2 | pairwise | 114.0 | 135.3 | 204.0 | 209.7 (1.3 s) | blocked | 70 rows | 236.5 | none |
+| 3 | images | 102.3 | 123.4 | 240.4 | 246.2 (1.3 s) | blocked | 68 rows | 279.9 | none |
+
+Every step passed, three times in a row, with no manual fix in between. The slow steps are on-chain:
+- the requester's grant and channel take about 100 s;
+- the worker's grant and channel take 70–117 s.
+
+Everything that happens over Fiber is fast: a payout lands 1.0–1.3 s after submit, and a refund 6–7 s after closing,
+most of that waiting for the closing round to finish.
 
 ## Edge cases
 
