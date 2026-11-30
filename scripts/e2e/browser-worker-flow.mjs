@@ -64,8 +64,9 @@ try {
   const project = pi > 0 ? projects.find((p) => p.id === process.argv[pi + 1]) : projects.find((p) => p.itemsForYou >= 5);
   if (!project) throw new Error("no active project with items");
   step(`project ${project.title} (${project.id})`);
-  await page.goto(`${base}/work/${project.id}`);
-  await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+  // Client-side navigation, as a person clicks: a full reload would stop the node until it is unlocked again.
+  await page.locator(`a[href="/work/${project.id}"]`).click();
+  await page.waitForURL(`**/work/${project.id}`);
   await page.getByRole("button", { name: /start qualification/i }).click();
   await page.locator("[data-item-id]").waitFor();
   await answerAll(project.labelSet);

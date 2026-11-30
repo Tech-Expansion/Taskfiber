@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AccountGate } from "~/components/app/account-gate";
 import { Display, Eyebrow, Tag, usePoll } from "~/components/app/kit";
+import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
 import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
@@ -69,6 +70,7 @@ function WorkHome() {
         <NodePanel purpose="worker" />
         <EarningsPanel data={earnings.data} />
         <PayoutSetupPanel qualified={qualified} />
+        <CashOutPanel />
       </aside>
     </div>
   );
