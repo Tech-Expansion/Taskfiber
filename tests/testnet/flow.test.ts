@@ -13,7 +13,7 @@ import { attachInvoice, getTransfer, invoiceRequests } from "~/server/services/t
 import { requestBatch, startQualification, submitBatch, submitQualification } from "~/server/services/work";
 import { cryptoRandom } from "~/server/context";
 import { one } from "~/server/db/db";
-import { TestNode } from "./fnn";
+import { TestNode } from "../../scripts/lib/fnn-node";
 
 /**
  * Integration test on CKB testnet with real fnn v0.10.1 nodes: the spike nodes (spikes/nodes.ps1 start). The platform

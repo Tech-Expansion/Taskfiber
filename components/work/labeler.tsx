@@ -119,7 +119,7 @@ export function Labeler({
   );
 
   return (
-    <div className="space-y-6 tf-in">
+    <div className="space-y-6 tf-in" data-item-id={item.id} data-answered={answered}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>{heading}</Eyebrow>

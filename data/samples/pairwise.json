@@ -661,6 +661,312 @@
    },
    "goldAnswer": null,
    "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a hash function in one or two sentences.",
+    "responseA": "A function that encrypts data so nobody can read it.",
+    "responseB": "A function that maps any input to a fixed-size output, so that the same input always gives the same output and it is infeasible to find two inputs with the same output."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain inflation in one or two sentences.",
+    "responseA": "A general rise in prices over time, which means each unit of money buys less.",
+    "responseB": "When the government prints money."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a firewall in one or two sentences.",
+    "responseA": "A system that filters network traffic by rules, allowing or blocking connections to protect a network or device.",
+    "responseB": "A program that removes viruses from your computer."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain photosynthesis in one or two sentences.",
+    "responseA": "The process by which plants use light energy to turn carbon dioxide and water into sugar, releasing oxygen.",
+    "responseB": "How plants grow by drinking water."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a database index in one or two sentences.",
+    "responseA": "A list of all the tables in a database.",
+    "responseB": "A data structure that lets the database find rows matching a condition without scanning the whole table, at the cost of extra storage and slower writes."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain opportunity cost in one or two sentences.",
+    "responseA": "The value of the best alternative you give up when you make a choice.",
+    "responseB": "The money you spend on something."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain machine learning in one or two sentences.",
+    "responseA": "Computers that think like humans.",
+    "responseB": "Building programs that learn patterns from data to make predictions or decisions, instead of following only hand-written rules."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a public key in one or two sentences.",
+    "responseA": "The shareable half of a key pair: others use it to verify your signatures or encrypt messages that only your private key can open.",
+    "responseB": "A password that everyone knows."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain latency versus bandwidth in one or two sentences.",
+    "responseA": "They are two names for internet speed.",
+    "responseB": "Latency is how long one piece of data takes to arrive; bandwidth is how much data can arrive per second."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a recession in one or two sentences.",
+    "responseA": "When the stock market goes down for a day.",
+    "responseB": "A significant, broad decline in economic activity lasting more than a few months, usually seen in falling output, income and employment."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain version control in one or two sentences.",
+    "responseA": "A system that records changes to files over time so you can review history, work in parallel and go back to earlier versions.",
+    "responseB": "Saving a file with a new name every day."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain the greenhouse effect in one or two sentences.",
+    "responseA": "The ozone hole letting in more sun.",
+    "responseB": "Gases such as CO2 and water vapour let sunlight in but absorb part of the heat Earth radiates, warming the surface."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a smart contract in one or two sentences.",
+    "responseA": "A program stored on a blockchain that runs exactly as written when its conditions are met, with its result recorded on chain.",
+    "responseB": "A legal contract signed online."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a supply chain in one or two sentences.",
+    "responseA": "The trucks that bring goods to shops.",
+    "responseB": "The sequence of organizations and steps that turn raw materials into a product and deliver it to customers."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain an API rate limit in one or two sentences.",
+    "responseA": "A cap on how many requests a client may make in a period, to protect the service from overload or abuse.",
+    "responseB": "The speed of the internet connection to an API."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain immunity in one or two sentences.",
+    "responseA": "Never getting sick.",
+    "responseB": "The body's ability to resist a specific infection, through antibodies and memory cells built after exposure or vaccination."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a variable in programming in one or two sentences.",
+    "responseA": "A number that changes randomly.",
+    "responseB": "A named place that holds a value the program can read and change."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain two-factor authentication in one or two sentences.",
+    "responseA": "Typing your password twice.",
+    "responseB": "Logging in with two different kinds of proof, such as a password plus a code from your phone, so one stolen factor is not enough."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain compound growth in one or two sentences.",
+    "responseA": "Growth where each period's increase is added to the base, so later increases are computed on a larger amount.",
+    "responseB": "Growing by the same amount every year."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a payment preimage in one or two sentences.",
+    "responseA": "The secret whose hash is the payment hash; revealing it proves that a Lightning-style payment was completed.",
+    "responseB": "The receipt number printed by a shop."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain entropy in physics in one or two sentences.",
+    "responseA": "A measure of how many microscopic arrangements match a system's state; in an isolated system it tends to increase.",
+    "responseB": "The amount of energy in a system."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a CPU cache in one or two sentences.",
+    "responseA": "A folder where browsers store web pages.",
+    "responseB": "Small, fast memory close to the processor that keeps recently used data so it does not have to wait for main memory."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain peer review in one or two sentences.",
+    "responseA": "Evaluation of research by independent experts in the field before it is published.",
+    "responseB": "When friends read your essay."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a mortgage in one or two sentences.",
+    "responseA": "Rent paid to a bank.",
+    "responseB": "A loan to buy property, secured by that property, repaid over many years with interest."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain biodiversity in one or two sentences.",
+    "responseA": "The number of animals in a zoo.",
+    "responseB": "The variety of life in an area: species, the genetic differences within them, and ecosystems."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a race condition in one or two sentences.",
+    "responseA": "A program that runs too fast.",
+    "responseB": "A bug where the result depends on the timing of concurrent operations, such as two threads updating the same value at once."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain GDP in one or two sentences.",
+    "responseA": "The money a government has.",
+    "responseB": "The total value of final goods and services produced in a country in a period."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain encryption at rest in one or two sentences.",
+    "responseA": "Encrypting data while it is being sent.",
+    "responseB": "Encrypting stored data so that someone who gets the disk or a backup cannot read it without the key."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a placebo in one or two sentences.",
+    "responseA": "A cheaper copy of a medicine.",
+    "responseB": "An inactive treatment used as a control in trials; any effect it has comes from expectation, not the substance."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a microtask in one or two sentences.",
+    "responseA": "A task done by a small company.",
+    "responseB": "A small, self-contained piece of work, often seconds to minutes long, such as labelling an image or rating an answer."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain an index fund in one or two sentences.",
+    "responseA": "A fund that picks the best stocks each day.",
+    "responseB": "A fund that holds the securities of a market index to match its performance at low cost."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
+  },
+  {
+   "payload": {
+    "prompt": "Explain the water cycle in one or two sentences.",
+    "responseA": "Water evaporates, condenses into clouds, falls as precipitation, and flows back to seas and ground, again and again.",
+    "responseB": "Rain falling from the sky."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain caching in web apps in one or two sentences.",
+    "responseA": "Keeping copies of responses or data closer to users so repeated requests are served faster and with less load.",
+    "responseB": "Saving a website to your desktop."
+   },
+   "goldAnswer": null,
+   "simTruth": "A"
+  },
+  {
+   "payload": {
+    "prompt": "Explain a quorum in one or two sentences.",
+    "responseA": "Half of a group.",
+    "responseB": "The minimum number of members that must be present or agree for a group's decision to be valid."
+   },
+   "goldAnswer": null,
+   "simTruth": "B"
   }
  ]
 }

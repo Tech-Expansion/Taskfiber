@@ -35,11 +35,12 @@ function NewProject() {
   const [price, setPrice] = useState("0.5");
   const [items, setItems] = useState<DraftItem[]>([]);
   const [source, setSource] = useState<string | null>(null);
+  const [sample, setSample] = useState<{ name: string; items: number; gold: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const labelSet = taskType === "pairwise" ? ["A", "B"] : labels.split(",").map((l) => l.trim()).filter(Boolean);
-  const gold = items.filter((i) => i.goldAnswer).length;
-  const real = items.length - gold;
+  const gold = sample ? sample.gold : items.filter((i) => i.goldAnswer).length;
+  const real = sample ? sample.items - sample.gold : items.length - gold;
   const priceShannons = parseCkb(price);
   const estimate = useMemo(() => (priceShannons && real > 0 ? estimateBudget(real, priceShannons, DEFAULT_SETTINGS) : null), [priceShannons, real]);
   const need = minGoldItems(DEFAULT_SETTINGS);
@@ -48,21 +49,31 @@ function NewProject() {
     setTaskType(t);
     setInstructions(INSTRUCTIONS[t]);
     setItems([]);
+    setSample(null);
     setSource(null);
   };
 
   const loadSample = async () => {
-    const res = await fetch(taskType === "pairwise" ? "/samples/pairwise.json" : "/samples/pets.json");
-    const data = (await res.json()) as { title: string; items: DraftItem[] };
-    setItems(data.items);
-    setSource(`Sample dataset: ${data.items.length} items`);
-    if (!title) setTitle(data.title);
+    try {
+      const { samples } = await api<{ samples: { name: string; title: string; taskType: string; labelSet: string[] | null; instructions: string | null; items: number; gold: number }[] }>("/api/samples");
+      const s = samples.find((x) => x.taskType === taskType);
+      if (!s) throw new Error("No sample dataset for this task type on this server.");
+      setItems([]);
+      setSample({ name: s.name, items: s.items, gold: s.gold });
+      setSource(`Sample dataset: ${s.items} items, ${s.gold} gold (answers stay on the server)`);
+      if (s.labelSet) setLabels(s.labelSet.join(", "));
+      if (s.instructions) setInstructions(s.instructions);
+      if (!title) setTitle(s.title);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
   };
 
   const loadFile = async (file: File) => {
     try {
       const parsed = parseItems(await file.text(), file.name);
       setItems(parsed);
+      setSample(null);
       setSource(`${file.name}: ${parsed.length} items`);
     } catch (e) {
       toast.error(`Could not read ${file.name}: ${errorText(e)}`);
@@ -77,6 +88,7 @@ function NewProject() {
       const res = await fetch("/api/uploads", { method: "POST", body: form });
       const data = (await res.json()) as { files?: { original: string; path: string }[]; error?: { message: string } };
       if (!res.ok || !data.files) throw new Error(data.error?.message ?? "Upload failed");
+      setSample(null);
       setItems((cur) => [...cur, ...data.files!.map((f) => ({ payload: { image: f.path, caption: "" }, goldAnswer: null }))]);
       setSource(`${data.files.length} images uploaded`);
     } catch (e) {
@@ -98,7 +110,9 @@ function NewProject() {
           labelSet: taskType === "image" ? labelSet : undefined,
           instructions,
           priceCkb: price,
-          items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer })),
+          ...(sample
+            ? { sample: sample.name }
+            : { items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer })) }),
         },
       });
       router.push(`/requester/${r.project.id}`);
@@ -233,7 +247,7 @@ function NewProject() {
             </div>
           </div>
         </Panel>
-        {gold < need && items.length > 0 && <Notice tone="warn">Mark at least {need} gold items: {DEFAULT_SETTINGS.qualificationItems} for the qualification test and 2 per batch. About 50 is better.</Notice>}
+        {gold < need && (items.length > 0 || sample) && <Notice tone="warn">Mark at least {need} gold items: {DEFAULT_SETTINGS.qualificationItems} for the qualification test and 2 per batch. About 50 is better.</Notice>}
         <Btn tone="primary" size="lg" className="w-full" disabled={busy || !title.trim() || real === 0 || gold < need || !priceShannons} onClick={() => void create()} chevron>
           {busy ? "Creating" : "Create project"}
         </Btn>

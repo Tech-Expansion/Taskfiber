@@ -118,6 +118,49 @@ const real = [
   return { payload: { prompt, responseA: betterIsA ? better : worse, responseB: betterIsA ? worse : better }, goldAnswer: null, simTruth: betterIsA ? "A" : "B" };
 });
 
+
+// More real items: short explanations, one precise and one vague or wrong.
+for (const [concept, good, weak] of [
+  ["a hash function", "A function that maps any input to a fixed-size output, so that the same input always gives the same output and it is infeasible to find two inputs with the same output.", "A function that encrypts data so nobody can read it."],
+  ["inflation", "A general rise in prices over time, which means each unit of money buys less.", "When the government prints money."],
+  ["a firewall", "A system that filters network traffic by rules, allowing or blocking connections to protect a network or device.", "A program that removes viruses from your computer."],
+  ["photosynthesis", "The process by which plants use light energy to turn carbon dioxide and water into sugar, releasing oxygen.", "How plants grow by drinking water."],
+  ["a database index", "A data structure that lets the database find rows matching a condition without scanning the whole table, at the cost of extra storage and slower writes.", "A list of all the tables in a database."],
+  ["opportunity cost", "The value of the best alternative you give up when you make a choice.", "The money you spend on something."],
+  ["machine learning", "Building programs that learn patterns from data to make predictions or decisions, instead of following only hand-written rules.", "Computers that think like humans."],
+  ["a public key", "The shareable half of a key pair: others use it to verify your signatures or encrypt messages that only your private key can open.", "A password that everyone knows."],
+  ["latency versus bandwidth", "Latency is how long one piece of data takes to arrive; bandwidth is how much data can arrive per second.", "They are two names for internet speed."],
+  ["a recession", "A significant, broad decline in economic activity lasting more than a few months, usually seen in falling output, income and employment.", "When the stock market goes down for a day."],
+  ["version control", "A system that records changes to files over time so you can review history, work in parallel and go back to earlier versions.", "Saving a file with a new name every day."],
+  ["the greenhouse effect", "Gases such as CO2 and water vapour let sunlight in but absorb part of the heat Earth radiates, warming the surface.", "The ozone hole letting in more sun."],
+  ["a smart contract", "A program stored on a blockchain that runs exactly as written when its conditions are met, with its result recorded on chain.", "A legal contract signed online."],
+  ["a supply chain", "The sequence of organizations and steps that turn raw materials into a product and deliver it to customers.", "The trucks that bring goods to shops."],
+  ["an API rate limit", "A cap on how many requests a client may make in a period, to protect the service from overload or abuse.", "The speed of the internet connection to an API."],
+  ["immunity", "The body's ability to resist a specific infection, through antibodies and memory cells built after exposure or vaccination.", "Never getting sick."],
+  ["a variable in programming", "A named place that holds a value the program can read and change.", "A number that changes randomly."],
+  ["two-factor authentication", "Logging in with two different kinds of proof, such as a password plus a code from your phone, so one stolen factor is not enough.", "Typing your password twice."],
+  ["compound growth", "Growth where each period's increase is added to the base, so later increases are computed on a larger amount.", "Growing by the same amount every year."],
+  ["a payment preimage", "The secret whose hash is the payment hash; revealing it proves that a Lightning-style payment was completed.", "The receipt number printed by a shop."],
+  ["entropy in physics", "A measure of how many microscopic arrangements match a system's state; in an isolated system it tends to increase.", "The amount of energy in a system."],
+  ["a CPU cache", "Small, fast memory close to the processor that keeps recently used data so it does not have to wait for main memory.", "A folder where browsers store web pages."],
+  ["peer review", "Evaluation of research by independent experts in the field before it is published.", "When friends read your essay."],
+  ["a mortgage", "A loan to buy property, secured by that property, repaid over many years with interest.", "Rent paid to a bank."],
+  ["biodiversity", "The variety of life in an area: species, the genetic differences within them, and ecosystems.", "The number of animals in a zoo."],
+  ["a race condition", "A bug where the result depends on the timing of concurrent operations, such as two threads updating the same value at once.", "A program that runs too fast."],
+  ["GDP", "The total value of final goods and services produced in a country in a period.", "The money a government has."],
+  ["encryption at rest", "Encrypting stored data so that someone who gets the disk or a backup cannot read it without the key.", "Encrypting data while it is being sent."],
+  ["a placebo", "An inactive treatment used as a control in trials; any effect it has comes from expectation, not the substance.", "A cheaper copy of a medicine."],
+  ["a microtask", "A small, self-contained piece of work, often seconds to minutes long, such as labelling an image or rating an answer.", "A task done by a small company."],
+  ["an index fund", "A fund that holds the securities of a market index to match its performance at low cost.", "A fund that picks the best stocks each day."],
+  ["the water cycle", "Water evaporates, condenses into clouds, falls as precipitation, and flows back to seas and ground, again and again.", "Rain falling from the sky."],
+  ["caching in web apps", "Keeping copies of responses or data closer to users so repeated requests are served faster and with less load.", "Saving a website to your desktop."],
+  ["a quorum", "The minimum number of members that must be present or agree for a group's decision to be valid.", "Half of a group."],
+]) {
+  const betterIsA = rand() < 0.5;
+  const prompt = `Explain ${concept} in one or two sentences.`;
+  real.push({ payload: { prompt, responseA: betterIsA ? good : weak, responseB: betterIsA ? weak : good }, goldAnswer: null, simTruth: betterIsA ? "A" : "B" });
+}
+
 const items = [...gold, ...real];
 mkdirSync("data/samples", { recursive: true });
 writeFileSync(

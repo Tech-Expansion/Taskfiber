@@ -3,32 +3,59 @@
 Every library, dataset, vendored file and external service TaskFiber uses, with its licence. Add a row when you add a
 dependency. No code is copied from other hackathon projects.
 
-## Software
+## Software (npm, from package.json)
 
-| Name | Version | Licence | Where used | Notes |
-| --- | --- | --- | --- | --- |
-| fnn (nervosnetwork/fiber) | v0.10.1 | MIT (since v0.10.0) | Spikes: three local nodes. Product: the platform node | Official release binary, SHA-256 checked against the release digest |
-| @ckb-ccc/core | 1.23.0 | MIT | Spikes only: address encoding and the spike wallet's transfers | Loaded from ckbolt-web's node_modules for the spike; the product will declare its own dependency |
+| Name | Version | Licence | Used for |
+| --- | --- | --- | --- |
+| fnn (nervosnetwork/fiber) | v0.10.1 | MIT | The platform's Fiber node (a binary, run separately); the spike nodes |
+| @nervosnetwork/fiber-js | 0.10.1 | MIT | The browser Fiber node (WASM), through the vendored CKBolt library |
+| @ckb-ccc/core | 1.23.0 | MIT | Addresses, balances and the grant wallet's transfers |
+| next | 16.4.6 | MIT | Web app and API |
+| react, react-dom | 19.2.0 | MIT | UI |
+| better-sqlite3 | 11.10.0 | MIT | Database |
+| zod | 3.25.76 | MIT | Request validation; the vendored fnn RPC schemas |
+| @nestjs/common, reflect-metadata, rxjs | 11.2.7, 0.2.2, 7.8.2 | MIT, Apache-2.0, Apache-2.0 | Imported by the vendored CKBolt RPC client (error status codes) |
+| ws | 8.22.0 | MIT | Imported by the vendored CKBolt RPC client |
+| @noble/hashes | 2.4.0 | MIT | Browser node key handling (vendored CKBolt code) |
+| tailwindcss, @tailwindcss/postcss, tw-animate-css | 4.3.3, 4.3.3, 1.3.3 | MIT | Styles |
+| @radix-ui/* (dialog, progress, slot, tabs), class-variance-authority, clsx, tailwind-merge, lucide-react | see package.json | MIT (lucide: ISC) | UI primitives and icons |
+| gsap | 3.15.1 | GreenSock standard licence (free, including commercial use) | Landing-page animations |
+| framer-motion | 12.43.0 | MIT | Split-flap title animation |
+| sonner | 2.0.8 | MIT | Toasts |
+| qrcode | 1.5.4 | MIT | Invoice QR codes, drawn locally |
+| vitest, tsx, typescript, playwright-core | dev | MIT, MIT, Apache-2.0, Apache-2.0 | Tests and scripts; playwright-core drives the system Chrome in the browser tests |
 
-## Vendored code from TEX Labs products (planned; pending the organiser's answer on "repurposed")
+## Vendored code from TEX Labs's own product (allowed by the organiser, 2026-11-30)
 
 | Source | Licence | What | Rule |
 | --- | --- | --- | --- |
-| CKBolt (ckbolt-hub, ckbolt-web), TEX Labs | Business Source License 1.1, licensor TEX Labs (the same owner) | fnn JSON-RPC client, browser Fiber node, inbound channel rules, withdraw flow, devnet, fnn Docker image | Byte-for-byte under `vendor/` with the source commit and SHA-256, following Fiberfly's `vendor-ckbolt` pattern. Changes only as listed patches |
-| Fiberfly, TEX Labs | Same owner (licence file to confirm) | Reserve grant sender pattern | Same rule |
+| CKBolt (ckbolt-hub at 5875e08, ckbolt-web at 8c73b47), TEX Labs | Business Source License 1.1, licensor TEX Labs (the same owner). Additional Use Grant: test networks only | fnn JSON-RPC client and adapter (25 files); browser Fiber node library and React hooks (40 files) | Byte for byte under `vendor/ckbolt/`, no patches. `scripts/vendor-ckbolt.mjs check` proves it. See vendor/ckbolt/SOURCE.md. |
+
+Fiberfly's code was not copied. Its reserve-grant idea (testnet CKB so a browser node can accept a channel) was
+reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
+
+## UI template
+
+| Source | Licence | What |
+| --- | --- | --- |
+| The team's "SIGNAL" template (`interface.zip`, made with v0.app) | TEX Labs'; shadcn/ui components are MIT | Design tokens and globals (app/globals.css), `components/signal/*` (split-flap, scramble, highlight text, noise, chevron), `components/ui/*` (shadcn primitives), `lib/utils.ts`. Imports were adapted; TaskFiber's pages and components are its own. |
 
 ## Data
 
-None yet. Planned for the demo:
-- a public pairwise-preference dataset;
-- a public image-classification dataset.
+| Dataset | Licence | Used as |
+| --- | --- | --- |
+| Pairwise sample (`scripts/build-samples.mjs` → `data/samples/pairwise.json`) | TaskFiber's own: written for the demo | 42 gold and 70 real items |
+| Oxford-IIIT Pet Dataset, O. M. Parkhi, A. Vedaldi, A. Zisserman, C. V. Jawahar, https://www.robots.ox.ac.uk/~vgg/data/pets/ | CC BY-SA 4.0 (image copyright remains with the original owners) | 100 images (cat, dog), resized to 384 px |
+| Caltech-101, L. Fei-Fei, R. Fergus, P. Perona, https://data.caltech.edu/records/mzrjq-6wc02 | CC BY 4.0 | 50 images (other), resized to 384 px |
 
-Both licences are to be checked before use.
+`data/samples/pets-SOURCES.md` maps every image to its source file. It stays server-side, because source names reveal
+the labels.
 
 ## External services
 
 | Service | Used for |
 | --- | --- |
-| https://testnet.ckbapp.dev/ (public CKB testnet RPC with indexer) | fnn's chain backend; balance queries |
-| https://faucet-api.nervos.org | Testnet CKB claims (100,000 CKB per claim, at most 300,000 CKB per address per month) |
+| https://testnet.ckbapp.dev/ (public CKB testnet RPC with indexer) | fnn's chain backend; balances; grant transactions |
+| https://faucet-api.nervos.org | Testnet CKB for the grant wallet (at most 300,000 CKB per address per month) |
 | Fiber testnet bootnodes (54.179.226.154, 16.163.7.105) | Peer discovery (fnn's default testnet config) |
+| Google Fonts, through next/font at build time | IBM Plex Sans, IBM Plex Mono, Bebas Neue (self-hosted in the build) |
