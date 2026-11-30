@@ -1,0 +1,26 @@
+{
+  "spike": "S1",
+  "date": "2026-11-30T12:39:46.759Z",
+  "fnn": "v0.10.1",
+  "network": "CKB testnet",
+  "workerOnChainBefore": "171",
+  "workerAutoAcceptContribution": "100",
+  "workerAutoAcceptMinFunding": "100",
+  "openToReadySeconds": 87,
+  "channel": {
+    "id": "0x9d81ef9f2b5215a3fba2edc7ac2d4a753ececbfa34284357c0a972d7c2b02bc1",
+    "outpoint": "0xa1fbaa01beb6ae1f9d99b7779bcd54bce3b9a5ab1141ac3608e989e68b49f37700000000",
+    "localBalance": "900",
+    "remoteBalance": "0"
+  },
+  "workerOnChainAfterOpen": "70.99999702",
+  "payment": {
+    "hash": "0x0cf014a9f516428e6b2dbb00e8d937e3a492e135d53da6f8c59524d2364f55b3",
+    "status": "Success",
+    "ms": 135,
+    "fee": "0",
+    "error": null,
+    "preimage": "0xfd00d5a43d97e0b49309e13a15bcf04c8717d9336c61ccc8fdbbab92d8a28af3",
+    "workerInvoiceStatus": "Paid"
+  }
+}

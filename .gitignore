@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Spike tooling: downloaded binaries and local node data (keys, passwords, channel state). Never commit.
+spikes/_bin/
+spikes/_nodes/
+interface.zip
+*.db
+*.db-*
+.next/
+next-env.d.ts
+coverage/
+*.tsbuildinfo
