@@ -17,8 +17,9 @@ Microtasks pay roughly $0.03–$0.50 each. Payout rails built for larger amounts
   Payoneer, and PayPal cannot receive funds in some countries (for example Nigeria);
 - requesters pay high commissions: MTurk charges 20%, plus another 20% for tasks with 10 or more assignments.
 
-These figures come from the project brief and public platform pages. They are to be re-cited with sources in
-submission/MARKET.md.
+These figures came from the project brief. They are re-checked, with sources, in submission/MARKET.md. One update from
+that research: **Amazon Mechanical Turk closed for good on 30 September 2026** (mturk.com), so its requesters and
+workers are looking for a new home.
 
 Fiber (CKB's payment channel network) moves small amounts instantly and at near-zero cost between any two nodes. A
 payout per batch of 20 items becomes possible instead of a payout per week.
