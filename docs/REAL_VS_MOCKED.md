@@ -23,12 +23,12 @@ CKB testnet. It is not deployed yet.
 | Reserve grant to a browser node and the platform-opened channel (accepted by the browser node) | **Real** | Four real-browser runs on testnet: grant confirmed in 25–60 s, channel ready 70–117 s after the qualification. |
 | Requester funding from the browser node (grant, channel, pay) | **Real** | Four real-browser runs: funded in 102–114 s; refunds paid back to the browser node. |
 | Per-batch payout into a worker's browser node | **Real** | 1.0–1.3 s after submit in three full demo runs (docs/TEST_REPORT.md). |
-| Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 62 unit and service tests. |
+| Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 63 unit and service tests. |
 | Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to the spike worker node. |
 | Pairwise dataset | Real data, written for the demo | 42 gold and 70 real items, written for the demo, no third-party text. Gold answers stay on the server. |
 | Image dataset | Real public data | Oxford-IIIT Pet (CC BY-SA 4.0) and Caltech-101 (CC BY 4.0), 150 resized images. |
 | Accounts | Demo-grade | A display name and an httpOnly session cookie. No email, password or recovery: a testnet demo choice. |
-| Worker cash-out to an L1 address | Built, not yet run in a browser | "Cash out" closes the channel with `shutdown_channel` and a `close_script` built from the worker's address. Refill grants let the worker open a new channel afterwards (unit-tested). |
+| Worker cash-out to an L1 address | **Real** | In a real browser on testnet, the worker's share (reserve plus earnings, 109.99999472 CKB after the fee) reached the address it typed. `shutdown_channel` with a `close_script`. Refill grants for a new channel afterwards are unit-tested. |
 | Cash-out to local currency (Twine, Dular, exchanges) | Links only | No integration. |
 | Hold invoices | Real in spike S2 only | Not used in the product flow. |
 | Mainnet | Not in scope | Testnet only. No real funds. |

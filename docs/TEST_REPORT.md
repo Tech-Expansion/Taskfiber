@@ -23,6 +23,7 @@ The hosted deployment is not tested yet (docs/DEPLOY.md).
 | 2 | Seed + simulator, image project, two rounds | Funded 77.616 CKB. The clicker got lucky in round 1 (both checks right, a 1-in-9 chance) and was paid. It was **blocked in round 2** (79%). Its random first labels were caught by second labels: many "2/3 tiebreak" items and one needs-review item. |
 | 3 | Real browser, worker (`scripts/e2e/browser-worker-flow.mjs`) | Node online 3.9 s → qualified 18.5 s → payout channel ready 120.5 s (grant confirmed in 30 s, then channel opened by the platform and accepted by the browser node) → batch paid into the browser node, shown 8.1 s after submit (before the latency fix; 1.0 s after it, see full demo runs). |
 | 4 | Real browser, requester (`scripts/e2e/browser-requester-flow.mjs`) | Node online 13 s → funded from the browser node at 107 s (grant 199 CKB, channel, payment) → closed, refund paid to the browser node 5.5 s later. |
+| 8 | Real browser, worker with cash-out (`browser-worker-flow.mjs --cashout <address>`) | Qualified, channel ready at 123.5 s, batch paid 1.3 s after submit. Then "Close channel & send to address": the target address went from 70.99999702 to 180.99999174 CKB on chain, +109.99999472 CKB. That is the worker's whole share (its 100 CKB reserve plus 10 CKB earned), less a 0.00000528 CKB fee. |
 | 5–7 | Full demo flow, three times (`scripts/e2e/full-demo.mjs`): requester funds from a browser node; a worker in a second browser qualifies, gets the channel, labels a batch and is paid; bots work the project; released results downloaded as CSV; project closed and refunded | **3 of 3 passed** (below) |
 
 ### Full demo runs
@@ -74,7 +75,6 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 - Firefox and Safari. Only Chrome ran here. CKBolt's browser node is known to work in Chromium; Safari has no
   `credentialless`, so we use `require-corp`.
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
-- Worker cash-out (closing the channel to an address) in a real browser.
 
 ## Known limitations found while testing
 
