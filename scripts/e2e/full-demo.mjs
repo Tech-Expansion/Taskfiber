@@ -11,6 +11,7 @@
  *   node scripts/e2e/full-demo.mjs [--sample pairwise|pets] [--price 0.2] [baseUrl]
  */
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { chromium } from "playwright-core";
 
@@ -19,8 +20,12 @@ const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost
 const sample = arg("sample", "pets");
 const price = arg("price", "0.2");
 const shots = process.env.SHOTS_DIR ?? ".";
-const dbPath = process.env.DATABASE_PATH ?? "D:/CKBolt/taskfiber-state/taskfiber.db";
-const db = new Database(dbPath, { readonly: true, fileMustExist: true });
+/** DATABASE_PATH from the environment or .env.local (the gold lookup reads the app's database; local runs only). */
+const envDatabasePath = () =>
+  process.env.DATABASE_PATH ??
+  (existsSync(".env.local") ? /^DATABASE_PATH=(.*)$/m.exec(readFileSync(".env.local", "utf8"))?.[1]?.trim() : undefined) ??
+  "data/taskfiber.db";
+const db = new Database(envDatabasePath(), { readonly: true, fileMustExist: true });
 const gold = (id) => db.prepare("SELECT gold_answer FROM items WHERE id = ?").get(id)?.gold_answer ?? null;
 
 const t0 = Date.now();

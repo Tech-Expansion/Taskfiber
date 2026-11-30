@@ -5,18 +5,29 @@
  * browser node), labels a batch, and is paid over Fiber into the browser node. The "worker" knows the gold answers by
  * reading the local database (test only), so it always passes.
  *
- *   node scripts/e2e/browser-worker-flow.mjs [--project <id>] [--headed] [baseUrl]
+ *   node scripts/e2e/browser-worker-flow.mjs [--project <id>] [--cashout <ckt1 address>] [--headed] [baseUrl]
+ *
+ * With --cashout, the worker then closes the payout channel to that testnet address and the script waits until the
+ * the closing transaction confirms (check the address's balance, e.g. `node spikes/wallet.mjs info`).
  *
  * Needs `npm run dev` (with .env.local: real payments, grant wallet), the spike nodes running, and an active project.
  */
+import { existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { chromium } from "playwright-core";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
 const pi = process.argv.indexOf("--project");
+const ci = process.argv.indexOf("--cashout");
+const cashoutTo = ci > 0 ? process.argv[ci + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
-const db = new Database(process.env.DATABASE_PATH ?? "data/taskfiber.db", { readonly: true, fileMustExist: true });
+/** DATABASE_PATH from the environment or .env.local (the gold lookup reads the app's database; local runs only). */
+const envDatabasePath = () =>
+  process.env.DATABASE_PATH ??
+  (existsSync(".env.local") ? /^DATABASE_PATH=(.*)$/m.exec(readFileSync(".env.local", "utf8"))?.[1]?.trim() : undefined) ??
+  "data/taskfiber.db";
+const db = new Database(envDatabasePath(), { readonly: true, fileMustExist: true });
 const gold = (id) => db.prepare("SELECT gold_answer FROM items WHERE id = ?").get(id)?.gold_answer ?? null;
 
 const t0 = Date.now();
@@ -89,6 +100,16 @@ try {
   await page.getByText(/^PAID /).waitFor({ timeout: 5 * 60_000 });
   step(`batch paid to the browser node ${((Date.now() - submitted) / 1000).toFixed(1)} s after submit`);
   await shot("e2e-3-paid");
+
+  if (cashoutTo) {
+    await page.locator('a[href="/work"]').first().click();
+    await page.getByPlaceholder("Your CKB testnet address (ckt1…)").fill(cashoutTo);
+    page.on("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: /close channel & send to address/i }).click();
+    await page.getByText(/Your channel is closing|No payout channel yet/).waitFor({ timeout: 120_000 });
+    step(`cash-out started: channel closing to ${cashoutTo.slice(0, 16)}…`);
+    await shot("e2e-4-cashout");
+  }
 } catch (e) {
   step(`FAILED: ${String(e).slice(0, 300)}`);
   await shot("e2e-failed");

@@ -1,7 +1,12 @@
 # Deploying TaskFiber (CKB testnet)
 
-Status: **written, not run yet.** It was decided on 2026-11-30 to deploy only once two Cloudflare hostnames exist.
-Every step below is to be checked on the first real deploy and corrected here.
+Status: **written, not run on the server yet.** It was decided on 2026-11-30 to deploy only once two Cloudflare
+hostnames exist. Every step below is to be checked on the first real deploy and corrected here.
+
+Checked locally on 2026-11-30 with Docker Desktop:
+- `docker build -f deploy/Dockerfile -t taskfiber/app:local .` builds (image 505 MB), including the vendor check;
+- the container starts with `PAYMENTS_DRIVER=fake`, the engine starts, and `/`, `/work`, `/requester`, `/admin` and
+  `/api/samples` answer 200 with the cross-origin isolation headers.
 
 The target is vps229, a host shared with other projects:
 - TaskFiber runs as its own Compose project, `taskfiber`, in `/opt/taskfiber`.
