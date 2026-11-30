@@ -343,7 +343,7 @@ describe("node setup with the fake chain and node", () => {
     await watchChannels(w.ctx);
     view = await setupView(w.ctx, account.id, "worker", "worker");
     expect(view.channel.status).toBe("ready");
-    expect(view.channel.platformCanSend).toBe(401n * CKB);
+    expect(view.channel.platformCanSend).toBe(500n * CKB);
     await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/already has a ready channel/);
   });
 

@@ -41,8 +41,9 @@ async function answerAll(labels) {
     const key = labels[0] === "A" ? g ?? "A" : String(labels.indexOf(g ?? labels[0]) + 1);
     await page.keyboard.press(key.toLowerCase());
     await page.waitForTimeout(250);
+    // count() first: isEnabled() would wait for a button that does not exist yet.
     const submit = page.getByRole("button", { name: /^submit (test|batch)/i });
-    if (await submit.isEnabled().catch(() => false)) {
+    if ((await submit.count()) > 0 && (await submit.isEnabled())) {
       await submit.click();
       return;
     }

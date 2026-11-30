@@ -1,0 +1,68 @@
+# TaskFiber on vps229 (CKB testnet). docs/DEPLOY.md has the steps. Nothing here is published on the host's public
+# interfaces: the app and the node's WebSocket are reached through Cloudflare Tunnel (two hostnames), and the operator
+# reaches the app's port and the node's RPC through SSH on 127.0.0.1 only. Other projects on the host are not touched.
+name: taskfiber
+
+services:
+  fnn:
+    # The fnn v0.10.1 image already built on vps229 by the CKBolt stack (allowed reuse of TEX Labs infrastructure,
+    # docs/ARCHITECTURE.md "Reuse from CKBolt"): the official release binary, SHA-256 checked. TaskFiber's node has its own keys and volume.
+    image: ckbolt/fnn:v0.10.1
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    hostname: taskfiber-fnn
+    environment:
+      FIBER_SECRET_KEY_PASSWORD: ${FNN_KEY_PASSWORD:?set FNN_KEY_PASSWORD in deploy/.env}
+      # A Docker-network hostname: fnn accepts it without a Biscuit key, and only the app reaches it.
+      RPC_LISTENING_ADDR: taskfiber-fnn:8227
+      FIBER_ANNOUNCED_NODE_NAME: taskfiber-platform
+      # The platform opens the channels it needs; it never auto-accepts CKB channels from strangers.
+      FIBER_AUTO_ACCEPT_CHANNEL_CKB_FUNDING_AMOUNT: "0"
+      CKB_NODE_RPC_URL: ${CKB_RPC_URL:-https://testnet.ckbapp.dev/}
+      RUST_LOG: ${FNN_LOG:-info}
+    volumes:
+      - fnn:/fiber
+      - ./fnn/testnet.yml:/etc/fnn/config.yml:ro
+    ports:
+      # Operator access through an SSH tunnel only.
+      - "127.0.0.1:${FNN_RPC_HOST_PORT:-18327}:8227"
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: taskfiber/app:${APP_IMAGE_TAG:-local}
+    restart: unless-stopped
+    init: true
+    depends_on: [fnn]
+    env_file: [app.env]
+    environment:
+      FIBER_RPC_URL: http://taskfiber-fnn:8227
+      DATABASE_PATH: /data/taskfiber.db
+    volumes:
+      - app:/data
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-13200}:3200"
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+
+  cloudflared:
+    # The same pinned image the CKBolt stack already runs on vps229.
+    image: cloudflare/cloudflared:2026.8.2@sha256:0aa26e284f05e6c77ae375b8c9c11d9eb6a448fb7bcd8d40f31cb6176189eb38
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in deploy/.env}
+    # Public hostnames, configured on the tunnel in the Cloudflare dashboard:
+    #   <app hostname>  -> http://app:3200
+    #   <node hostname> -> http://fnn:8228   (WebSocket; browsers dial /dns4/<node hostname>/tcp/443/wss/p2p/<peer id>)
+    depends_on: [app, fnn]
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  fnn:
+  app:

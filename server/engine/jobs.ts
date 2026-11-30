@@ -149,7 +149,28 @@ function setTransfer(ctx: AppContext, id: string, fields: Record<string, unknown
  * (get_payment). Never pays a hash twice: CKBolt's payInvoice reads get_payment first, and a transport error moves the
  * transfer to `sending`, where only get_payment decides what happens next.
  */
-export async function sendTransfers(ctx: AppContext): Promise<void> {
+export function sendTransfers(ctx: AppContext): Promise<void> {
+  // One run at a time per process: the engine loop and the API (which kicks a payout the moment its invoice arrives)
+  // share this lock. On globalThis, because Next.js may load this module more than once.
+  const lock = (globalThis as { [TRANSFERS_LOCK]?: { run: Promise<void> | null; again: boolean } })[TRANSFERS_LOCK] ??= { run: null, again: false };
+  if (lock.run) {
+    lock.again = true;
+    return lock.run;
+  }
+  lock.run = (async () => {
+    do {
+      lock.again = false;
+      await sendDueTransfers(ctx);
+    } while (lock.again);
+  })().finally(() => {
+    lock.run = null;
+  });
+  return lock.run;
+}
+
+const TRANSFERS_LOCK = Symbol.for("taskfiber.transfers");
+
+async function sendDueTransfers(ctx: AppContext): Promise<void> {
   const due = all<Parameters<typeof toTransfer>[0]>(
     ctx.db,
     "SELECT * FROM transfers WHERE status IN ('ready', 'sending') AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at LIMIT 20",
@@ -194,7 +215,13 @@ async function startPayment(ctx: AppContext, t: Transfer): Promise<void> {
     tlcExpiryLimitMs: ctx.env.payoutTlcExpiryLimitMinutes * 60_000,
   });
   logEvent(ctx, "info", `${t.kind}.sent`, { projectId: t.projectId, accountId: t.accountId, ref: t.id, data: { paymentHash: t.paymentHash, state: result.state } });
-  settle(ctx, { ...t, attempts: t.attempts + 1 }, result);
+  // A direct-channel payment settles in about 150 ms (spike S5): follow it briefly here instead of waiting for a tick.
+  let current = result;
+  for (let i = 0; i < 15 && (current.state === "Created" || current.state === "Inflight"); i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    current = (await ctx.payments.payment(t.paymentHash)) ?? current;
+  }
+  settle(ctx, { ...t, attempts: t.attempts + 1 }, current);
 }
 
 async function followPayment(ctx: AppContext, t: Transfer): Promise<void> {

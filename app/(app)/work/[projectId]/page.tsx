@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Notice, Panel, Spinner, Tag, usePoll } from "~/components/app/kit";
 import { NodePanel } from "~/components/node/node-panel";
+import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api, errorText } from "~/lib/api";
@@ -49,8 +50,9 @@ export default function ProjectWorkPage({ params }: { params: Promise<{ projectI
 }
 
 function ProjectWork({ projectId }: { projectId: string }) {
+  const { kickInvoices } = useFiberNode();
   const projects = usePoll(() => api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects), 10_000);
-  const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 2_000);
+  const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 1_000);
   const project = projects.data?.find((p) => p.id === projectId) ?? null;
   const [qualification, setQualification] = useState<Qualification | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
@@ -115,6 +117,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
     try {
       const r = await api<{ result: Omit<BatchResult, "submittedAt"> }>(`/api/work/batches/${batch.id}/submit`, { body: { answers } });
       setResult({ ...r.result, submittedAt: Date.now() });
+      if (r.result.payout) kickInvoices();
       setBatch(null);
       projects.reload();
       earnings.reload();

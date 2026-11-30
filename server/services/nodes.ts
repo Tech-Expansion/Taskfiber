@@ -17,12 +17,10 @@ import { budgetEstimate, getProject, requireOwner } from "./projects";
 
 export type Purpose = "worker" | "requester";
 
-/** fnn's CKB channel reserve per side (CKBolt CHANNEL_RESERVE_CKB.CKB): not spendable while the channel is open. */
-export const CHANNEL_RESERVE = 99n * SHANNONS_PER_CKB;
 /** A funding transaction's change cell needs at least 61 CKB (spike S1), plus a margin for the fee. */
 export const CHANGE_CELL_AND_FEE = 62n * SHANNONS_PER_CKB;
-/** A requester's share: the budget plus the reserve plus 1 CKB of margin. */
-export const REQUESTER_SHARE_EXTRA = 100n * SHANNONS_PER_CKB;
+/** A requester's share: the budget plus the channel reserve (about 100 CKB, never spendable) plus 5 CKB of margin. */
+export const REQUESTER_SHARE_EXTRA = 105n * SHANNONS_PER_CKB;
 
 const ckb = (n: number): bigint => BigInt(Math.round(n)) * SHANNONS_PER_CKB;
 
@@ -63,14 +61,16 @@ function grantRow(ctx: AppContext, nodeId: string, purpose: Purpose, ref: string
   return r ? { id: r.id, status: r.status, amount: BigInt(r.amount), txHash: r.tx_hash, error: r.error } : null;
 }
 
-/** Spendable amounts over ready CKB channels with `peer`, each side less its reserve. */
+/**
+ * Spendable amounts over ready CKB channels with `peer`. fnn's list_channels balances already leave out each side's
+ * reserve (measured on testnet 2026-11-30: a 1,000 + 100 CKB channel lists 900 in all), so they are used as they are.
+ */
 export function liquidity(channels: readonly PlatformChannel[]): { platformCanSend: bigint; nodeCanSend: bigint; ready: PlatformChannel[] } {
   const ready = channels.filter((c) => c.status === "ready" && c.isCkb);
-  const spendable = (b: bigint) => (b > CHANNEL_RESERVE ? b - CHANNEL_RESERVE : 0n);
   return {
     ready,
-    platformCanSend: ready.reduce((t, c) => t + spendable(c.localBalance), 0n),
-    nodeCanSend: ready.reduce((t, c) => t + spendable(c.remoteBalance), 0n),
+    platformCanSend: ready.reduce((t, c) => t + c.localBalance, 0n),
+    nodeCanSend: ready.reduce((t, c) => t + c.remoteBalance, 0n),
   };
 }
 
@@ -188,7 +188,8 @@ export async function requestChannel(
 
   const channels = await ctx.payments.channels(node.nodeId);
   const { platformCanSend, nodeCanSend } = liquidity(channels);
-  const enough = purpose === "worker" ? platformCanSend > 0n : nodeCanSend >= peerShare - REQUESTER_SHARE_EXTRA && nodeCanSend > 0n;
+  // The node's share less its reserve is what it can pay: enough to fund the budget means the channel is there already.
+  const enough = purpose === "worker" ? platformCanSend > 0n : nodeCanSend > 0n && nodeCanSend >= peerShare - REQUESTER_SHARE_EXTRA;
   if (enough) throw conflict("channel_exists", "Your node already has a ready channel with TaskFiber.");
   if (channels.some((c) => c.status === "opening" && !c.awaitingAccept)) throw conflict("channel_opening", "A channel with TaskFiber is already being opened.");
   if (!(await ctx.payments.isConnected(node.nodeId))) throw new AppError(409, "not_connected", "Your node is not connected to TaskFiber's node yet.");

@@ -15,3 +15,5 @@ coverage/
 *.tsbuildinfo
 data/uploads/
 data/demo.json
+deploy/.env
+deploy/app.env

@@ -62,6 +62,8 @@ interface NodeCtx {
   pay: (invoice: string) => Promise<{ ok: boolean; error: string | null }>;
   invoicesAnswered: number;
   responderError: string | null;
+  /** Answers invoice requests now instead of at the next round (call it right after a batch passes). */
+  kickInvoices: () => void;
 }
 
 const Ctx = createContext<NodeCtx | null>(null);
@@ -84,6 +86,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
   const [invoicesAnswered, setInvoicesAnswered] = useState(0);
   const [responderError, setResponderError] = useState<string | null>(null);
   const inFlight = useRef(new Set<string>());
+  const wake = useRef<(() => void) | null>(null);
   const setupRuns = useRef(new Map<string, Promise<boolean>>());
 
   const node = state.phase === "running" ? controller.node : null;
@@ -182,7 +185,14 @@ export function NodeProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           if (!(e instanceof ApiError && e.status === 401)) setResponderError(errorText(e));
         }
-        await sleep(3_000);
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 3_000);
+          wake.current = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        wake.current = null;
       }
     };
     void loop();
@@ -292,6 +302,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     pay,
     invoicesAnswered,
     responderError,
+    kickInvoices: () => wake.current?.(),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
