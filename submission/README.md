@@ -44,6 +44,19 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
    has been paid.
 6. **Refund.** Closing the project returns the unspent budget over Fiber.
 
+## Screenshots (CKB testnet, local production build, 2026-11-30)
+
+| | |
+| --- | --- |
+| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.0 s after submit](screenshots/02-worker-paid.jpg) |
+| Landing page | A worker's batch paid into their browser node, with hash and preimage |
+| ![Payout channel ready](screenshots/05-worker-channel-ready.jpg) | ![Admin](screenshots/04-admin.jpg) |
+| Payout channel set up for a new browser node | Operator view: blocked workers, payments, channels |
+
+![Requester dashboard](screenshots/03-requester-dashboard.jpg)
+
+The requester's dashboard: released results with agreement and confidence, the review queue, activity, escrow.
+
 ## How it uses Fiber
 
 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) has the full technical breakdown. In short:
@@ -93,8 +106,8 @@ flowchart LR
 - **Browser nodes have no watchtower,** and a worker's tab must be open to receive. Payouts wait until it is.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
 - **Browsers.** Chrome was tested. Firefox and Safari are not verified yet.
-- **Edge cases in the known-limitations list of docs/TEST_REPORT.md:** a top-up from the same browser node, and
-  re-opening a channel after a cash-out.
+- **A top-up from the same browser node** needs a new channel, which is not built yet. A top-up paid by invoice from
+  any node works. See the known-limitations list in docs/TEST_REPORT.md.
 
 ## Roadmap
 
