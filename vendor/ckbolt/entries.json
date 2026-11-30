@@ -1,0 +1,39 @@
+{
+  "repos": {
+    "hub": {
+      "source": "ckbolt-hub (TEX Labs, Tech-Expansion/ckbolt-hub, private)",
+      "path": "../ckbolt-hub",
+      "importStyle": "relative",
+      "entries": [
+        "src/infrastructure/fiber/fiber-rpc.client.ts",
+        "src/infrastructure/fiber/fiber-rpc.adapter.ts"
+      ]
+    },
+    "web": {
+      "source": "ckbolt-web (TEX Labs, Tech-Expansion/ckbolt-web, private)",
+      "path": "../ckbolt-web",
+      "importStyle": "alias",
+      "entries": [
+        "lib/wallets/fiber-browser/node-controller.ts",
+        "lib/wallets/fiber-browser/fiber-loader.ts",
+        "lib/wallets/fiber-browser/keystore.ts",
+        "lib/wallets/fiber-browser/keys.ts",
+        "lib/wallets/fiber-browser/storage.ts",
+        "lib/wallets/fiber-browser/isolation.ts",
+        "lib/wallets/fiber-browser/node-lock.ts",
+        "lib/wallets/fiber-browser/config.ts",
+        "lib/wallets/fiber-browser/hub-accept.ts",
+        "lib/wallets/fiber-browser/hub-link.ts",
+        "lib/wallets/fiber-browser/ckb-rpc.ts",
+        "lib/wallets/fiber-browser/ckb-address.ts",
+        "lib/wallets/fiber-browser/withdraw.ts",
+        "lib/wallets/fiber-browser/invoice-parse.ts",
+        "lib/wallets/fiber-browser/channels.ts",
+        "lib/wallets/fiber-browser/node-config.ts",
+        "components/app/fiber-node/use-node-key.ts",
+        "components/app/fiber-node/use-node-controller.ts",
+        "components/app/fiber-node/use-polling.ts"
+      ]
+    }
+  }
+}
