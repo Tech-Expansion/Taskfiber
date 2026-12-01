@@ -46,7 +46,7 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
 
 ## Screenshots (CKB testnet)
 
-From the hosted app on 2026-12-01, except the admin view (local production build, 2026-11-30).
+From the hosted app on 2026-12-01.
 
 | | |
 | --- | --- |
