@@ -1,161 +1,159 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { AnimatedNoise } from "~/components/signal/animated-noise";
-import { BitmapChevron } from "~/components/signal/bitmap-chevron";
-import { HighlightText } from "~/components/signal/highlight-text";
-import { ScrambleTextOnHover } from "~/components/signal/scramble-text";
-import { SplitFlapAudioProvider, SplitFlapMuteToggle, SplitFlapText } from "~/components/signal/split-flap-text";
+import { useEffect, useState, type ReactNode } from "react";
+import { BtnLink } from "~/components/app/kit";
+import { navLinkClass } from "~/components/app/app-header";
+import { BatchHero } from "~/components/landing/batch-hero";
 import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-gsap.registerPlugin(ScrollTrigger);
+/**
+ * The landing page, in the layout of the team's "modern-landing-page" template: a row of capitals for navigation, a
+ * red-tinted eyebrow, a large headline, two pill buttons, step dots, and a glowing object on the right, all over the
+ * template's 3D scene (root layout).
+ */
 
-const NAV = [
-  { id: "hero", label: "Index" },
+const SECTIONS = [
   { id: "flow", label: "How it works" },
-  { id: "rules", label: "The rules" },
+  { id: "rules", label: "Rules" },
   { id: "live", label: "Live" },
-  { id: "principles", label: "Principles" },
-  { id: "colophon", label: "Colophon" },
+  { id: "principles", label: "Why Fiber" },
 ];
 
-function SideNav() {
-  const [active, setActive] = useState("hero");
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)), { threshold: 0.3 });
-    NAV.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, []);
+function TopNav() {
   return (
-    <nav className="fixed left-0 top-0 z-50 hidden h-screen w-16 flex-col justify-center border-r border-border/30 bg-background/80 backdrop-blur-sm md:flex md:w-20">
-      <div className="flex flex-col gap-6 px-4">
-        {NAV.map(({ id, label }) => (
-          <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })} className="group relative flex items-center gap-3">
-            <span className={cn("h-1.5 w-1.5 rounded-full transition-all duration-300", active === id ? "scale-125 bg-accent" : "bg-muted-foreground/40 group-hover:bg-foreground/60")} />
-            <span
-              className={cn(
-                "absolute left-6 whitespace-nowrap font-mono text-[10px] uppercase tracking-widest opacity-0 transition-all duration-200 group-hover:left-8 group-hover:opacity-100",
-                active === id ? "text-accent" : "text-muted-foreground",
-              )}
-            >
-              {label}
-            </span>
-          </button>
+    <nav className="relative z-10 flex items-center gap-6 px-6 py-6 md:px-16 md:py-8">
+      <Link href="/" className="font-display text-lg text-white">
+        TASKFIBER
+      </Link>
+      <ul className="ml-auto flex items-center gap-6 text-white md:ml-10 md:gap-12">
+        {SECTIONS.map((s) => (
+          <li key={s.id} className="hidden lg:block">
+            <a href={`#${s.id}`} className={cn(navLinkClass, "text-sm")}>
+              {s.label}
+            </a>
+          </li>
         ))}
-      </div>
+        <li>
+          <Link href="/work" className={cn(navLinkClass, "text-sm")}>
+            Work
+          </Link>
+        </li>
+        <li>
+          <Link href="/requester" className={cn(navLinkClass, "text-sm")}>
+            Request
+          </Link>
+        </li>
+      </ul>
     </nav>
   );
 }
 
-function CtaLink({ href, children, primary }: { href: string; children: string; primary?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group inline-flex items-center gap-3 border px-6 py-3 font-mono text-xs uppercase tracking-widest transition-all duration-200",
-        primary ? "border-accent bg-accent text-accent-foreground hover:bg-accent/85" : "border-foreground/20 text-foreground hover:border-accent hover:text-accent",
-      )}
-    >
-      <ScrambleTextOnHover text={children} as="span" duration={0.6} />
-      <BitmapChevron className="transition-transform duration-[400ms] ease-in-out group-hover:rotate-45" />
-    </Link>
-  );
+const STEPS = [
+  { title: "Fund once", note: "The requester pays the budget estimate to TaskFiber over Fiber. Unspent budget is refunded over Fiber at the end." },
+  { title: "Qualify", note: "A worker answers 10 items with known answers in the browser. 8 right unlocks paid work; their own Fiber node runs in the tab." },
+  { title: "Label a batch", note: "18 real items and 2 hidden checks. Keyboard shortcuts, phone-friendly. No minimum payout, no weekly cycle." },
+  { title: "Paid, then released", note: "Both checks right and accuracy ≥ 80%: the batch is paid to the worker's node at once. Only then does the requester see those results." },
+];
+
+/** Steps through the flow every 3.2 s, unless the visitor prefers reduced motion; a dot click picks a step. */
+function useStep(): [number, (n: number) => void] {
+  const [step, setStep] = useState(3);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setStep((s) => (s + 1) % STEPS.length), 3_200);
+    return () => clearInterval(t);
+  }, [auto]);
+  return [
+    step,
+    (n) => {
+      setAuto(false);
+      setStep(n);
+    },
+  ];
 }
 
 function Hero() {
-  const section = useRef<HTMLElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!section.current || !content.current) return;
-    const ctx = gsap.context(() => {
-      gsap.to(content.current, { y: -100, opacity: 0, scrollTrigger: { trigger: section.current, start: "top top", end: "bottom top", scrub: 1 } });
-    }, section);
-    return () => ctx.revert();
-  }, []);
+  const [step, pick] = useStep();
   return (
-    <section ref={section} id="hero" className="relative flex min-h-screen items-center pl-6 pr-6 md:pl-28 md:pr-12">
-      <AnimatedNoise opacity={0.03} />
-      <div className="absolute left-4 top-1/2 hidden -translate-y-1/2 md:left-6 md:block">
-        <span className="block origin-left -rotate-90 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">Fiber · CKB</span>
-      </div>
-      <div ref={content} className="w-full flex-1">
-        <SplitFlapAudioProvider>
-          <div className="relative">
-            <SplitFlapText text="TASKFIBER" speed={80} fontSize="clamp(2.4rem, 10.5vw, 11rem)" />
-            <div className="mt-4">
-              <SplitFlapMuteToggle />
-            </div>
+    <section id="hero" className="relative flex min-h-screen flex-col">
+      <TopNav />
+      <div className="relative z-10 grid flex-1 items-center gap-10 px-6 pb-24 pt-6 md:px-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pt-0">
+        <div className="max-w-3xl">
+          <p className="mb-4 font-display text-sm uppercase tracking-wider text-red-200/90">AI data work, paid over Fiber:</p>
+          <h1 className="mb-6 font-display text-[clamp(2.1rem,5.2vw,4.25rem)] uppercase leading-[1.12] text-white">
+            Paid per batch.
+            <br />
+            Over Fiber.
+            <br />
+            Released after payment.
+          </h1>
+          <p className="mb-10 max-w-xl text-base leading-relaxed text-white/90">
+            A microtask marketplace for AI data work. Workers anywhere are paid in seconds after each batch of 20 passes hidden
+            quality checks. Requesters see a result only once its worker has been paid.
+          </p>
+          <div className="mb-12 flex flex-wrap gap-4">
+            <BtnLink href="/work" tone="primary" size="lg">
+              Start working
+            </BtnLink>
+            <BtnLink href="/requester" tone="outline" size="lg">
+              Post a project
+            </BtnLink>
           </div>
-        </SplitFlapAudioProvider>
-        <h2 className="mt-4 font-display text-[clamp(1rem,3vw,2rem)] tracking-wide text-muted-foreground/70">Paid per batch. Over Fiber. Released after payment.</h2>
-        <p className="mt-12 max-w-lg font-mono text-sm leading-relaxed text-muted-foreground">
-          A microtask marketplace for AI data work. Workers anywhere are paid in seconds after each batch of 20 passes hidden
-          quality checks. Requesters see a result only once its worker has been paid.
-        </p>
-        <div className="mt-16 flex flex-wrap items-center gap-6">
-          <CtaLink href="/work" primary>
-            Start working
-          </CtaLink>
-          <CtaLink href="/requester">Post a project</CtaLink>
-          <a href="#flow" className="font-mono text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground">
-            How it works
-          </a>
+          <div className="flex items-center gap-5">
+            <div className="flex gap-3" role="tablist" aria-label="How a batch is paid">
+              {STEPS.map((s, i) => (
+                <button
+                  key={s.title}
+                  role="tab"
+                  aria-selected={step === i}
+                  aria-label={s.title}
+                  onClick={() => pick(i)}
+                  className={cn("h-2.5 w-2.5 rounded-full transition-all duration-300", step === i ? "bg-red-400 glow-red-soft" : "bg-white/40 hover:bg-white/70")}
+                />
+              ))}
+            </div>
+            <span className="font-display text-xs uppercase tracking-wider text-white/80">{STEPS[step]?.title}</span>
+          </div>
+        </div>
+        <div className="mx-auto w-full max-w-[460px]">
+          <BatchHero step={step} />
         </div>
       </div>
-      <div className="absolute bottom-8 right-8 md:bottom-12 md:right-12">
-        <div className="border border-border px-4 py-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">CKB testnet · fnn v0.10.1</div>
+      <div className="absolute bottom-10 left-6 z-10 md:left-16">
+        <span className="rounded-full border border-white/20 bg-white/5 px-4 py-1.5 font-display text-[10px] uppercase tracking-wider text-white/75">
+          CKB testnet, no real funds
+        </span>
       </div>
     </section>
   );
 }
 
-function SectionHead({ index, title, id }: { index: string; title: string; id: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(ref.current, { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 1, ease: "power3.out", scrollTrigger: { trigger: ref.current, start: "top 85%", toggleActions: "play none none reverse" } });
-    });
-    return () => ctx.revert();
-  }, []);
+function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: ReactNode }) {
   return (
-    <div ref={ref} className="mb-16 pr-6 md:pr-12">
-      <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent">
-        {index} / {id}
-      </span>
-      <h2 className="mt-4 font-display text-5xl tracking-tight md:text-7xl">{title}</h2>
-    </div>
+    <section id={id} className="relative mx-auto max-w-7xl scroll-mt-8 px-6 py-24 md:px-16">
+      <p className="mb-3 font-display text-sm uppercase tracking-wider text-red-200/90">{eyebrow}</p>
+      <h2 className="mb-12 font-display text-[clamp(1.6rem,3.6vw,2.75rem)] uppercase leading-[1.12] text-white">{title}</h2>
+      {children}
+    </section>
   );
 }
-
-const STEPS = [
-  { n: "01", title: "Fund once", note: "The requester pays the budget estimate to TaskFiber over Fiber. Unspent budget is refunded over Fiber at the end." },
-  { n: "02", title: "Qualify", note: "A worker answers 10 items with known answers in the browser. 8 right unlocks paid work; their own Fiber node runs in the tab." },
-  { n: "03", title: "Label a batch", note: "18 real items and 2 hidden checks. Keyboard shortcuts, phone-friendly. No minimum payout, no weekly cycle." },
-  { n: "04", title: "Paid, then released", note: "Both checks right and accuracy ≥ 80%: the batch is paid to the worker's node at once. Only then does the requester see those results." },
-];
 
 function Flow() {
   return (
-    <section id="flow" className="relative py-32 pl-6 md:pl-28">
-      <SectionHead index="01" id="How it works" title="FOUR STEPS, ONE PAYMENT RAIL" />
-      <div className="grid gap-px bg-border/40 pr-6 md:grid-cols-4 md:pr-12">
-        {STEPS.map((s) => (
-          <article key={s.n} className="group bg-background p-8 transition-colors hover:bg-card">
-            <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">{s.n}</span>
-            <h3 className="mt-6 font-display text-4xl tracking-tight transition-colors group-hover:text-accent">{s.title}</h3>
-            <p className="mt-4 font-mono text-xs leading-relaxed text-muted-foreground">{s.note}</p>
-          </article>
+    <Section id="flow" eyebrow="How it works:" title="Four steps, one payment rail">
+      <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map((s, i) => (
+          <li key={s.title} className="glass rounded-2xl p-7">
+            <span className="font-display text-sm text-red-300">{i + 1}</span>
+            <h3 className="mt-4 font-display text-xl uppercase text-white">{s.title}</h3>
+            <p className="mt-3 text-sm leading-relaxed text-white/80">{s.note}</p>
+          </li>
         ))}
-      </div>
-    </section>
+      </ol>
+    </Section>
   );
 }
 
@@ -172,21 +170,20 @@ const RULES = [
 
 function Rules() {
   return (
-    <section id="rules" className="relative py-32 pl-6 md:pl-28">
-      <SectionHead index="02" id="The rules" title="RULES PAY, NOT PEOPLE" />
-      <div className="grid gap-x-12 gap-y-14 pr-6 sm:grid-cols-2 md:pr-12 lg:grid-cols-4">
+    <Section id="rules" eyebrow="The rules:" title="Rules pay, not people">
+      <div className="glass grid gap-px overflow-hidden rounded-2xl sm:grid-cols-2 lg:grid-cols-4">
         {RULES.map(([big, note]) => (
-          <div key={big} className="border-t border-border/50 pt-6">
-            <div className="font-display text-6xl text-foreground">{big}</div>
-            <p className="mt-3 max-w-56 font-mono text-xs leading-relaxed text-muted-foreground">{note}</p>
+          <div key={big} className="border-white/10 p-7 [&:not(:last-child)]:border-b sm:[&:nth-child(odd)]:border-r lg:border-r lg:[&:nth-child(4n)]:border-r-0 lg:[&:nth-child(n+5)]:border-b-0">
+            <div className="font-display text-4xl text-white">{big}</div>
+            <p className="mt-3 max-w-56 text-sm leading-relaxed text-white/75">{note}</p>
           </div>
         ))}
       </div>
-      <p className="mt-16 max-w-2xl pr-6 font-mono text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-10 max-w-2xl text-sm leading-relaxed text-white/80">
         The requester never approves or rejects work. Payout decisions follow the published algorithm, every threshold is in the
         open, and every payment is a Fiber payment whose preimage is the worker&apos;s receipt.
       </p>
-    </section>
+    </Section>
   );
 }
 
@@ -223,99 +220,85 @@ function Live() {
     [stats ? String(stats.workersBlocked) : "—", "Workers blocked by hidden checks"],
   ];
   return (
-    <section id="live" className="relative py-32 pl-6 md:pl-28">
-      <SectionHead index="03" id="Live" title="THIS DEPLOYMENT, RIGHT NOW" />
-      <div className="grid gap-px bg-border/40 pr-6 sm:grid-cols-2 md:pr-12 lg:grid-cols-5">
+    <Section id="live" eyebrow="Live:" title="This deployment, right now">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {items.map(([v, label]) => (
-          <div key={label} className="bg-background p-8">
-            <div className="font-display text-6xl tabular text-accent">{v}</div>
-            <p className="mt-3 font-mono text-[11px] uppercase leading-relaxed tracking-widest text-muted-foreground">{label}</p>
+          <div key={label} className="glass rounded-2xl p-7">
+            <div className="font-display text-4xl tabular text-red-400 glow-red-text">{v}</div>
+            <p className="mt-3 text-sm leading-relaxed text-white/80">{label}</p>
           </div>
         ))}
       </div>
-      <p className="mt-6 pr-6 font-mono text-[10px] uppercase tracking-widest text-muted-foreground/70">
-        Read from this server&apos;s database · CKB testnet · no real funds
-      </p>
-    </section>
+      <p className="mt-6 text-xs text-white/60">Read from this server&apos;s database. CKB testnet, no real funds.</p>
+    </Section>
   );
 }
 
 const PRINCIPLES = [
-  { n: "01", parts: [{ t: "PAY FIRST", h: true }, { t: ", RELEASE AFTER", h: false }], d: "A result reaches the requester only after the Fiber payment for it has succeeded and the platform holds its preimage.", right: false },
-  { n: "02", parts: [{ t: "RULES ", h: false }, { t: "OVER DISCRETION", h: true }], d: "Hidden gold items, rolling accuracy, audits and trust-weighted tiebreaks decide. Not a reviewer's mood.", right: true },
-  { n: "03", parts: [{ t: "ZERO ", h: false }, { t: "WORKER FEES", h: true }], d: "No minimum withdrawal, no weekly cycle, no gift cards. Twenty items of work, one payment, seconds later.", right: false },
-  { n: "04", parts: [{ t: "YOUR NODE", h: true }, { t: ", YOUR KEYS", h: false }], d: "Workers are paid into a Fiber node in their own browser. TaskFiber never holds a worker's money.", right: true },
+  { title: "Pay first, release after", d: "A result reaches the requester only after the Fiber payment for it has succeeded and the platform holds its preimage." },
+  { title: "Rules over discretion", d: "Hidden gold items, rolling accuracy, audits and trust-weighted tiebreaks decide. Not a reviewer's mood." },
+  { title: "Zero worker fees", d: "No minimum withdrawal, no weekly cycle, no gift cards. Twenty items of work, one payment, seconds later." },
+  { title: "Your node, your keys", d: "Workers are paid into a Fiber node in their own browser. TaskFiber never holds a worker's money." },
 ];
 
 function Principles() {
   return (
-    <section id="principles" className="relative py-32 pl-6 pr-6 md:pl-28 md:pr-12">
-      <SectionHead index="04" id="Principles" title="WHY FIBER" />
-      <div className="space-y-24 md:space-y-32">
+    <Section id="principles" eyebrow="Why Fiber:" title="Small work, paid at once">
+      <div className="grid gap-x-16 gap-y-12 md:grid-cols-2">
         {PRINCIPLES.map((p) => (
-          <article key={p.n} className={cn("flex flex-col", p.right ? "items-end text-right" : "items-start text-left")}>
-            <span className="mb-4 font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">{p.n}</span>
-            <h3 className="font-display text-4xl leading-none tracking-tight md:text-6xl lg:text-8xl">
-              {p.parts.map((part, i) =>
-                part.h ? (
-                  <HighlightText key={i} parallaxSpeed={0.6}>
-                    {part.t}
-                  </HighlightText>
-                ) : (
-                  <span key={i}>{part.t}</span>
-                ),
-              )}
-            </h3>
-            <p className="mt-6 max-w-md font-mono text-sm leading-relaxed text-muted-foreground">{p.d}</p>
-            <div className="mt-8 h-px w-24 bg-border md:w-48" />
+          <article key={p.title} className="border-t border-white/15 pt-6">
+            <h3 className="font-display text-2xl uppercase leading-tight text-white md:text-3xl">{p.title}</h3>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-white/80">{p.d}</p>
           </article>
         ))}
       </div>
-    </section>
+    </Section>
   );
 }
 
 function Colophon() {
   return (
-    <section id="colophon" className="relative border-t border-border/30 py-24 pl-6 pr-6 md:pl-28 md:pr-12">
-      <div className="grid gap-12 md:grid-cols-4">
+    <footer id="colophon" className="relative mx-auto max-w-7xl px-6 pb-16 pt-8 md:px-16">
+      <div className="glass grid gap-10 rounded-2xl p-8 md:grid-cols-4 md:p-10">
         <div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent">05 / Colophon</span>
-          <div className="mt-4 font-display text-5xl">TASKFIBER</div>
-          <p className="mt-3 font-mono text-xs text-muted-foreground">by TEX Labs, for the Fiber Network Product Hackathon.</p>
+          <div className="font-display text-2xl text-white">TASKFIBER</div>
+          <p className="mt-3 text-sm text-white/75">by TEX Labs, for the Fiber Network Product Hackathon.</p>
         </div>
-        <div className="space-y-2 font-mono text-xs text-muted-foreground">
-          <div className="text-[10px] uppercase tracking-widest text-foreground">Real</div>
+        <div className="space-y-2 text-sm text-white/75">
+          <div className="font-display text-xs uppercase tracking-wider text-white">Real</div>
           <p>Fiber payments on CKB testnet: funding, every batch payout, refunds. The platform&apos;s own fnn v0.10.1 node and a Fiber node in each visitor&apos;s browser.</p>
         </div>
-        <div className="space-y-2 font-mono text-xs text-muted-foreground">
-          <div className="text-[10px] uppercase tracking-widest text-foreground">Not real</div>
+        <div className="space-y-2 text-sm text-white/75">
+          <div className="font-display text-xs uppercase tracking-wider text-white">Not real</div>
           <p>No mainnet money. Testnet CKB for reserves comes from TaskFiber&apos;s grant wallet. Demo datasets are samples; simulated workers are labelled as bots.</p>
         </div>
-        <div className="space-y-2 font-mono text-xs">
-          <div className="text-[10px] uppercase tracking-widest text-foreground">Go</div>
-          <Link className="block text-muted-foreground hover:text-accent" href="/work">Work →</Link>
-          <Link className="block text-muted-foreground hover:text-accent" href="/requester">Request →</Link>
-          <Link className="block text-muted-foreground hover:text-accent" href="/admin">Operator →</Link>
+        <div className="space-y-3">
+          <div className="font-display text-xs uppercase tracking-wider text-white">Go</div>
+          <Link className={cn(navLinkClass, "block text-white/85")} href="/work">
+            Work
+          </Link>
+          <Link className={cn(navLinkClass, "block text-white/85")} href="/requester">
+            Request
+          </Link>
+          <Link className={cn(navLinkClass, "block text-white/85")} href="/admin">
+            Operator
+          </Link>
         </div>
       </div>
-    </section>
+      <p className="mt-6 text-xs text-white/50">3D background: the Spline scene of the template this design follows, embedded from Spline.</p>
+    </footer>
   );
 }
 
 export function Landing() {
   return (
-    <main className="relative min-h-screen">
-      <SideNav />
-      <div className="grid-bg fixed inset-0 opacity-30" aria-hidden="true" />
-      <div className="relative z-10">
-        <Hero />
-        <Flow />
-        <Rules />
-        <Live />
-        <Principles />
-        <Colophon />
-      </div>
+    <main className="relative min-h-screen overflow-x-clip">
+      <Hero />
+      <Flow />
+      <Rules />
+      <Live />
+      <Principles />
+      <Colophon />
     </main>
   );
 }
