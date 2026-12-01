@@ -12,6 +12,8 @@ export interface Account {
 
 interface AccountCtx {
   account: Account | null;
+  /** The shared demo requester (/api/demo/login): read-only, the server refuses its writes. */
+  demo: boolean;
   loading: boolean;
   start: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -22,11 +24,15 @@ const Ctx = createContext<AccountCtx | null>(null);
 /** The visitor's auth-light account (a display name and an httpOnly session cookie). */
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
+  const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api<{ account: Account | null }>("/api/session")
-      .then((r) => setAccount(r.account))
+    api<{ account: Account | null; demo?: boolean }>("/api/session")
+      .then((r) => {
+        setAccount(r.account);
+        setDemo(r.demo === true);
+      })
       .catch(() => setAccount(null))
       .finally(() => setLoading(false));
   }, []);
@@ -34,14 +40,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const start = useCallback(async (name: string) => {
     const r = await api<{ account: Account }>("/api/session", { body: { name } });
     setAccount(r.account);
+    setDemo(false);
   }, []);
 
   const signOut = useCallback(async () => {
     await api("/api/session", { method: "DELETE" });
     setAccount(null);
+    setDemo(false);
   }, []);
 
-  return <Ctx.Provider value={{ account, loading, start, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ account, demo, loading, start, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useAccount(): AccountCtx {

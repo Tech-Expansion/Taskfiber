@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import { getApp, type AppContext } from "./context";
+import { demoRequesterId } from "./demo";
 import { accountForToken, type Account } from "./services/accounts";
 import { AppError, bigintJson, logEvent } from "./util";
 
@@ -18,14 +19,17 @@ export function json(data: unknown, init?: ResponseInit): NextResponse {
 type Handler<P> = (req: NextRequest, ctx: { app: AppContext; params: P }) => Promise<Response> | Response;
 
 /**
- * Wraps a route handler: same-origin check on writes, AppError → its status and message, anything else → 500 with a
- * generic message (the details go to the log).
+ * Wraps a route handler: same-origin check and the demo requester's read-only rule on writes, AppError → its status and
+ * message, anything else → 500 with a generic message (the details go to the log).
  */
 export function route<P = Record<string, string>>(handler: Handler<P>) {
   return async (req: NextRequest, context: { params: Promise<P> }): Promise<Response> => {
     const app = getApp();
     try {
-      if (req.method !== "GET" && req.method !== "HEAD") assertSameOrigin(req);
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        assertSameOrigin(req);
+        await assertNotDemo(app, req);
+      }
       return await handler(req, { app, params: await context.params });
     } catch (error) {
       if (error instanceof AppError) return json({ error: { code: error.code, message: error.message } }, { status: error.status });
@@ -48,6 +52,22 @@ function assertSameOrigin(req: NextRequest): void {
     throw new AppError(403, "bad_origin", "This request did not come from TaskFiber.");
   }
   if (!host || originHost !== host) throw new AppError(403, "bad_origin", "This request did not come from TaskFiber.");
+}
+
+/** The only writes the demo requester's session may make: starting an account of one's own, or signing out. */
+const DEMO_WRITABLE_PATHS = new Set(["/api/session"]);
+
+/**
+ * Every visitor of /api/demo/login shares the seeded demo requester, so its session cannot change anything: nobody can
+ * close the demo projects, top them up, resolve their reviews or swap their node for the next visitor. The seed and
+ * the simulator work on the services directly, not through HTTP.
+ */
+async function assertNotDemo(app: AppContext, req: NextRequest): Promise<void> {
+  const demoId = demoRequesterId();
+  if (!demoId || DEMO_WRITABLE_PATHS.has(req.nextUrl.pathname)) return;
+  const account = await currentAccount(app, req);
+  if (account?.id === demoId)
+    throw new AppError(403, "demo_read_only", "The demo requester is shared by every visitor, so it is read-only. Exit (top right), then start your own project.");
 }
 
 export async function body<T>(req: NextRequest, schema: ZodType<T>): Promise<T> {

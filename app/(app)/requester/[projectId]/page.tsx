@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
+import { useAccount } from "~/components/app/account-provider";
 import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, usePoll, type DotTone } from "~/components/app/kit";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
@@ -57,6 +58,7 @@ export default function ProjectDashboardPage({ params }: { params: Promise<{ pro
 }
 
 function ProjectDashboard({ projectId }: { projectId: string }) {
+  const { demo } = useAccount();
   const { data, error, reload } = usePoll(() => api<ProjectData>(`/api/projects/${projectId}`), 3_000, [projectId]);
   const results = usePoll(() => api<{ results: ResultRow[] }>(`/api/projects/${projectId}/results`).then((r) => r.results), 6_000, [projectId]);
   if (error && !data) return <Notice tone="error">{error}</Notice>;
@@ -151,7 +153,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               </div>
             )}
           </Panel>
-          {data.review.length > 0 && <ReviewPanel rows={data.review} labelSet={p.labelSet} onDone={reload} />}
+          {data.review.length > 0 && !demo && <ReviewPanel rows={data.review} labelSet={p.labelSet} onDone={reload} />}
           <Panel label="Activity">
             <ul className="max-h-80 space-y-1.5 overflow-auto font-mono text-[11px]">
               {data.events.map((e) => (
@@ -165,9 +167,21 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           </Panel>
         </div>
         <aside className="space-y-4">
-          <NodePanel purpose="requester" compact />
-          {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
-          <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
+          {demo ? (
+            <Panel label="Shared demo">
+              <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+                Every visitor opens this same demo requester, so it is read-only: its projects keep running for the next
+                visitor. Its budget was paid over Fiber from TaskFiber&apos;s demo node. To fund, top up and close a
+                project of your own from a Fiber node in your browser, exit (top right) and start as a requester.
+              </p>
+            </Panel>
+          ) : (
+            <>
+              <NodePanel purpose="requester" compact />
+              {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
+              <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
+            </>
+          )}
           <Panel label="Escrow">
             <div className="space-y-1.5 font-mono text-[11px]">
               {(

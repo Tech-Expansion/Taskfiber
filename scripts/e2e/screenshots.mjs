@@ -31,12 +31,17 @@ await desktop.screenshot({ path: `${dir}/shot-landing.png` });
 await desktop.screenshot({ path: `${dir}/shot-landing-full.png`, fullPage: true });
 
 if (env.ADMIN_TOKEN) {
-  // The context's request client shares cookies with the page (and is not hit by dev-mode reloads).
-  await desktop.context().request.post(`${base}/api/admin/session`, { data: { token: env.ADMIN_TOKEN } });
-  await desktop.goto(`${base}/admin`);
-  await desktop.getByText("Platform node").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
-  await desktop.waitForTimeout(1500);
-  await desktop.screenshot({ path: `${dir}/shot-admin.png`, fullPage: true });
+  try {
+    // The context's request client shares cookies with the page (and is not hit by dev-mode reloads). It resolves
+    // names in Node, so CHROME_ARGS resolver rules do not apply to it.
+    await desktop.context().request.post(`${base}/api/admin/session`, { data: { token: env.ADMIN_TOKEN } });
+    await desktop.goto(`${base}/admin`);
+    await desktop.getByText("Platform node").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    await desktop.waitForTimeout(1500);
+    await desktop.screenshot({ path: `${dir}/shot-admin.png`, fullPage: true });
+  } catch (e) {
+    console.log(`admin screenshot skipped: ${String(e).split("\n")[0]}`);
+  }
 }
 
 const demo = await desktop.goto(`${base}/api/demo/login`);

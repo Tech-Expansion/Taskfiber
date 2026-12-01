@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AccountGate } from "~/components/app/account-gate";
+import { useAccount } from "~/components/app/account-provider";
 import { Bar, BtnLink, Display, Eyebrow, Tag, usePoll, type DotTone } from "~/components/app/kit";
 import { api } from "~/lib/api";
 import { ckb } from "~/lib/format";
@@ -33,6 +34,7 @@ export default function RequesterPage() {
 }
 
 function RequesterHome() {
+  const { demo } = useAccount();
   const { data } = usePoll(() => api<{ projects: ProjectRow[] }>("/api/projects").then((r) => r.projects), 6_000);
   return (
     <div className="space-y-10">
@@ -45,9 +47,15 @@ function RequesterHome() {
             is paid, and get back what you did not spend.
           </p>
         </div>
-        <BtnLink href="/requester/new" tone="primary" size="lg" chevron>
-          New project
-        </BtnLink>
+        {demo ? (
+          <p className="max-w-xs font-mono text-[11px] leading-relaxed text-muted-foreground">
+            Shared demo requester: read-only. Exit (top right) to start your own project.
+          </p>
+        ) : (
+          <BtnLink href="/requester/new" tone="primary" size="lg" chevron>
+            New project
+          </BtnLink>
+        )}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {data?.length === 0 && <p className="font-mono text-sm text-muted-foreground">No projects yet.</p>}
