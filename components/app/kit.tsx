@@ -2,32 +2,32 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
-import { BitmapChevron } from "~/components/signal/bitmap-chevron";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { cn } from "~/lib/utils";
 
 /**
- * TaskFiber's UI kit in the template's editorial language: mono uppercase micro-labels with wide tracking, Bebas Neue
- * display type, hairline borders, square corners, one orange accent.
+ * TaskFiber's UI kit in the language of the team's "modern-landing-page" template: Audiowide display type in white
+ * capitals, red-tinted eyebrows, pill buttons (white with purple text, or white outline) with the template's red neon
+ * glow on hover, and dark glass panels over the 3D scene.
  */
 
 export function Eyebrow({ children, className, tone = "accent" }: { children: ReactNode; className?: string; tone?: "accent" | "muted" }) {
   return (
-    <span className={cn("font-mono text-[10px] uppercase tracking-[0.3em]", tone === "accent" ? "text-accent" : "text-muted-foreground", className)}>
+    <span className={cn("font-display text-[11px] uppercase tracking-[0.16em]", tone === "accent" ? "text-red-200/90" : "text-muted-foreground", className)}>
       {children}
     </span>
   );
 }
 
 export function Display({ children, className, as: As = "h1" }: { children: ReactNode; className?: string; as?: "h1" | "h2" | "h3" }) {
-  return <As className={cn("font-display tracking-tight leading-none", className)}>{children}</As>;
+  return <As className={cn("font-display uppercase leading-[1.08] text-white", className)}>{children}</As>;
 }
 
 export function Panel({ children, className, label, right }: { children: ReactNode; className?: string; label?: ReactNode; right?: ReactNode }) {
   return (
-    <section className={cn("relative border border-border/60 bg-card/50 backdrop-blur-sm", className)}>
+    <section className={cn("glass relative rounded-2xl", className)}>
       {(label || right) && (
-        <header className="flex items-center justify-between gap-4 border-b border-border/60 px-5 py-3">
+        <header className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-3.5">
           {label ? <Eyebrow tone="muted">{label}</Eyebrow> : <span />}
           {right}
         </header>
@@ -41,19 +41,23 @@ type BtnProps = ComponentProps<"button"> & { tone?: "primary" | "outline" | "gho
 
 const btnClass = (tone: BtnProps["tone"] = "outline", size: BtnProps["size"] = "md") =>
   cn(
-    "group inline-flex items-center justify-center gap-3 font-mono uppercase tracking-widest transition-all duration-200 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent",
-    size === "sm" ? "px-3 py-1.5 text-[10px]" : size === "lg" ? "px-7 py-4 text-xs" : "px-5 py-2.5 text-[11px]",
-    tone === "primary" && "border border-accent bg-accent text-accent-foreground hover:bg-accent/85",
-    tone === "outline" && "border border-foreground/20 text-foreground hover:border-accent hover:text-accent",
-    tone === "ghost" && "text-muted-foreground hover:text-foreground",
-    tone === "danger" && "border border-destructive/60 text-destructive hover:bg-destructive/10",
+    "group inline-flex items-center justify-center gap-2 rounded-full font-display uppercase tracking-wide transition-all duration-300 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400",
+    size === "sm" ? "px-4 py-1.5 text-[10px]" : size === "lg" ? "px-8 py-3.5 text-sm" : "px-6 py-2.5 text-xs",
+    tone === "primary" && "bg-primary text-primary-foreground hover:bg-white/90 hover:glow-red",
+    tone === "outline" && "border-2 border-white/90 text-white hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red",
+    tone === "ghost" && "text-muted-foreground hover:text-red-400 hover:glow-red-text",
+    tone === "danger" && "border-2 border-destructive/70 text-destructive hover:bg-destructive/10 hover:glow-red",
   );
+
+function Chevron() {
+  return <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />;
+}
 
 export function Btn({ tone, size, chevron, className, children, ...props }: BtnProps) {
   return (
     <button className={cn(btnClass(tone, size), className)} {...props}>
       {children}
-      {chevron && <BitmapChevron className="transition-transform duration-[400ms] ease-in-out group-hover:rotate-45" />}
+      {chevron && <Chevron />}
     </button>
   );
 }
@@ -62,7 +66,7 @@ export function BtnLink({ href, tone, size, chevron, className, children }: { hr
   return (
     <Link href={href} className={cn(btnClass(tone, size), className)}>
       {children}
-      {chevron && <BitmapChevron className="transition-transform duration-[400ms] ease-in-out group-hover:rotate-45" />}
+      {chevron && <Chevron />}
     </Link>
   );
 }
@@ -72,13 +76,13 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
     <label className="block space-y-2">
       <Eyebrow tone="muted">{label}</Eyebrow>
       {children}
-      {hint && <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
     </label>
   );
 }
 
 export const inputClass =
-  "w-full border border-border bg-input/60 px-3 py-2.5 font-mono text-sm text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors focus:border-accent";
+  "w-full rounded-xl border border-white/15 bg-input/80 px-4 py-2.5 text-sm text-foreground placeholder:text-white/35 outline-none transition-all duration-300 focus:border-red-400 focus:glow-red-soft";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputClass, props.className)} />;
@@ -90,10 +94,10 @@ export function TextArea(props: ComponentProps<"textarea">) {
 
 export function Stat({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <Eyebrow tone="muted">{label}</Eyebrow>
-      <div className={cn("font-display text-4xl tabular leading-none", accent && "text-accent")}>{value}</div>
-      {sub && <div className="font-mono text-[11px] text-muted-foreground">{sub}</div>}
+      <div className={cn("font-display text-3xl tabular leading-none", accent ? "text-red-400 glow-red-text" : "text-white")}>{value}</div>
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
@@ -104,12 +108,12 @@ export function Dot({ tone }: { tone: DotTone }) {
   return (
     <span
       className={cn(
-        "inline-block h-1.5 w-1.5 rounded-full",
-        tone === "ok" && "bg-emerald-400",
+        "inline-block h-2 w-2 shrink-0 rounded-full",
+        tone === "ok" && "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153/0.8)]",
         tone === "warn" && "bg-amber-400",
-        tone === "bad" && "bg-destructive",
-        tone === "idle" && "bg-muted-foreground/50",
-        tone === "busy" && "bg-accent tf-pulse",
+        tone === "bad" && "bg-red-500 glow-red-soft",
+        tone === "idle" && "bg-white/35",
+        tone === "busy" && "bg-red-400 glow-red-soft tf-pulse",
       )}
     />
   );
@@ -117,7 +121,7 @@ export function Dot({ tone }: { tone: DotTone }) {
 
 export function Tag({ children, tone = "idle", className }: { children: ReactNode; tone?: DotTone; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 border border-border px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-display text-[10px] uppercase tracking-wider text-white/80", className)}>
       <Dot tone={tone} />
       {children}
     </span>
@@ -128,15 +132,15 @@ export function Notice({ tone = "info", title, children, className }: { tone?: "
   return (
     <div
       className={cn(
-        "border-l-2 bg-card/60 px-4 py-3 font-mono text-xs leading-relaxed",
-        tone === "info" && "border-foreground/30 text-muted-foreground",
+        "rounded-xl border-l-2 bg-card/80 px-4 py-3 text-sm leading-relaxed",
+        tone === "info" && "border-white/40 text-muted-foreground",
         tone === "warn" && "border-amber-400 text-amber-100/90",
-        tone === "error" && "border-destructive text-red-200",
+        tone === "error" && "border-red-400 text-red-200",
         tone === "ok" && "border-emerald-400 text-emerald-100/90",
         className,
       )}
     >
-      {title && <div className="mb-1 uppercase tracking-widest text-[10px] text-foreground">{title}</div>}
+      {title && <div className="mb-1 font-display text-[11px] uppercase tracking-wider text-white">{title}</div>}
       {children}
     </div>
   );
@@ -152,7 +156,7 @@ export function CopyValue({ value, display, className }: { value: string; displa
     });
   }, [value]);
   return (
-    <button type="button" onClick={copy} title="Copy" className={cn("group inline-flex max-w-full items-center gap-2 font-mono text-xs text-foreground/90 hover:text-accent", className)}>
+    <button type="button" onClick={copy} title="Copy" className={cn("group inline-flex max-w-full items-center gap-2 font-mono text-xs text-white/90 transition-colors hover:text-red-300", className)}>
       <span className="truncate">{display ?? value}</span>
       {done ? <Check className="size-3 shrink-0 text-emerald-400" /> : <Copy className="size-3 shrink-0 opacity-50 group-hover:opacity-100" />}
     </button>
@@ -162,14 +166,14 @@ export function CopyValue({ value, display, className }: { value: string; displa
 export function Bar({ value, max, className }: { value: number; max: number; className?: string }) {
   const p = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div className={cn("h-1 w-full bg-secondary", className)}>
-      <div className="h-full bg-accent transition-[width] duration-700" style={{ width: `${p}%` }} />
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-white/10", className)}>
+      <div className="h-full rounded-full bg-red-400 glow-red-soft transition-[width] duration-700" style={{ width: `${p}%` }} />
     </div>
   );
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <span className={cn("inline-block h-3 w-3 animate-spin border border-accent border-t-transparent", className)} aria-label="Loading" />;
+  return <span className={cn("inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-red-400 border-t-transparent", className)} aria-label="Loading" />;
 }
 
 /** Polls `load` every `ms` while mounted (and once at once); `reload` asks for a fresh read now. */

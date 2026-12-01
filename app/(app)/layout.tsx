@@ -11,8 +11,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <AccountProvider>
       <NodeProvider>
-        <div className="grid-bg pointer-events-none fixed inset-0 opacity-20" aria-hidden="true" />
-        <div className="relative z-10 min-h-screen overflow-x-clip">
+        <div className="relative min-h-screen overflow-x-clip">
           <AppHeader />
           <main className="mx-auto max-w-7xl px-4 pb-24 pt-8 md:px-8">{children}</main>
         </div>

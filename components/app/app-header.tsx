@@ -20,6 +20,9 @@ export function nodeTone(phase: string, connected: boolean): DotTone {
   return "idle";
 }
 
+/** The template's navigation: white capitals that turn red and glow on hover. */
+export const navLinkClass = "font-display text-xs uppercase tracking-wider transition-all duration-300 hover:text-red-400 hover:glow-red-text";
+
 export function AppHeader() {
   const pathname = usePathname();
   const { account, signOut } = useAccount();
@@ -27,35 +30,28 @@ export function AppHeader() {
   const nodeText =
     state.phase === "running" ? (connected ? "Node online" : "Node connecting") : state.phase === "starting" ? "Node starting" : state.phase === "other-tab" ? "Node in other tab" : state.phase === "failed" ? "Node failed" : "Node locked";
   return (
-    <header className="sticky top-0 z-40 border-b border-border/40 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 md:px-8">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-background/55 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:gap-8 md:px-8">
         <Link href="/" className="flex items-baseline gap-2">
-          <span className="font-display text-2xl tracking-wide">TASKFIBER</span>
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.3em] text-accent sm:inline">testnet</span>
+          <span className="font-display text-lg text-white sm:text-xl">TASKFIBER</span>
+          <span className="hidden font-display text-[9px] uppercase tracking-[0.2em] text-red-200/90 sm:inline">testnet</span>
         </Link>
-        <nav className="flex items-center gap-3 sm:gap-5">
+        <nav className="flex items-center gap-4 sm:gap-8">
           {NAV.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={cn(
-                "font-mono text-[10px] uppercase tracking-widest transition-colors",
-                pathname.startsWith(n.href) ? "text-accent" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
+            <Link key={n.href} href={n.href} className={cn(navLinkClass, pathname.startsWith(n.href) ? "text-red-400 glow-red-text" : "text-white")}>
               {n.label}
             </Link>
           ))}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-4">
-          <span className="hidden items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:inline-flex">
+          <span className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-display text-[10px] uppercase tracking-wider text-white/80 md:inline-flex">
             <Dot tone={nodeTone(state.phase, connected)} />
             {nodeText}
           </span>
           {account && (
-            <span className="flex items-center gap-3 border-l border-border/50 pl-3 sm:pl-4">
-              <span className="hidden max-w-32 truncate font-mono text-[11px] text-foreground sm:inline">{account.name}</span>
-              <button onClick={() => void signOut()} className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
+            <span className="flex items-center gap-3 border-l border-white/15 pl-3 sm:pl-4">
+              <span className="hidden max-w-32 truncate text-sm text-white sm:inline">{account.name}</span>
+              <button onClick={() => void signOut()} className={cn(navLinkClass, "text-[10px] text-muted-foreground")}>
                 Exit
               </button>
             </span>
