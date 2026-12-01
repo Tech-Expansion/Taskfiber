@@ -12,7 +12,9 @@ const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost
 const headed = process.argv.includes("--headed");
 const shots = process.env.SHOTS_DIR ?? ".";
 
-const browser = await chromium.launch({ channel: "chrome", headless: !headed });
+// CHROME_ARGS: one extra Chrome flag, e.g. --host-resolver-rules=MAP <host> <ip> while a new hostname is still
+// negatively cached by the local resolver.
+const browser = await chromium.launch({ channel: "chrome", headless: !headed, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 const errors = [];
 page.on("console", (m) => {

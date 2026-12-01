@@ -5,20 +5,23 @@
  *
  *   SHOTS_DIR=<dir> node scripts/e2e/screenshots.mjs [baseUrl]
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const dir = process.env.SHOTS_DIR ?? ".";
+// ADMIN_TOKEN from the environment (a hosted app: it is in deploy/app.env on the server), else from .env.local.
 const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
+  (existsSync(".env.local") ? readFileSync(".env.local", "utf8") : "")
     .split(/\r?\n/)
     .map((l) => /^([A-Z0-9_]+)=(.*)$/.exec(l))
     .filter(Boolean)
     .map((m) => [m[1], m[2]]),
 );
+if (process.env.ADMIN_TOKEN) env.ADMIN_TOKEN = process.env.ADMIN_TOKEN;
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+// CHROME_ARGS: one extra Chrome flag (see browser-requester-flow.mjs).
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
 const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 await desktop.goto(base);
