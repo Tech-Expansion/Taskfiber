@@ -103,7 +103,7 @@ export function HistoryPanel({ data, limit = 10 }: { data: EarningsData | null; 
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">No payouts yet. Each batch that passes its checks is paid here.</p>
       ) : (
-        <ul className="divide-y divide-border/40">
+        <ul className="divide-y divide-white/10">
           {rows.map((t) => (
             <li key={t.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2.5">
               <Dot tone={TRANSFER_TEXT[t.status].tone} />

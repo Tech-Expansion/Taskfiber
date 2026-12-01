@@ -147,8 +147,8 @@ export function Labeler({
                   type="button"
                   onClick={() => choose(side)}
                   className={cn(
-                    "group flex flex-col border bg-card/40 p-5 text-left transition-all",
-                    picked ? "border-accent bg-accent/10" : "border-white/10 hover:border-foreground/40",
+                    "group flex flex-col rounded-2xl border bg-card/85 p-5 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
+                    picked ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
                   <span className="flex items-center justify-between">
@@ -186,8 +186,8 @@ export function Labeler({
                   type="button"
                   onClick={() => choose(label)}
                   className={cn(
-                    "flex items-center justify-between border px-4 py-4 text-left transition-all",
-                    picked ? "border-accent bg-accent/10 text-accent" : "border-white/10 hover:border-foreground/40",
+                    "flex items-center justify-between rounded-xl border bg-card/85 px-4 py-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
+                    picked ? "border-red-400 bg-red-500/10 text-red-300 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
                   <span className="font-display text-xl uppercase">{label}</span>

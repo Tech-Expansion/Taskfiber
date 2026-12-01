@@ -71,7 +71,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
         <thead className="sticky top-0 bg-card text-left text-muted-foreground">
           <tr>{head.map((h) => <th key={h} className="font-display whitespace-nowrap px-2 py-2 font-normal uppercase tracking-wider text-[10px]">{h}</th>)}</tr>
         </thead>
-        <tbody className="[&_td]:whitespace-nowrap [&_td]:px-2 [&_td]:py-1.5 [&_tr]:border-t [&_tr]:border-border/30">{children}</tbody>
+        <tbody className="[&_td]:whitespace-nowrap [&_td]:px-2 [&_td]:py-1.5 [&_tr]:border-t [&_tr]:border-white/10">{children}</tbody>
       </table>
     </div>
   );

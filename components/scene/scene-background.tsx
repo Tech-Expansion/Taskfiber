@@ -40,6 +40,12 @@ export function SceneBackground() {
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="scene-fallback absolute inset-0" />
       <div ref={host} className="absolute inset-0" />
+      {/*
+        A scrim over the scene, darker on the left where the text starts and light on the right where the scene's lines are
+        brightest. On the scene it is barely visible; if Spline fails and Chrome shows its light-grey error page, it keeps
+        white text readable (with the text halo in globals.css; checked by scripts/e2e/scene-check.mjs).
+      */}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#03040c]/60 via-[#03040c]/40 to-[#03040c]/25" />
     </div>
   );
 }

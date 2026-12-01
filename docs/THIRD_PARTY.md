@@ -38,7 +38,7 @@ reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
 | Source | Licence | What |
 | --- | --- | --- |
 | The team's "modern-landing-page" template (`modern-landing-page.zip`, made with v0.app; in use since 2026-12-01) | TEX Labs' | The look: the 3D scene behind every page, Audiowide capitals, the red neon glow, pill buttons, the purple, the hero's pulse. No file was copied: its `app/page.tsx` is one hero screen, and TaskFiber's tokens, kit and pages were written to match it. Its stock images are not used. |
-| The Spline scene "motion trails" (`https://my.spline.design/motiontrails-mQJiWP02BoJRJj7QScWZ8Yil/`), the template's background | Spline's public share link; Spline's terms. The scene's author is not named on the page | Embedded at view time in a credentialless iframe (`components/scene/scene-background.tsx`), as the template embeds it; nothing is downloaded or copied. Visitors' browsers load it from Spline's servers (no referrer is sent), and it carries Spline's "Built with Spline" badge. |
+| The Spline scene "motion trails" (`https://my.spline.design/motiontrails-mQJiWP02BoJRJj7QScWZ8Yil/`), the template's background | Spline's public share link; Spline's terms. The scene's author is not named on the page | Embedded at view time in a credentialless iframe (`components/scene/scene-background.tsx`), as the template embeds it; nothing is downloaded or copied. It carries Spline's "Built with Spline" badge. |
 | The team's earlier "SIGNAL" template (`interface.zip`, made with v0.app), until 2026-12-01 | TEX Labs'; shadcn/ui components are MIT | `components/ui/*` (shadcn primitives) and `lib/utils.ts` remain. Its split-flap, scramble and noise components were removed with the restyle. |
 
 ## Data
@@ -59,4 +59,5 @@ the labels.
 | https://testnet.ckbapp.dev/ (public CKB testnet RPC with indexer) | fnn's chain backend; balances; grant transactions |
 | https://faucet-api.nervos.org | Testnet CKB for the grant wallet (at most 300,000 CKB per address per month) |
 | Fiber testnet bootnodes (54.179.226.154, 16.163.7.105) | Peer discovery (fnn's default testnet config) |
-| Google Fonts, through next/font at build time | IBM Plex Sans, IBM Plex Mono, Bebas Neue (self-hosted in the build) |
+| Google Fonts, through next/font at build time | Audiowide, Geist, Geist Mono (self-hosted in the build) |
+| Spline (`my.spline.design`), and what its scene page loads: `app.spline.design`, `unpkg.com`, `fonts.gstatic.com` | The 3D background, loaded by each visitor's browser inside the credentialless iframe. Those hosts see the visitor's IP address; they get no TaskFiber cookie (credentialless) and no referrer. Without them the page shows a static background. |

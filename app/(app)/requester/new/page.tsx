@@ -137,7 +137,7 @@ function NewProject() {
                   key={t}
                   type="button"
                   onClick={() => switchType(t)}
-                  className={cn("border p-4 text-left transition-all", taskType === t ? "border-accent bg-accent/10" : "border-white/10 hover:border-foreground/40")}
+                  className={cn("rounded-2xl border bg-card/85 p-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]", taskType === t ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60")}
                 >
                   <div className={cn("font-display text-xl", taskType === t && "text-accent")}>{t === "pairwise" ? "Pairwise AI rating" : "Image classification"}</div>
                   <div className="mt-1 text-xs text-muted-foreground">{t === "pairwise" ? "Which response is better, A or B?" : "One label per image from a fixed set."}</div>

@@ -61,6 +61,18 @@ new hostnames as missing, so Chrome was given `--host-resolver-rules` mapping th
 | Demo login | **Bug found and fixed:** it redirected to `https://0.0.0.0:3200/requester` (an absolute URL from `req.url`, which is the container's address behind the tunnel). It now sends a relative `Location` (LESSONS P5). |
 | Shared demo requester | **Gap found and fixed:** every judge shares the demo requester, and any of them could have closed its projects for all the others (LESSONS P6). Its session is now read-only: the server refuses every write except starting a new account or signing out (403 `demo_read_only`), and its pages hide close, top-up, review and node setup. |
 
+### After the restyle (2026-12-02)
+
+The UI was restyled to the team's "modern-landing-page" template, with its Spline 3D scene in a credentialless iframe
+behind every page. The same flows ran again on the local production build, with the scene loading in the browser:
+
+| Run | Result |
+| --- | --- |
+| Scene check (`scripts/e2e/scene-check.mjs`) | 14 of 14: pages stay cross-origin isolated with the scene; one credentialless iframe with `pointer-events: none` and `tabIndex -1`; still one after client-side navigation from `/` to `/work`; none with reduced motion; no sideways scroll at 390 px on `/`, `/work`, `/requester`, `/admin`. With Spline blocked, the landing text stays readable: 5.56:1 for the headline and 4.54:1 for the paragraph, measured on the screenshot. |
+| Review | A review found that if Spline is blocked (ad blocker, venue filter, outage), Chrome fades in its light-grey error page (`load` fires for it too) and white text became unreadable (1.36:1). **Fixed:** a scrim over the scene (darker on the left) and a dark halo on text that sits on the scene; panels turn the halo off. |
+| Requester, real browser | Node online 11.1 s → funded from the browser node at 108.0 s → refund paid at 114.6 s. |
+| Full demo (`full-demo.mjs --sample pets`) | Requester funded at 112.7 s; worker qualified 134.3 s, channel ready 203.2 s, **paid 1.4 s after submit** (the page said 1.0 s); random clicker blocked; 89 released results downloaded; refund at 243.9 s. |
+
 ## Edge cases
 
 | Case | How it was tested | Result |

@@ -43,7 +43,7 @@ const btnClass = (tone: BtnProps["tone"] = "outline", size: BtnProps["size"] = "
   cn(
     "group inline-flex items-center justify-center gap-2 rounded-full font-display uppercase tracking-wide transition-all duration-300 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400",
     size === "sm" ? "px-4 py-1.5 text-[10px]" : size === "lg" ? "px-8 py-3.5 text-sm" : "px-6 py-2.5 text-xs",
-    tone === "primary" && "bg-primary text-primary-foreground hover:bg-white/90 hover:glow-red",
+    tone === "primary" && "bg-primary text-primary-foreground [text-shadow:none] hover:bg-white/90 hover:glow-red",
     tone === "outline" && "border-2 border-white/90 text-white hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red",
     tone === "ghost" && "text-muted-foreground hover:text-red-400 hover:glow-red-text",
     tone === "danger" && "border-2 border-destructive/70 text-destructive hover:bg-destructive/10 hover:glow-red",

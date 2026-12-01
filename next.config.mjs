@@ -1,8 +1,9 @@
 /**
  * TaskFiber's pages run the visitor's Fiber node in the browser (fiber-js, vendored CKBolt library), which needs
- * cross-origin isolation for its SharedArrayBuffers. Every page gets it: TaskFiber opens no wallet popups, and all its
+ * cross-origin isolation for its SharedArrayBuffers. Every page gets it: TaskFiber opens no wallet popups, and its own
  * assets are same-origin (fonts are self-hosted by next/font, item images are served by the app). The CKB RPC answers
- * with CORS, which isolation allows.
+ * with CORS, which isolation allows. The one third-party embed, the template's Spline scene behind every page, is a
+ * credentialless iframe, which isolation allows (components/scene/scene-background.tsx).
  */
 const ISOLATION = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

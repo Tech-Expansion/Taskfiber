@@ -110,5 +110,5 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 | Logs | `docker compose -f deploy/compose.yaml logs -f app` (JSON lines) |
 | Back up the database | `docker compose -f deploy/compose.yaml exec app node -e "require('better-sqlite3')('/data/taskfiber.db').backup('/data/backup.db')"`, then copy it out |
 | Back up a node | Stop it, then copy its volume (`taskfiber_fnn`, `taskfiber_demo-fnn`). It holds the channel states: never restore an old copy over a newer one. |
-| Update | Copy the new committed code (step 2), then `docker compose -f deploy/compose.yaml up -d --build app` |
+| Update | Copy the new committed code (step 2), then `docker compose -f deploy/compose.yaml up -d --build app`. `tar` does not delete files: first remove on the server what the update deletes (`git diff --name-only --diff-filter=D <deployed commit> HEAD`), or the build type-checks stale files (2026-12-02: `components/signal/`). |
 | Stop everything | `docker compose -f deploy/compose.yaml --profile demo down` (volumes stay) |

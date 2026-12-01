@@ -13,7 +13,7 @@ const GOLD = new Set([6, 13]);
 
 export function BatchHero({ step }: { step: number }) {
   const filled = step >= 3 ? TILES : step === 2 ? 12 : 0;
-  const caption = ["Budget funded over Fiber", "8 of 10 to qualify", "18 items + 2 hidden checks", "+10 CKB, paid in 1.8 s"][step] ?? "";
+  const caption = ["Budget funded over Fiber", "8 of 10 to qualify", "18 items + 2 hidden checks", "+10 CKB, paid in seconds"][step] ?? "";
   return (
     <div className="animate-pulse-scale relative mx-auto aspect-[4/5] w-full max-w-[460px] transition-transform duration-500 hover:scale-110" aria-hidden="true">
       <div
@@ -47,7 +47,7 @@ export function BatchHero({ step }: { step: number }) {
         <div
           className={cn(
             "absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap rounded-full border-2 px-5 py-2.5 font-display text-sm uppercase transition-all duration-700",
-            step >= 3 ? "border-white bg-white text-primary-foreground" : "border-white/70 bg-[#100e24]/80 text-white",
+            step >= 3 ? "border-white bg-white text-primary-foreground [text-shadow:none]" : "border-white/70 bg-[#100e24]/80 text-white",
           )}
         >
           {caption}
