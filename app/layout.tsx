@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Bebas_Neue, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Audiowide, Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { SceneBackground } from "~/components/scene/scene-background";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({ weight: ["400", "500", "600", "700"], subsets: ["latin"], variable: "--font-ibm-plex-sans" });
-const ibmPlexMono = IBM_Plex_Mono({ weight: ["400", "500"], subsets: ["latin"], variable: "--font-ibm-plex-mono" });
-const bebasNeue = Bebas_Neue({ weight: "400", subsets: ["latin"], variable: "--font-bebas" });
+// The template's display face (Audiowide) and the two faces its layout loads (Geist, Geist Mono).
+const audiowide = Audiowide({ weight: "400", subsets: ["latin"], variable: "--font-audiowide" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: "TaskFiber: paid per batch, over Fiber",
@@ -17,14 +19,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className="dark bg-background">
-      <body className={`${ibmPlexSans.variable} ${bebasNeue.variable} ${ibmPlexMono.variable} font-sans antialiased overflow-x-hidden`}>
-        <div className="noise-overlay" aria-hidden="true" />
+    <html lang="en" className="dark">
+      <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} font-sans antialiased overflow-x-hidden`}>
+        <SceneBackground />
         {children}
         <Toaster
           theme="dark"
-          position="bottom-right"
-          toastOptions={{ className: "!rounded-none !border !border-border !bg-card !font-mono !text-xs !text-foreground" }}
+          position="bottom-left"
+          toastOptions={{ className: "!rounded-xl !border !border-white/10 !bg-card !font-sans !text-sm !text-foreground" }}
         />
       </body>
     </html>

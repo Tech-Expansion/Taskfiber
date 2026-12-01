@@ -3,43 +3,50 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* TaskFiber, after the team's "SIGNAL" template: editorial monochrome with an orange accent, square corners. */
+/*
+ * TaskFiber, after the team's "modern-landing-page" template: its Spline "motion trails" scene (deep navy, red, pink
+ * and blue line bundles) behind every page (components/scene/scene-background.tsx), white type, Audiowide for display,
+ * pill buttons, a red neon glow on hover, and the template's purple as a second colour.
+ */
 :root {
-  --background: oklch(0.08 0 0);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.12 0 0);
-  --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.1 0 0);
-  --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.95 0 0);
-  --primary-foreground: oklch(0.08 0 0);
-  --secondary: oklch(0.18 0 0);
-  --secondary-foreground: oklch(0.85 0 0);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.55 0 0);
-  --accent: oklch(0.7 0.2 45);
-  --accent-foreground: oklch(0.08 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.25 0 0);
-  --input: oklch(0.2 0 0);
-  --ring: oklch(0.7 0.2 45);
-  --radius: 0rem;
-  --sidebar: oklch(0.1 0 0);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.7 0.2 45);
-  --sidebar-primary-foreground: oklch(0.08 0 0);
-  --sidebar-accent: oklch(0.15 0 0);
-  --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.25 0 0);
-  --sidebar-ring: oklch(0.7 0.2 45);
+  --background: #04050f;
+  --foreground: #ffffff;
+  --card: #100e24;
+  --card-foreground: #ffffff;
+  --popover: #100e24;
+  --popover-foreground: #ffffff;
+  /* The template's primary button: white, with its purple text. */
+  --primary: #ffffff;
+  --primary-foreground: #6a5a9c;
+  --secondary: #1d1a3a;
+  --secondary-foreground: #ece9f7;
+  --muted: #262246;
+  --muted-foreground: #bdb7d6;
+  /* The template's hover colour (red-400); its glow is rgba(239, 68, 68). */
+  --accent: #f87171;
+  --accent-foreground: #ffffff;
+  --destructive: #fb7185;
+  --destructive-foreground: #fb7185;
+  --border: #2e2a52;
+  --input: #0b0a1d;
+  --ring: #f87171;
+  --radius: 0.625rem;
+  --purple: #7b6ba8;
+  --sidebar: #100e24;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #f87171;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1d1a3a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2e2a52;
+  --sidebar-ring: #f87171;
 }
 
 @theme inline {
-  /* IBM Plex Sans / Mono and Bebas Neue, self-hosted by next/font (app/layout.tsx sets the variables). */
-  --font-sans: var(--font-ibm-plex-sans), sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), monospace;
-  --font-display: var(--font-bebas), sans-serif;
+  /* Audiowide (the template's display face), Geist and Geist Mono, self-hosted by next/font (app/layout.tsx). */
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-audiowide), var(--font-geist), sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -59,6 +66,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-purple: var(--purple);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -78,86 +86,101 @@
     @apply border-border outline-ring/50;
   }
   html {
+    background: var(--background);
+    color: var(--foreground);
     overflow-x: hidden;
     max-width: 100vw;
-    /* Apply scrollbar styles to html element */
     scrollbar-width: thin;
-    scrollbar-color: hsl(0, 0%, 24%) hsl(0, 0%, 8%);
+    scrollbar-color: #3a3466 transparent;
   }
+  /* Transparent, so the fixed scene layer (z-index -10) shows through. */
   body {
-    @apply bg-background text-foreground;
+    background: transparent;
     overflow-x: hidden;
     max-width: 100vw;
-    scrollbar-width: thin;
-    scrollbar-color: hsl(0, 0%, 24%) hsl(0, 0%, 8%);
   }
-  /* Webkit scrollbar styling for html and body */
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
-    width: 10px;
-  }
-  html::-webkit-scrollbar-track,
-  body::-webkit-scrollbar-track {
-    background: hsl(0, 0%, 8%);
-  }
-  html::-webkit-scrollbar-thumb,
-  body::-webkit-scrollbar-thumb {
-    background: hsl(0, 0%, 24%);
-    border-radius: 0px;
-  }
-  html::-webkit-scrollbar-thumb:hover,
-  body::-webkit-scrollbar-thumb:hover {
-    background: hsl(0, 0%, 32%);
+  ::selection {
+    background: rgb(239 68 68 / 0.85);
+    color: #ffffff;
   }
 }
 
-/* Custom noise texture overlay */
-.noise-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1000;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+/* The template's glow, on boxes and on text and icons. Tailwind utilities, so `hover:glow-red` works. */
+@utility glow-red {
+  box-shadow:
+    0 0 20px rgb(239 68 68 / 0.8),
+    0 0 40px rgb(239 68 68 / 0.5);
+}
+@utility glow-red-soft {
+  box-shadow: 0 0 8px rgb(239 68 68 / 0.8);
+}
+@utility glow-red-text {
+  filter: drop-shadow(0 0 8px rgb(239 68 68 / 0.8));
 }
 
-/* Grid background pattern */
-.grid-bg {
-  background-image: linear-gradient(to right, oklch(0.2 0 0) 1px, transparent 1px),
-    linear-gradient(to bottom, oklch(0.2 0 0) 1px, transparent 1px);
-  background-size: 60px 60px;
+/* Panels over the scene: dark purple-navy glass, opaque enough for long text. */
+@utility glass {
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgb(255 255 255 / 0.1);
 }
 
-/* Custom selection color */
-::selection {
-  background: oklch(0.7 0.2 45);
-  color: oklch(0.08 0 0);
+/* Shown under the scene while it loads, and instead of it where it cannot run: the scene's own colours. */
+.scene-fallback {
+  background:
+    radial-gradient(120% 70% at 50% 118%, rgb(239 68 68 / 0.22), transparent 60%),
+    radial-gradient(80% 60% at 0% 0%, rgb(91 75 138 / 0.35), transparent 60%),
+    radial-gradient(70% 50% at 100% 8%, rgb(59 130 246 / 0.12), transparent 60%),
+    #03040c;
 }
 
-/* TaskFiber additions */
-.font-display {
-  font-family: var(--font-bebas), sans-serif;
-}
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* The template's hero image pulse: 100% to 105% and back. */
+@keyframes pulse-scale {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+.animate-pulse-scale {
+  animation: pulse-scale 3s ease-in-out infinite;
+}
 @keyframes tf-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 .tf-pulse {
   animation: tf-pulse 1.4s ease-in-out infinite;
 }
 @keyframes tf-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .tf-in {
   animation: tf-in 0.35s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tf-pulse, .tf-in { animation: none; }
+  .tf-pulse,
+  .tf-in,
+  .animate-pulse-scale {
+    animation: none;
+  }
 }
