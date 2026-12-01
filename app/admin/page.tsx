@@ -34,13 +34,12 @@ export default function AdminPage() {
   );
   return (
     <div className="relative min-h-screen">
-      <div className="grid-bg pointer-events-none fixed inset-0 opacity-20" aria-hidden="true" />
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-8 md:px-8">
         <div className="flex items-baseline justify-between">
-          <Link href="/" className="font-display text-2xl">TASKFIBER</Link>
+          <Link href="/" className="font-display text-xl">TASKFIBER</Link>
           <Eyebrow>Operator view</Eyebrow>
         </div>
-        {!authed && !data ? <Login onDone={() => { setAuthed(true); reload(); }} /> : data ? <Overview data={data} /> : <p className="mt-16 font-mono text-xs text-muted-foreground">{error ?? "Loading…"}</p>}
+        {!authed && !data ? <Login onDone={() => { setAuthed(true); reload(); }} /> : data ? <Overview data={data} /> : <p className="mt-16 text-xs text-muted-foreground">{error ?? "Loading…"}</p>}
       </div>
     </div>
   );
@@ -56,7 +55,7 @@ function Login({ onDone }: { onDone: () => void }) {
         api("/api/admin/session", { body: { token } }).then(onDone, (err) => toast.error(errorText(err)));
       }}
     >
-      <Display className="text-6xl">OPERATOR</Display>
+      <Display className="text-4xl">OPERATOR</Display>
       <Input type="password" placeholder="ADMIN_TOKEN" value={token} onChange={(e) => setToken(e.target.value)} />
       <Btn tone="primary" type="submit" chevron>
         Enter
@@ -70,7 +69,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
     <div className="max-h-[420px] overflow-auto">
       <table className="w-full font-mono text-[11px]">
         <thead className="sticky top-0 bg-card text-left text-muted-foreground">
-          <tr>{head.map((h) => <th key={h} className="whitespace-nowrap px-2 py-2 font-normal uppercase tracking-widest text-[9px]">{h}</th>)}</tr>
+          <tr>{head.map((h) => <th key={h} className="font-display whitespace-nowrap px-2 py-2 font-normal uppercase tracking-wider text-[10px]">{h}</th>)}</tr>
         </thead>
         <tbody className="[&_td]:whitespace-nowrap [&_td]:px-2 [&_td]:py-1.5 [&_tr]:border-t [&_tr]:border-border/30">{children}</tbody>
       </table>

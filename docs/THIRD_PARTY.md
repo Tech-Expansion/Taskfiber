@@ -19,8 +19,7 @@ dependency. No code is copied from other hackathon projects.
 | @noble/hashes | 2.4.0 | MIT | Browser node key handling (vendored CKBolt code) |
 | tailwindcss, @tailwindcss/postcss, tw-animate-css | 4.3.3, 4.3.3, 1.3.3 | MIT | Styles |
 | @radix-ui/* (dialog, progress, slot, tabs), class-variance-authority, clsx, tailwind-merge, lucide-react | see package.json | MIT (lucide: ISC) | UI primitives and icons |
-| gsap | 3.15.1 | GreenSock standard licence (free, including commercial use) | Landing-page animations |
-| framer-motion | 12.43.0 | MIT | Split-flap title animation |
+| Audiowide, Geist, Geist Mono (Google Fonts, through next/font) | — | SIL Open Font License 1.1 | Display, body and mono type; downloaded at build time and served by the app |
 | sonner | 2.0.8 | MIT | Toasts |
 | qrcode | 1.5.4 | MIT | Invoice QR codes, drawn locally |
 | vitest, tsx, typescript, playwright-core | dev | MIT, MIT, Apache-2.0, Apache-2.0 | Tests and scripts; playwright-core drives the system Chrome in the browser tests |
@@ -38,7 +37,9 @@ reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
 
 | Source | Licence | What |
 | --- | --- | --- |
-| The team's "SIGNAL" template (`interface.zip`, made with v0.app) | TEX Labs'; shadcn/ui components are MIT | Design tokens and globals (app/globals.css), `components/signal/*` (split-flap, scramble, highlight text, noise, chevron), `components/ui/*` (shadcn primitives), `lib/utils.ts`. Imports were adapted; TaskFiber's pages and components are its own. |
+| The team's "modern-landing-page" template (`modern-landing-page.zip`, made with v0.app; in use since 2026-12-01) | TEX Labs' | The look: the 3D scene behind every page, Audiowide capitals, the red neon glow, pill buttons, the purple, the hero's pulse. No file was copied: its `app/page.tsx` is one hero screen, and TaskFiber's tokens, kit and pages were written to match it. Its stock images are not used. |
+| The Spline scene "motion trails" (`https://my.spline.design/motiontrails-mQJiWP02BoJRJj7QScWZ8Yil/`), the template's background | Spline's public share link; Spline's terms. The scene's author is not named on the page | Embedded at view time in a credentialless iframe (`components/scene/scene-background.tsx`), as the template embeds it; nothing is downloaded or copied. Visitors' browsers load it from Spline's servers (no referrer is sent), and it carries Spline's "Built with Spline" badge. |
+| The team's earlier "SIGNAL" template (`interface.zip`, made with v0.app), until 2026-12-01 | TEX Labs'; shadcn/ui components are MIT | `components/ui/*` (shadcn primitives) and `lib/utils.ts` remain. Its split-flap, scramble and noise components were removed with the restyle. |
 
 ## Data
 

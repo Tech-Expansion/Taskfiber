@@ -74,13 +74,13 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/requester" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
+        <Link href="/requester" className="font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-border/40 pb-5">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
           <div>
             <Eyebrow>{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"} · {ckb(p.price, 4)} CKB per label</Eyebrow>
-            <Display className="mt-2 text-5xl md:text-7xl">{p.title}</Display>
+            <Display className="mt-2 text-4xl md:text-5xl">{p.title}</Display>
           </div>
           <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
         </div>
@@ -110,7 +110,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           <Panel
             label="Released results · paid first, released after"
             right={
-              <span className="flex gap-3 font-mono text-[10px] uppercase tracking-widest">
+              <span className="flex gap-3 font-display text-[10px] uppercase tracking-wider">
                 <a className="hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
                 <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
                 <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
@@ -118,7 +118,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
             }
           >
             {!results.data?.length ? (
-              <p className="font-mono text-[11px] text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>
+              <p className="text-xs text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>
             ) : (
               <div className="max-h-[480px] overflow-auto">
                 <table className="w-full font-mono text-[11px]">
@@ -133,7 +133,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
                   </thead>
                   <tbody>
                     {results.data.slice(0, 200).map((r) => (
-                      <tr key={r.itemId} className="border-t border-border/30">
+                      <tr key={r.itemId} className="border-t border-white/10">
                         <td className="px-2 py-1.5 text-muted-foreground">{r.seq + 1}</td>
                         <td className="max-w-[280px] truncate px-2 py-1.5">
                           {r.payload.image ? (
@@ -169,7 +169,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         <aside className="space-y-4">
           {demo ? (
             <Panel label="Shared demo">
-              <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Every visitor opens this same demo requester, so it is read-only: its projects keep running for the next
                 visitor. Its budget was paid over Fiber from TaskFiber&apos;s demo node. To fund, top up and close a
                 project of your own from a Fiber node in your browser, exit (top right) and start as a requester.
@@ -183,7 +183,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
             </>
           )}
           <Panel label="Escrow">
-            <div className="space-y-1.5 font-mono text-[11px]">
+            <div className="space-y-1.5 text-xs">
               {(
                 [
                   ["Funded", d.escrow.funded],
@@ -200,7 +200,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
                 </div>
               ))}
             </div>
-            <p className="mt-3 font-mono text-[10px] leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
               Custodial: your unspent budget sits in TaskFiber's channel until it is spent or refunded. Worker pay never does.
             </p>
           </Panel>
@@ -268,11 +268,11 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
   };
 
   return (
-    <Panel label="01 / Fund the project">
+    <Panel label="Fund the project">
       <div className="grid gap-8 md:grid-cols-[1fr_1fr]">
         <div className="space-y-4">
-          <div className="font-display text-6xl text-accent tabular">{ckb(d.estimate.total, 4)} CKB</div>
-          <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
+          <div className="font-display text-4xl text-accent tabular">{ckb(d.estimate.total, 4)} CKB</div>
+          <div className="space-y-1 text-xs text-muted-foreground">
             <div>{d.counts.items} items × {1.4} labels (estimate) × {ckb(d.project.price, 4)} CKB = {ckb(d.estimate.labels, 4)}</div>
             <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
             <div>Unspent budget is refunded over Fiber when you close the project.</div>
@@ -285,7 +285,7 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
             </Btn>
           )}
           {setup && setup.step !== "ready" && (
-            <p className="font-mono text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               <Spinner className="mr-2 align-middle" />
               {setup.detail ?? setup.step}
             </p>
@@ -351,7 +351,7 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
         </Btn>
       </div>
       {progress && progress.step !== "ready" && (
-        <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+        <p className="mt-3 text-xs text-muted-foreground">
           <Spinner className="mr-2 align-middle" />
           {progress.detail ?? progress.step}
         </p>
@@ -386,7 +386,7 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
     <Panel label="Close & refund">
       {d.project.status === "active" ? (
         <div className="space-y-3">
-          <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Stops new batches. Once open batches finish, the {ckb(d.escrow.available, 4)} CKB not spent goes back to your Fiber node.
           </p>
           <Btn tone="danger" onClick={() => void close()} disabled={busy}>
@@ -395,10 +395,10 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
         </div>
       ) : (
         <div className="space-y-3">
-          {refunds.length === 0 && <p className="font-mono text-[11px] text-muted-foreground">Waiting for open batches to finish.</p>}
+          {refunds.length === 0 && <p className="text-xs text-muted-foreground">Waiting for open batches to finish.</p>}
           {refunds.map((r) => (
             <div key={r.id} className="space-y-1">
-              <div className="flex items-center gap-2 font-mono text-xs">
+              <div className="flex items-center gap-2 text-xs">
                 <Dot tone={r.status === "paid" ? "ok" : "busy"} />
                 Refund {ckb(r.amount, 4)} CKB · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
               </div>
@@ -425,7 +425,7 @@ function ReviewPanel({ rows, labelSet, onDone }: { rows: ResultRow[]; labelSet: 
     <Panel label={`Needs your review · ${rows.length}`}>
       <div className="space-y-5">
         {rows.map((r) => (
-          <div key={r.itemId} className="space-y-2 border-b border-border/30 pb-4">
+          <div key={r.itemId} className="space-y-2 border-b border-white/10 pb-4">
             <div className="text-sm">
               {r.payload.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -434,7 +434,7 @@ function ReviewPanel({ rows, labelSet, onDone }: { rows: ResultRow[]; labelSet: 
                 r.payload.prompt
               )}
             </div>
-            <div className="font-mono text-[11px] text-muted-foreground">Workers said: {r.labels?.map((l) => `${l.worker} → ${l.value}`).join(" · ")}</div>
+            <div className="text-xs text-muted-foreground">Workers said: {r.labels?.map((l) => `${l.worker} → ${l.value}`).join(" · ")}</div>
             <div className="flex flex-wrap gap-2">
               {labelSet.map((l) => (
                 <Btn key={l} size="sm" onClick={() => void decide(r.itemId, l)}>

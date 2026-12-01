@@ -30,9 +30,9 @@ export function AccountGate({ role, children }: { role: "worker" | "requester"; 
   };
   return (
     <div className="mx-auto max-w-xl py-16 tf-in">
-      <Eyebrow>{role === "worker" ? "00 / Start working" : "00 / Start a project"}</Eyebrow>
-      <Display className="mt-4 text-6xl md:text-7xl">{role === "worker" ? "GET PAID PER BATCH" : "PAY ONLY FOR CHECKED LABELS"}</Display>
-      <p className="mt-6 max-w-md font-mono text-sm leading-relaxed text-muted-foreground">
+      <Eyebrow>{role === "worker" ? "Start working" : "Start a project"}</Eyebrow>
+      <Display className="mt-4 text-4xl md:text-5xl">{role === "worker" ? "GET PAID PER BATCH" : "PAY ONLY FOR CHECKED LABELS"}</Display>
+      <p className="mt-6 max-w-md text-sm leading-relaxed text-muted-foreground">
         {role === "worker"
           ? "Pick a display name. Your money lands in a Fiber node that runs in this browser, with a key only you hold."
           : "Pick a display name. You fund a project once over Fiber; workers are paid per verified batch, and you see results only after they are paid."}

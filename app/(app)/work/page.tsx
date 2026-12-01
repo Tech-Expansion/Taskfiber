@@ -25,15 +25,15 @@ function WorkHome() {
     <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
       <div className="space-y-8">
         <div className="tf-in">
-          <Eyebrow>01 / Work</Eyebrow>
-          <Display className="mt-3 text-6xl md:text-8xl">PICK A PROJECT</Display>
-          <p className="mt-4 max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+          <Eyebrow>Work</Eyebrow>
+          <Display className="mt-3 text-4xl md:text-6xl">PICK A PROJECT</Display>
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
             Batches of {projects.data?.[0]?.batchSize ?? 20} items. Two of them are hidden check items. Get both right and keep your
             accuracy at 80% or more, and the whole batch is paid to your Fiber node within seconds.
           </p>
         </div>
         <div className="grid gap-4">
-          {projects.data?.length === 0 && <p className="font-mono text-sm text-muted-foreground">No open projects right now. Come back soon.</p>}
+          {projects.data?.length === 0 && <p className="text-sm text-muted-foreground">No open projects right now. Come back soon.</p>}
           {projects.data?.map((p, i) => {
             const s = STANDING[p.standing.status];
             const perBatch = BigInt(p.price) * BigInt(p.batchSize);
@@ -41,27 +41,27 @@ function WorkHome() {
               <Link
                 key={p.id}
                 href={`/work/${p.id}`}
-                className="group relative grid gap-4 border border-border/60 bg-card/50 p-6 transition-all hover:-translate-y-0.5 hover:border-accent/60 md:grid-cols-[1fr_auto]"
+                className="glass rounded-2xl group relative grid gap-4 p-6 transition-all hover:-translate-y-0.5 hover:border-red-400/60 md:grid-cols-[1fr_auto] hover:glow-red"
               >
                 <div>
                   <Eyebrow tone="muted">
                     {String(i + 1).padStart(2, "0")} / {p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"}
                   </Eyebrow>
-                  <div className="mt-2 font-display text-3xl tracking-tight transition-colors group-hover:text-accent md:text-4xl">{p.title}</div>
+                  <div className="mt-2 font-display text-2xl transition-colors group-hover:text-accent md:text-3xl">{p.title}</div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Tag tone={s.tone}>{s.text}</Tag>
                     {p.standing.accuracy !== null && <Tag>accuracy {pct(p.standing.accuracy)}</Tag>}
                     {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
                     <Tag>{p.itemsForYou} items left for you</Tag>
                   </div>
-                  <div className="mt-3 font-mono text-[11px] text-muted-foreground">
+                  <div className="mt-3 text-xs text-muted-foreground">
                     by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · {ckb(p.requester.paidToWorkers, 2)} CKB paid to workers in {p.requester.payouts} payouts
                   </div>
                 </div>
                 <div className="text-left md:text-right">
-                  <div className="font-display text-4xl tabular text-accent">{ckb(p.price, 4)}</div>
+                  <div className="font-display text-3xl tabular text-accent">{ckb(p.price, 4)}</div>
                   <Eyebrow tone="muted">CKB per label</Eyebrow>
-                  <div className="mt-2 font-mono text-[11px] text-muted-foreground">up to {ckb(perBatch, 2)} CKB per batch</div>
+                  <div className="mt-2 text-xs text-muted-foreground">up to {ckb(perBatch, 2)} CKB per batch</div>
                 </div>
               </Link>
             );

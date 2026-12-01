@@ -65,7 +65,7 @@ export function PayoutSetupPanel({ qualified }: { qualified: boolean }) {
   if (!qualified) {
     return (
       <Panel label="Payout channel">
-        <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           Pass a qualification test and TaskFiber sends your node a small testnet CKB grant for its channel reserve, then opens a
           payment channel to it. Payouts arrive through that channel.
         </p>
@@ -81,16 +81,16 @@ export function PayoutSetupPanel({ qualified }: { qualified: boolean }) {
   }
   const at = STEPS.findIndex((s) => s.step === progress?.step);
   return (
-    <Panel label="Payout channel" right={progress?.step === "ready" ? <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-400">Ready</span> : <Spinner />}>
+    <Panel label="Payout channel" right={progress?.step === "ready" ? <span className="font-display text-[10px] uppercase tracking-wider text-emerald-400">Ready</span> : <Spinner />}>
       <ol className="space-y-2">
         {STEPS.map((s, i) => (
-          <li key={s.step} className="flex items-center gap-3 font-mono text-[11px]">
+          <li key={s.step} className="flex items-center gap-3 text-xs">
             <Dot tone={progress?.step === "ready" || i < at ? "ok" : i === at ? "busy" : "idle"} />
             <span className={i <= at || progress?.step === "ready" ? "text-foreground" : "text-muted-foreground"}>{s.label}</span>
           </li>
         ))}
       </ol>
-      {progress?.detail && <p className="mt-3 font-mono text-[11px] leading-relaxed text-muted-foreground">{progress.detail}</p>}
+      {progress?.detail && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{progress.detail}</p>}
       {progress?.step === "error" && <Notice tone="error" className="mt-3">{progress.detail}</Notice>}
     </Panel>
   );
@@ -101,15 +101,15 @@ export function HistoryPanel({ data, limit = 10 }: { data: EarningsData | null; 
   return (
     <Panel label="Payout history · Fiber payment hashes">
       {rows.length === 0 ? (
-        <p className="font-mono text-[11px] text-muted-foreground">No payouts yet. Each batch that passes its checks is paid here.</p>
+        <p className="text-xs text-muted-foreground">No payouts yet. Each batch that passes its checks is paid here.</p>
       ) : (
         <ul className="divide-y divide-border/40">
           {rows.map((t) => (
             <li key={t.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2.5">
               <Dot tone={TRANSFER_TEXT[t.status].tone} />
               <div className="min-w-0">
-                {t.paymentHash ? <CopyValue value={t.paymentHash} display={short(t.paymentHash, 10, 6)} /> : <span className="font-mono text-xs text-muted-foreground">{TRANSFER_TEXT[t.status].text}</span>}
-                <div className="font-mono text-[10px] text-muted-foreground">
+                {t.paymentHash ? <CopyValue value={t.paymentHash} display={short(t.paymentHash, 10, 6)} /> : <span className="text-xs text-muted-foreground">{TRANSFER_TEXT[t.status].text}</span>}
+                <div className="text-xs text-muted-foreground">
                   {t.status === "paid" ? `paid ${ago(t.paidAt)}` : t.lastError ? t.lastError : TRANSFER_TEXT[t.status].text}
                 </div>
               </div>

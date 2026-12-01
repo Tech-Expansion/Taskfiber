@@ -123,17 +123,17 @@ export function Labeler({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>{heading}</Eyebrow>
-          <div className="mt-2 font-display text-5xl tabular leading-none">
+          <div className="mt-2 font-display text-4xl tabular leading-none">
             {String(index + 1).padStart(2, "0")} <span className="text-muted-foreground/50">/ {String(items.length).padStart(2, "0")}</span>
           </div>
         </div>
-        <div className="max-w-md font-mono text-[11px] leading-relaxed text-muted-foreground">{instructions}</div>
+        <div className="max-w-md text-xs leading-relaxed text-muted-foreground">{instructions}</div>
       </div>
       <Bar value={answered} max={items.length} />
 
       {taskType === "pairwise" ? (
         <div className="space-y-4">
-          <div className="border border-border/60 bg-card/50 p-5">
+          <div className="glass rounded-2xl p-5">
             <Eyebrow tone="muted">Prompt</Eyebrow>
             <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed">{item.payload.prompt}</p>
           </div>
@@ -148,12 +148,12 @@ export function Labeler({
                   onClick={() => choose(side)}
                   className={cn(
                     "group flex flex-col border bg-card/40 p-5 text-left transition-all",
-                    picked ? "border-accent bg-accent/10" : "border-border/60 hover:border-foreground/40",
+                    picked ? "border-accent bg-accent/10" : "border-white/10 hover:border-foreground/40",
                   )}
                 >
                   <span className="flex items-center justify-between">
-                    <span className={cn("font-display text-3xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
-                    <span className="border border-border px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{side}</span>
+                    <span className={cn("font-display text-2xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
+                    <span className="border border-white/15 px-2 py-0.5 text-xs text-muted-foreground rounded-lg">{side}</span>
                   </span>
                   <span className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{text}</span>
                 </button>
@@ -163,20 +163,20 @@ export function Labeler({
           <button
             type="button"
             onClick={toggleError}
-            className="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-3 font-display text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
           >
-            <span className="border border-border px-2 py-0.5 text-[10px]">E</span>
+            <span className="border border-white/15 px-2 py-0.5 text-[10px] rounded-lg">E</span>
             Contains a factual error?{" "}
             <span className={cn(current?.extra?.factualError ? "text-accent" : "")}>{current?.extra?.factualError ?? "not answered (optional)"}</span>
           </button>
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex justify-center border border-border/60 bg-card/50 p-3">
+          <div className="glass rounded-2xl flex justify-center p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[52vh] w-auto object-contain" />
           </div>
-          {item.payload.caption && <p className="font-mono text-xs text-muted-foreground">{item.payload.caption}</p>}
+          {item.payload.caption && <p className="text-xs text-muted-foreground">{item.payload.caption}</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {labelSet.map((label, i) => {
               const picked = current?.value === label;
@@ -187,11 +187,11 @@ export function Labeler({
                   onClick={() => choose(label)}
                   className={cn(
                     "flex items-center justify-between border px-4 py-4 text-left transition-all",
-                    picked ? "border-accent bg-accent/10 text-accent" : "border-border/60 hover:border-foreground/40",
+                    picked ? "border-accent bg-accent/10 text-accent" : "border-white/10 hover:border-foreground/40",
                   )}
                 >
-                  <span className="font-display text-2xl uppercase">{label}</span>
-                  {i < 9 && <span className="font-mono text-[10px] text-muted-foreground">{i + 1}</span>}
+                  <span className="font-display text-xl uppercase">{label}</span>
+                  {i < 9 && <span className="text-xs text-muted-foreground">{i + 1}</span>}
                 </button>
               );
             })}
@@ -199,7 +199,7 @@ export function Labeler({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/40 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
         <div className="flex items-center gap-2">
           <Btn size="sm" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous">
             <ArrowLeft className="size-3" />
@@ -207,7 +207,7 @@ export function Labeler({
           <Btn size="sm" onClick={() => go(index + 1)} disabled={index === items.length - 1} aria-label="Next">
             <ArrowRight className="size-3" />
           </Btn>
-          <span className="hidden font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:inline">{shortcuts}</span>
+          <span className="hidden font-display text-[10px] uppercase tracking-wider text-muted-foreground md:inline">{shortcuts}</span>
         </div>
         <Btn tone="primary" onClick={submit} disabled={!done || busy} chevron>
           {busy ? "Submitting" : done ? submitLabel : `${answered} / ${items.length} answered`}

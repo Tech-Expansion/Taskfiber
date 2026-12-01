@@ -126,8 +126,8 @@ function NewProject() {
     <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
       <div className="space-y-8">
         <div className="tf-in">
-          <Eyebrow>02 / New project</Eyebrow>
-          <Display className="mt-3 text-6xl md:text-7xl">DESCRIBE THE WORK</Display>
+          <Eyebrow>New project</Eyebrow>
+          <Display className="mt-3 text-4xl md:text-5xl">DESCRIBE THE WORK</Display>
         </div>
         <Panel label="Task">
           <div className="grid gap-5">
@@ -137,10 +137,10 @@ function NewProject() {
                   key={t}
                   type="button"
                   onClick={() => switchType(t)}
-                  className={cn("border p-4 text-left transition-all", taskType === t ? "border-accent bg-accent/10" : "border-border/60 hover:border-foreground/40")}
+                  className={cn("border p-4 text-left transition-all", taskType === t ? "border-accent bg-accent/10" : "border-white/10 hover:border-foreground/40")}
                 >
-                  <div className={cn("font-display text-2xl", taskType === t && "text-accent")}>{t === "pairwise" ? "Pairwise AI rating" : "Image classification"}</div>
-                  <div className="mt-1 font-mono text-[11px] text-muted-foreground">{t === "pairwise" ? "Which response is better, A or B?" : "One label per image from a fixed set."}</div>
+                  <div className={cn("font-display text-xl", taskType === t && "text-accent")}>{t === "pairwise" ? "Pairwise AI rating" : "Image classification"}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">{t === "pairwise" ? "Which response is better, A or B?" : "One label per image from a fixed set."}</div>
                 </button>
               ))}
             </div>
@@ -161,30 +161,30 @@ function NewProject() {
           </div>
         </Panel>
 
-        <Panel label="Items" right={source ? <span className="font-mono text-[10px] text-muted-foreground">{source}</span> : null}>
+        <Panel label="Items" right={source ? <span className="text-xs text-muted-foreground">{source}</span> : null}>
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3">
               <Btn type="button" onClick={() => void loadSample()} disabled={busy}>
                 Use the sample dataset
               </Btn>
-              <label className="inline-flex cursor-pointer items-center gap-3 border border-foreground/20 px-5 py-2.5 font-mono text-[11px] uppercase tracking-widest hover:border-accent hover:text-accent">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-display text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
                 Upload CSV / JSON
                 <input type="file" accept=".csv,.json,application/json,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void loadFile(e.target.files[0])} />
               </label>
               {taskType === "image" && (
-                <label className="inline-flex cursor-pointer items-center gap-3 border border-foreground/20 px-5 py-2.5 font-mono text-[11px] uppercase tracking-widest hover:border-accent hover:text-accent">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-display text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
                   Upload images
                   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className="hidden" onChange={(e) => e.target.files?.length && void uploadImages(e.target.files)} />
                 </label>
               )}
             </div>
-            <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {taskType === "pairwise"
                 ? "CSV or JSON with prompt, response_a, response_b and an optional gold column (A or B). Rows with a gold answer are hidden check items."
                 : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}
             </p>
             {items.length > 0 && (
-              <div className="max-h-[420px] overflow-auto border border-border/40">
+              <div className="max-h-[420px] overflow-auto border border-white/10">
                 <table className="w-full font-mono text-[11px]">
                   <thead className="sticky top-0 bg-card text-left text-muted-foreground">
                     <tr>
@@ -195,7 +195,7 @@ function NewProject() {
                   </thead>
                   <tbody>
                     {items.map((it, i) => (
-                      <tr key={i} className="border-t border-border/30">
+                      <tr key={i} className="border-t border-white/10">
                         <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
                         <td className="max-w-md truncate px-3 py-1.5">
                           {taskType === "pairwise" ? (
@@ -209,7 +209,7 @@ function NewProject() {
                           <select
                             value={it.goldAnswer ?? ""}
                             onChange={(e) => setGold(i, e.target.value || null)}
-                            className="border border-border bg-input/60 px-2 py-1 text-[11px] outline-none focus:border-accent"
+                            className="border border-white/15 bg-input/60 px-2 py-1 text-[11px] outline-none focus:border-accent rounded-lg"
                           >
                             <option value="">real item</option>
                             {labelSet.map((l) => (
@@ -231,17 +231,17 @@ function NewProject() {
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
         <Panel label="Budget estimate">
-          <div className="space-y-2 font-mono text-xs">
+          <div className="space-y-2 text-xs">
             <Row k="Items to label" v={String(real)} />
             <Row k="Gold check items" v={`${gold} (need ${need}+)`} warn={gold < need} />
             <Row k={`Labels (× ${DEFAULT_SETTINGS.expectedLabelsPerItem}, an estimate)`} v={estimate ? `${estimate.expectedLabels}` : "—"} />
             <Row k="Worker rewards" v={estimate ? `${ckb(estimate.labels, 4)} CKB` : "—"} />
             <Row k="Gold overhead (~10%)" v={estimate ? `${ckb(estimate.goldOverhead, 4)} CKB` : "—"} />
             <Row k="Platform fee (12%)" v={estimate ? `${ckb(estimate.fee, 4)} CKB` : "—"} />
-            <div className="border-t border-border/50 pt-3">
+            <div className="border-t border-white/10 pt-3">
               <div className="flex items-baseline justify-between">
-                <span className="uppercase tracking-widest text-[10px] text-muted-foreground">Fund once</span>
-                <span className="font-display text-4xl text-accent tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
+                <span className="font-display uppercase tracking-wider text-[10px] text-muted-foreground">Fund once</span>
+                <span className="font-display text-3xl text-accent tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">You pay only for labels that were paid to workers, plus 12%. The rest is refunded over Fiber when you close the project.</p>
             </div>

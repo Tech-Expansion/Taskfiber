@@ -26,7 +26,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
   };
 
   const right = (
-    <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+    <span className="inline-flex items-center gap-2 font-display text-[10px] uppercase tracking-wider text-muted-foreground">
       <Dot tone={nodeTone(n.state.phase, n.connected)} />
       {n.state.phase}
     </span>
@@ -64,13 +64,13 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
           </div>
           <div className="flex items-center justify-between gap-4">
             <Eyebrow tone="muted">TaskFiber node</Eyebrow>
-            <span className="inline-flex items-center gap-2 font-mono text-xs">
+            <span className="inline-flex items-center gap-2 text-xs">
               <Dot tone={n.connected ? "ok" : "busy"} />
               {n.connected ? "Connected" : "Connecting"}
             </span>
           </div>
           {!compact && (
-            <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {purpose === "worker"
                 ? "Payouts land here. Keep this tab open while a payout is on its way; if you close it, payouts wait until you come back."
                 : "Funding is paid from here and refunds come back here. Keep this tab open while a payment is on its way."}
@@ -85,7 +85,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
   if (n.state.phase === "starting") {
     return (
       <Panel label="Your Fiber node" right={right}>
-        <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <Spinner /> Starting the Fiber node in your browser (about 7 MB of WebAssembly the first time)…
         </div>
       </Panel>
@@ -109,7 +109,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
           void start();
         }}
       >
-        <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {hasKey
             ? "Unlock your node's key to start it. The key is encrypted in this browser and never leaves it."
             : "Create your Fiber node: a key is generated in this browser and encrypted with your password (at least 12 characters). Nothing to install."}
@@ -122,7 +122,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
         {(n.key.error || n.state.error) && <Notice tone="error">{n.key.error ?? n.state.error}</Notice>}
         {n.platformError && <Notice tone="error">TaskFiber's node is not reachable: {n.platformError}</Notice>}
         {hasKey && n.key.record?.nodeId && (
-          <p className="font-mono text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Node {short(n.key.record.nodeId, 8, 6)} · lost password = new node (testnet funds only)
           </p>
         )}

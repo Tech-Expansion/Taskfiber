@@ -162,9 +162,9 @@ function ProjectWork({ projectId }: { projectId: string }) {
   else if (status === "none")
     main = (
       <div className="space-y-6 tf-in">
-        <Eyebrow>02 / Qualification</Eyebrow>
-        <Display className="text-6xl md:text-7xl">PROVE IT ONCE</Display>
-        <p className="max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+        <Eyebrow>Qualification</Eyebrow>
+        <Display className="text-4xl md:text-5xl">PROVE IT ONCE</Display>
+        <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
           Ten items with known answers. Get at least 8 right to unlock paid batches. 9 or 10 makes you a high-trust worker: your
           labels count on their own, with a 20% random audit.
         </p>
@@ -205,8 +205,8 @@ function ProjectWork({ projectId }: { projectId: string }) {
   else if (status === "active")
     main = (
       <div className="space-y-6 tf-in">
-        <Eyebrow>03 / Batches</Eyebrow>
-        <Display className="text-6xl md:text-7xl">READY FOR A BATCH</Display>
+        <Eyebrow>Batches</Eyebrow>
+        <Display className="text-4xl md:text-5xl">READY FOR A BATCH</Display>
         <div className="flex flex-wrap gap-2">
           <Tag tone="ok">accuracy {pct(project.standing.accuracy)}</Tag>
           {project.standing.tier && <Tag>{project.standing.tier} trust</Tag>}
@@ -229,12 +229,12 @@ function ProjectWork({ projectId }: { projectId: string }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
       <div className="min-w-0">
-        <Link href="/work" className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground hover:text-accent">
+        <Link href="/work" className="font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
-        <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-border/40 pb-4">
-          <div className="font-display text-3xl">{project.title}</div>
-          <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+        <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-white/10 pb-4">
+          <div className="font-display text-2xl">{project.title}</div>
+          <span className="inline-flex items-center gap-2 font-display text-[10px] uppercase tracking-wider text-muted-foreground">
             <Dot tone={STANDING[project.standing.status].tone} />
             {STANDING[project.standing.status].text}
           </span>
@@ -262,8 +262,8 @@ function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResu
     return (
       <div className="space-y-6 tf-in">
         <Eyebrow>Batch result</Eyebrow>
-        <Display className="text-7xl text-destructive md:text-8xl">NOT PAID</Display>
-        <p className="max-w-xl font-mono text-sm leading-relaxed text-muted-foreground">
+        <Display className="text-5xl text-destructive md:text-6xl">NOT PAID</Display>
+        <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
           {result.failure === "low_accuracy"
             ? `Your accuracy on hidden check items is now ${pct(result.accuracy)}, below the 80% minimum. You are blocked on this project.`
             : `${result.goldCorrect} of ${result.goldTotal} hidden check items were right; a batch is paid only when all are. Your accuracy is ${pct(result.accuracy)}.`}
@@ -279,17 +279,17 @@ function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResu
   return (
     <div className="space-y-6 tf-in">
       <Eyebrow>Batch result · checks {result.goldCorrect}/{result.goldTotal} · accuracy {pct(result.accuracy)}</Eyebrow>
-      <Display className={paid ? "text-7xl text-accent md:text-9xl" : "text-7xl md:text-9xl"}>
+      <Display className={paid ? "text-5xl text-accent md:text-7xl" : "text-5xl md:text-7xl"}>
         {paid ? `PAID ${ckb(result.payout?.amount, 4)} CKB` : "PASSED"}
       </Display>
       <Panel label="Fiber payout">
         <div className="space-y-3">
-          <div className="flex items-center gap-3 font-mono text-xs">
+          <div className="flex items-center gap-3 text-xs">
             <Dot tone={payout ? TRANSFER_TEXT[payout.status].tone : "busy"} />
             {payout ? TRANSFER_TEXT[payout.status].text : "Creating your payout"}
             {paidIn !== null && <span className="text-muted-foreground">· {(paidIn / 1000).toFixed(1)} s after you submitted</span>}
           </div>
-          {payout?.lastError && !paid && <p className="font-mono text-[11px] text-muted-foreground">{payout.lastError}</p>}
+          {payout?.lastError && !paid && <p className="text-xs text-muted-foreground">{payout.lastError}</p>}
           {payout?.paymentHash && (
             <div className="grid gap-1">
               <Eyebrow tone="muted">Payment hash</Eyebrow>

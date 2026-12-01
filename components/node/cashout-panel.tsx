@@ -57,12 +57,12 @@ export function CashOutPanel() {
   return (
     <Panel label="Cash out">
       {ready.length === 0 ? (
-        <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {closing.length ? "Your channel is closing; the CKB is on its way to your address." : "No payout channel yet. Earnings arrive in the channel TaskFiber opens to your node."}
         </p>
       ) : (
         <div className="space-y-3">
-          <div className="font-display text-3xl tabular">
+          <div className="font-display text-2xl tabular">
             {ckb(total, 4)} <span className="text-base text-muted-foreground">CKB in your channel</span>
           </div>
           <Input placeholder="Your CKB testnet address (ckt1…)" value={address} onChange={(e) => setAddress(e.target.value)} />

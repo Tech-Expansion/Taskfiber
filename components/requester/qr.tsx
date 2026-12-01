@@ -16,5 +16,5 @@ export function Qr({ value, size = 220 }: { value: string; size?: number }) {
     };
   }, [value, size]);
   // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} width={size} height={size} alt="Invoice QR code" className="border border-border" /> : <div style={{ width: size, height: size }} className="border border-border" />;
+  return src ? <img src={src} width={size} height={size} alt="Invoice QR code" className="border border-white/15 rounded-lg" /> : <div style={{ width: size, height: size }} className="border border-white/15 rounded-lg" />;
 }
