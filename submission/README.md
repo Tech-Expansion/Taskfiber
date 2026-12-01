@@ -46,11 +46,12 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
 
 ## Screenshots (CKB testnet)
 
-From the hosted app on 2026-12-01.
+From the hosted app on 2026-12-02, after the restyle (the 3D scene behind every page is the design template's Spline
+scene).
 
 | | |
 | --- | --- |
-| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.5 s after submit](screenshots/02-worker-paid.jpg) |
+| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 2.7 s after submit](screenshots/02-worker-paid.jpg) |
 | Landing page | A worker's batch paid into their browser node, with hash and preimage |
 | ![Payout channel ready](screenshots/05-worker-channel-ready.jpg) | ![Admin](screenshots/04-admin.jpg) |
 | Payout channel set up for a new browser node | Operator view: blocked workers, payments, channels |
