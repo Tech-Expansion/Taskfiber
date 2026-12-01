@@ -5,7 +5,10 @@
  * node → payment of the platform's invoice), then closes the project and gets the unspent budget refunded to the same
  * browser node over Fiber.
  *
- *   node scripts/e2e/browser-requester-flow.mjs [--headed] [baseUrl]
+ *   node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--headed] [baseUrl]
+ *
+ * With --topup, the requester then tops the project up from the same browser node: its first channel is spent, so this
+ * exercises the top-up channel (grant and channel sized to the top-up).
  *
  * Needs `npm run dev` (with .env.local: real payments, grant wallet) and the spike nodes running.
  */
@@ -13,6 +16,8 @@ import { chromium } from "playwright-core";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
+const ti = process.argv.indexOf("--topup");
+const topup = ti > 0 ? process.argv[ti + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
 const t0 = Date.now();
 const step = (msg) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s] ${msg}`);
@@ -49,6 +54,14 @@ try {
   await page.getByText("Live", { exact: true }).waitFor({ timeout: 10 * 60_000 });
   step("funded from the browser node over Fiber (grant, channel, payment)");
   await shot("req-2-funded");
+
+  if (topup) {
+    await page.locator("input[inputmode=decimal]").fill(topup);
+    await page.getByRole("button", { name: /add ckb/i }).click();
+    await page.getByText(/Topped up .* over Fiber/).waitFor({ timeout: 10 * 60_000 });
+    step(`topped up ${topup} CKB from the same browser node (top-up channel)`);
+    await shot("req-2b-topped-up");
+  }
 
   await page.getByRole("button", { name: /close project/i }).click();
   await page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });

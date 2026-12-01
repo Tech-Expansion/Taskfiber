@@ -294,24 +294,34 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
   );
 }
 
+/**
+ * Top-up: a platform invoice for the amount. Paid from the browser node: over its channel when that still has room,
+ * otherwise after a channel sized to the top-up (grant, then the platform's channel, ref "topup:<fundingId>").
+ * Or from any other Fiber node, with the invoice shown.
+ */
 function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () => void }) {
   const n = useFiberNode();
   const [amount, setAmount] = useState("10");
-  const [invoice, setInvoice] = useState<string | null>(null);
+  const [funding, setFunding] = useState<{ id: string; invoice: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const progress = funding ? n.setup[`requester:topup:${funding.id}`] : undefined;
   const topUp = async () => {
     setBusy(true);
     try {
-      const r = await api<{ funding: { invoice: string } }>(`/api/projects/${projectId}/funding`, { body: { amountCkb: amount } });
-      setInvoice(r.funding.invoice);
-      if (n.state.phase === "running") {
-        const paid = await n.pay(r.funding.invoice);
-        if (paid.ok) {
-          toast.success(`Topped up ${amount} CKB.`);
-          setInvoice(null);
-          onChange();
-        } else toast.error(`Payment failed: ${paid.error}. Pay the invoice from another node, or top up your channel.`);
+      const r = await api<{ funding: { id: string; invoice: string } }>(`/api/projects/${projectId}/funding`, { body: { amountCkb: amount } });
+      setFunding(r.funding);
+      if (n.state.phase !== "running") return;
+      let paid = await n.pay(r.funding.invoice);
+      if (!paid.ok) {
+        // The channel from the first funding is spent: set up one sized to this top-up, then pay again.
+        const ready = await n.ensureSetup("requester", `topup:${r.funding.id}`);
+        paid = ready ? await n.pay(r.funding.invoice) : { ok: false, error: "the channel for the top-up is not ready" };
       }
+      if (paid.ok) {
+        toast.success(`Topped up ${amount} CKB over Fiber.`);
+        setFunding(null);
+        onChange();
+      } else toast.error(`Payment failed: ${paid.error}. You can pay the invoice from another Fiber node.`);
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -323,12 +333,19 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
       <div className="flex gap-2">
         <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
         <Btn onClick={() => void topUp()} disabled={busy}>
-          Add CKB
+          {busy ? "Working" : "Add CKB"}
         </Btn>
       </div>
-      {invoice && (
-        <div className="mt-3">
-          <CopyValue value={invoice} display={short(invoice, 14, 8)} />
+      {progress && progress.step !== "ready" && (
+        <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+          <Spinner className="mr-2 align-middle" />
+          {progress.detail ?? progress.step}
+        </p>
+      )}
+      {funding && (
+        <div className="mt-3 space-y-1">
+          <Eyebrow tone="muted">Invoice (any Fiber node)</Eyebrow>
+          <CopyValue value={funding.invoice} display={short(funding.invoice, 14, 8)} />
         </div>
       )}
     </Panel>

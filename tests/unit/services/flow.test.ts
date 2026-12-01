@@ -384,6 +384,41 @@ describe("node setup with the fake chain and node", () => {
     await expect(requestChannel(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ peerShare: 100n * CKB });
   });
 
+  it("sets up a channel sized to a top-up once the first funding channel is spent", async () => {
+    const w = world(22);
+    const { requester, project } = requesterWithProject(w);
+    const nodeId = "03" + "d".repeat(64);
+    await registerNode(w.ctx, requester.id, { nodeId, kind: "browser", fundingLock: { codeHash: "0x" + "2".repeat(64), hashType: "type", args: "0x0102" } });
+    w.payments.connected.add(nodeId);
+    w.chain.autoConfirm = true;
+
+    // First funding: grant, channel; afterwards the channel can pay only 1 CKB more.
+    await requestGrant(w.ctx, requester.id, "requester", project.id);
+    await sendGrants(w.ctx);
+    await sendGrants(w.ctx);
+    const first = await requestChannel(w.ctx, requester.id, "requester", project.id);
+    w.payments.readyChannel(first.temporaryChannelId, 1n * CKB);
+    await watchChannels(w.ctx);
+
+    // A 50 CKB top-up: its own ref, not "ready" on the spent channel, then its own grant and channel.
+    const f = await startFunding(w.ctx, requester.id, project.id, 50n * CKB);
+    const ref = `topup:${f.id}`;
+    expect((await setupView(w.ctx, requester.id, "requester", ref)).channel.status).toBe("none");
+    const g = await requestGrant(w.ctx, requester.id, "requester", ref);
+    expect(g.amount).toBe(225n * CKB); // 50 + 175
+    await sendGrants(w.ctx);
+    await sendGrants(w.ctx);
+    const ch = await requestChannel(w.ctx, requester.id, "requester", ref);
+    expect(ch.peerShare).toBe(155n * CKB); // 50 + 105
+    w.payments.readyChannel(ch.temporaryChannelId, 55n * CKB);
+    await watchChannels(w.ctx);
+    expect((await setupView(w.ctx, requester.id, "requester", ref)).channel.status).toBe("ready");
+
+    // Someone else's top-up ref is refused.
+    const { account: other } = createAccount(w.ctx, "Other");
+    await expect(requestGrant(w.ctx, other.id, "requester", ref)).rejects.toThrow(/Only the project's requester/);
+  });
+
   it("the whole tick runs without a funded project", async () => {
     const w = world(21);
     await tick(w.ctx);

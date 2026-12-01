@@ -21,9 +21,10 @@ CKB testnet. It is not deployed yet.
 | Refund of unspent budget over Fiber | **Real** | Integration test: 1.2096 CKB refunded to the requester's node. |
 | Worker's browser Fiber node (fiber-js 0.10.1, vendored CKBolt library) | **Real** | Headless Chrome: the node starts, dials the platform over WebSocket, is online in 9 s and registers. |
 | Reserve grant to a browser node and the platform-opened channel (accepted by the browser node) | **Real** | Four real-browser runs on testnet: grant confirmed in 25–60 s, channel ready 70–117 s after the qualification. |
-| Requester funding from the browser node (grant, channel, pay) | **Real** | Four real-browser runs: funded in 102–114 s; refunds paid back to the browser node. |
+| Requester funding from the browser node (grant, channel, pay) | **Real** | Six real-browser runs: funded in 86–159 s; refunds paid back to the browser node. |
+| Top-up from the browser node (its own grant and channel, sized to the top-up) | **Real** | 20 CKB topped up in 61 s on testnet. |
 | Per-batch payout into a worker's browser node | **Real** | 1.0–1.3 s after submit in three full demo runs (docs/TEST_REPORT.md). |
-| Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 63 unit and service tests. |
+| Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 64 unit and service tests. |
 | Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to the spike worker node. |
 | Pairwise dataset | Real data, written for the demo | 42 gold and 70 real items, written for the demo, no third-party text. Gold answers stay on the server. |
 | Image dataset | Real public data | Oxford-IIIT Pet (CC BY-SA 4.0) and Caltech-101 (CC BY 4.0), 150 resized images. |

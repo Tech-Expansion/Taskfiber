@@ -11,7 +11,7 @@ The hosted deployment is not tested yet (docs/DEPLOY.md).
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Unit and service tests (domain rules, every branch of the state machines, full flows on a fake node) | `npm test` | **63 passed** |
+| Unit and service tests (domain rules, every branch of the state machines, full flows on a fake node) | `npm test` | **64 passed** |
 | Testnet integration test (server-level; real fnn nodes) | `npm run test:testnet` | **Passed**: funding 3.4496 CKB settled in 261 ms; batch payout 2 CKB paid 1.27 s after submit; refund 1.2096 CKB; results released only after the payout |
 | Typecheck, vendor check | `npm run check` | Passing |
 
@@ -80,10 +80,11 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 ## Known limitations found while testing
 
-- **Top-up from the browser node.** After the first funding, the requester's channel holds only its reserve, and the
-  grant is given once per project. So a top-up from the same browser node fails ("Payment failed…"), and its node
-  cannot open a second channel. A top-up paid from another Fiber node (the invoice is shown) works. Fix: a top-up
-  grant and channel sized to the top-up amount.
+- **Top-up from the browser node: fixed on 2026-12-01.** After the first funding, the requester's channel holds little
+  more than its reserve, so a top-up gets its own grant and channel, sized to its amount (ref `topup:<fundingId>`).
+  Tested on testnet (`browser-requester-flow.mjs --topup 20`): 20 CKB topped up 61 s after clicking "Add CKB". The
+  grant confirmed in 16 s and the channel was ready 43 s later. The project was then refunded as usual. A top-up small
+  enough for the old channel's 5 CKB margin is paid at once (5 CKB: 1.3 s).
 - **A worker who cashes out** closes the only payout channel. Fixed the same night: such a node can get up to two refill
   grants, then a new channel (unit-tested; not yet run in a browser).
 - **The seeded demo requester** pays from an fnn node (the spike requester). In the hosted demo, its refunds need that

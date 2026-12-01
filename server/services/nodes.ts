@@ -4,7 +4,7 @@ import { SHANNONS_PER_CKB } from "../domain/money";
 import type { PlatformChannel } from "../payments/port";
 import { AppError, conflict, logEvent, newId } from "../util";
 import { nodeOf, type NodeRecord } from "./accounts";
-import { budgetEstimate, getProject, requireOwner } from "./projects";
+import { budgetEstimate, requireOwner } from "./projects";
 
 /**
  * Payout and funding setup of an account's Fiber node (docs/ARCHITECTURE.md, "Node setup"):
@@ -98,7 +98,10 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
     ref,
   );
   const opening = channels.some((c) => c.status === "opening");
-  const channel: ChannelView = ready.length
+  // A worker needs any ready channel (the platform pays into it). A requester needs one that can pay this ref's amount:
+  // after the first funding its channel holds little more than its reserve, so a top-up needs a new channel.
+  const enough = purpose === "worker" ? ready.length > 0 : ready.length > 0 && nodeCanSend >= sharesFor(ctx, accountId, purpose, ref).peerShare - REQUESTER_SHARE_EXTRA;
+  const channel: ChannelView = enough
     ? { status: "ready", channelId: ready[0]!.channelId, platformCanSend, nodeCanSend, temporaryChannelId: null }
     : pending
       ? { status: opening ? "opening" : "requested", channelId: null, platformCanSend, nodeCanSend, temporaryChannelId: pending.temporary_channel_id }
@@ -108,14 +111,27 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
   return { node, connected, grant: grantRow(ctx, node.nodeId, purpose, ref), channel, platform };
 }
 
+/** Prefix of a requester ref for a top-up: "topup:<fundingId>". The first funding's ref is the project id. */
+export const TOPUP_REF = "topup:";
+
+/** What a requester's channel must be able to pay: the budget estimate (first funding) or the top-up's amount. */
+function requesterNeed(ctx: AppContext, accountId: string, ref: string): bigint {
+  if (ref.startsWith(TOPUP_REF)) {
+    const f = one<{ project_id: string; amount: string; status: string }>(ctx.db, "SELECT project_id, amount, status FROM fundings WHERE id = ?", ref.slice(TOPUP_REF.length));
+    if (!f) throw new AppError(404, "not_found", "Top-up not found.");
+    requireOwner(ctx, f.project_id, accountId);
+    return BigInt(f.amount);
+  }
+  return budgetEstimate(ctx, requireOwner(ctx, ref, accountId)).total;
+}
+
 /** The share the node puts into the platform's channel, and the grant that lets it. */
 export function sharesFor(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): { peerShare: bigint; platformShare: bigint; grant: bigint } {
   if (purpose === "worker") {
     return { peerShare: ckb(ctx.env.workerContributionCkb), platformShare: ckb(ctx.env.workerChannelCkb), grant: ckb(ctx.env.workerGrantCkb) };
   }
-  // The requester's share pays the budget and keeps the reserve; the grant adds the change cell and fees on top.
-  const project = requireOwner(ctx, ref, accountId);
-  const budget = budgetEstimate(ctx, project).total;
+  // The requester's share pays the budget (or the top-up) and keeps the reserve; the grant adds the change cell and fees.
+  const budget = requesterNeed(ctx, accountId, ref);
   let peerShare = budget + REQUESTER_SHARE_EXTRA;
   let grant = budget + ckb(ctx.env.requesterGrantExtraCkb);
   const max = ckb(ctx.env.requesterGrantMaxCkb);
@@ -131,8 +147,8 @@ function assertEligible(ctx: AppContext, accountId: string, purpose: Purpose, re
     const passed = one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM worker_projects WHERE account_id = ? AND status IN ('active', 'blocked')", accountId)!.n;
     if (passed === 0) throw new AppError(409, "not_qualified", "Pass a qualification test first: the payout channel is set up for qualified workers.");
   } else {
-    const project = getProject(ctx, ref);
-    if (project.requesterId !== accountId) throw new AppError(403, "forbidden", "Only the project's requester can do that.");
+    // Throws unless the account owns the project (or the top-up's project).
+    requesterNeed(ctx, accountId, ref);
   }
 }
 
