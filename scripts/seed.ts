@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   const account = existing ?? createAccount(ctx, "Demo Lab").account;
   const token = existing ? newSession(ctx, account.id) : null;
   await registerNode(ctx, account.id, { nodeId: await requesterNode.nodeId(), kind: "external" });
-  console.log(`requester ${account.id}${existing ? " (reused)" : ""} (node = spike requester fnn)`);
+  console.log(`requester ${account.id}${existing ? " (reused)" : ""} (node at ${requesterNode.url})`);
 
   const projects = existing ? [...previous!.projects] : [];
   for (const s of listSamples()) {

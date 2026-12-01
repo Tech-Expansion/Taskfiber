@@ -1,86 +1,102 @@
 # Deploying TaskFiber (CKB testnet)
 
-Status: **written, not run on the server yet.** It was decided on 2026-11-30 to deploy only once two Cloudflare
-hostnames exist. Every step below is to be checked on the first real deploy and corrected here.
+Status (2026-12-01, evening): **running on vps229**: the platform node, the app, the tunnel (four connections) and the
+demo data (seeded projects, simulator payouts over Fiber). Waiting for the tunnel's two public hostnames
+(`taskfiber.texlabs.org`, `taskfiber-node.texlabs.org`), so the checks from outside (step 9) have not run yet. Steps 2–8
+below are the ones that ran, with what was measured.
 
-Checked locally on 2026-11-30 with Docker Desktop:
+Checked before, locally on 2026-11-30 with Docker Desktop:
 - `docker build -f deploy/Dockerfile -t taskfiber/app:local .` builds (image 505 MB), including the vendor check;
 - the container starts with `PAYMENTS_DRIVER=fake`, the engine starts, and `/`, `/work`, `/requester`, `/admin` and
   `/api/samples` answer 200 with the cross-origin isolation headers.
 
 The target is vps229, a host shared with other projects:
 - TaskFiber runs as its own Compose project, `taskfiber`, in `/opt/taskfiber`.
-- It publishes no public port. Cloudflare Tunnel carries HTTPS and WSS.
+- It publishes no public port. Its own Cloudflare Tunnel (`taskfiber`, not CKBolt's) carries HTTPS and WSS.
 - It never touches the other projects' containers, nginx (80/443), volumes or networks.
 
 ## What runs
 
 | Service | Image | Reachable from |
 | --- | --- | --- |
-| `fnn` | `ckbolt/fnn:v0.10.1`, already on vps229 (fnn's release binary). Its own keys and volume. | The WebSocket (P2P port 8228) through the tunnel's node hostname. RPC 8227 on the Docker network, and on `127.0.0.1:18327` for the operator over SSH. |
-| `app` | `taskfiber/app:local`, built from `deploy/Dockerfile` | The app hostname through the tunnel. `127.0.0.1:13200` for the operator. |
+| `fnn` | `ckbolt/fnn:v0.10.1`, already on vps229 (fnn's release binary). Its own keys and volume. | The WebSocket (P2P port 8228) through the node hostname. RPC 8227 on the Docker network, and on `127.0.0.1:18327` for the operator over SSH. |
+| `app` | `taskfiber/app:local`, built from `deploy/Dockerfile` (516 MB on vps229) | The app hostname through the tunnel. `127.0.0.1:13200` for the operator. |
 | `cloudflared` | `cloudflare/cloudflared:2026.8.2` (pinned by digest, same as CKBolt's) | Outbound only |
+| `demo-fnn` (profile `demo`) | `ckbolt/fnn:v0.10.1`, its own keys and volume | The Docker network only. Plays the seeded "Demo Lab" requester's node and the simulated workers' node. |
+| `tools` (profile `demo`, one-off) | `taskfiber/tools:local`, the Dockerfile's `build` stage (full source and dev tools) | Runs the seed and the simulator against the app's database volume |
 
 Resources, set by `mem_limit` in compose.yaml:
-- about 1.8 GB of RAM at most;
-- 2–3 GB of disk, for the images and the fnn store.
+- about 2.3 GB of RAM at most with the demo node;
+- 2–3 GB of disk, for the images and the fnn stores.
 
 vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 
 ## Steps
 
-1. **Hostnames (by hand).** Create a Cloudflare Tunnel with two public hostnames:
-   - `taskfiber.<domain>` → `http://app:3200`;
-   - `taskfiber-node.<domain>` → `http://fnn:8228`.
+1. **Tunnel (by hand).** In Cloudflare Zero Trust, create a tunnel (type Cloudflared, named `taskfiber`) and copy its
+   token. Add two public hostnames to it:
+   - `taskfiber.texlabs.org` → HTTP → `app:3200`;
+   - `taskfiber-node.texlabs.org` → HTTP → `fnn:8228` (the zone's WebSockets setting must be on).
 
-   Put the tunnel token in `deploy/.env` as `CLOUDFLARE_TUNNEL_TOKEN`.
-
-2. **Copy the repository.**
+2. **Copy the committed code.** Only committed files, so no local secret or state can travel:
 
    ```sh
-   rsync -a --exclude node_modules --exclude .next --exclude data/*.db* --exclude spikes/_nodes ./ vps229:/opt/taskfiber/
+   git archive --format=tar.gz HEAD > taskfiber.tgz
+   scp taskfiber.tgz vps229:/tmp/ && ssh vps229 'mkdir -p /opt/taskfiber && tar -xzf /tmp/taskfiber.tgz -C /opt/taskfiber'
    ```
 
-3. **Secrets, on the server only.** Create `deploy/.env` with:
-   - `FNN_KEY_PASSWORD`: long and random;
-   - `CLOUDFLARE_TUNNEL_TOKEN`.
+   8.7 MB took 67 s from the operator's machine.
 
-   Create `deploy/app.env` from `deploy/app.env.example`, and in it:
-   - generate a new testnet-only grant wallet:
-     `node -e "console.log('0x'+require('crypto').randomBytes(32).toString('hex'))"`, then put the key in
-     `GRANT_WALLET_PRIVATE_KEY`;
-   - set `ADMIN_TOKEN` to something long and random.
+3. **Secrets, made on the server only** (`umask 077`; both files end up mode 600):
+   - `deploy/.env`: `FNN_KEY_PASSWORD=$(openssl rand -hex 24)` and `CLOUDFLARE_TUNNEL_TOKEN=<token>`;
+   - `deploy/app.env` from `deploy/app.env.example`, with `GRANT_WALLET_PRIVATE_KEY=0x$(openssl rand -hex 32)` (a new
+     testnet-only wallet) and `ADMIN_TOKEN=$(openssl rand -hex 24)`.
 
-4. **Start the node, then fund it and the grant wallet.**
-   - Run `docker compose -f deploy/compose.yaml up -d fnn`.
-   - Read the node's CKB address with `fnn-cli` or `node_info` over the SSH tunnel, and the grant wallet's address in
-     the admin view after step 6.
-   - Claim testnet CKB for both from https://faucet.nervos.org (or the faucet API, as in `spikes/wallet.mjs`):
-     - the platform node: about 20,000 CKB, enough for 40 worker channels of 500 CKB;
-     - the grant wallet: 50,000 CKB or more.
+4. **Start the node:** `docker compose -f deploy/compose.yaml up -d fnn`.
+   - Its peer id is in the log: `docker compose -f deploy/compose.yaml logs fnn | grep -o 'PeerId([^)]*)'`.
+   - Its funding lock is `node_info.default_funding_lock_script` on `127.0.0.1:18327`; its testnet address is that
+     lock's `ckt1…` address (CCC `Address.fromScript`).
+   - Put `PLATFORM_DIAL_ADDRS=/dns4/taskfiber-node.texlabs.org/tcp/443/wss/p2p/<peer id>` in `deploy/app.env`.
 
-5. **The node's peer id.**
-   - Run `docker compose -f deploy/compose.yaml logs fnn | grep -o 'PeerId([^)]*)'`.
-   - Put it in `PLATFORM_DIAL_ADDRS` in `deploy/app.env`: `/dns4/taskfiber-node.<domain>/tcp/443/wss/p2p/<peer id>`.
+5. **Build and start the app:** `docker compose -f deploy/compose.yaml build app` (about 6 minutes on vps229), then
+   `up -d app`. `curl 127.0.0.1:13200/api/platform` answers the node id and the dial address.
 
-6. **Start everything.** Run `docker compose -f deploy/compose.yaml up -d --build`. Then:
-   - `https://taskfiber.<domain>/api/platform` answers the node id;
-   - `/work` starts a browser node that shows "Node online".
+6. **Fund the node and the grant wallet** from the testnet faucet API (`POST https://faucet-api.nervos.org/claim_events`
+   with `{"claim_event":{"address_hash":"ckt1…","amount":"100000"}}`, as `spikes/lib/ckb.mjs` does). 100,000 CKB
+   each arrived within about 3 minutes. The grant wallet's address:
 
-7. **Seed the demo.** The seed needs an fnn node to play the demo requester, with a channel to the platform. On the
-   server, the platform node itself cannot be that requester. Two options:
-   - Run the seed locally against the hosted app, with the spike requester node connected to the hosted platform node.
-   - Simpler: create the demo projects from the UI with a browser node ("Fund from my Fiber node"), then run the
-     simulator from the operator's machine.
+   ```sh
+   docker compose -f deploy/compose.yaml --profile demo run --rm --no-deps -T tools node --input-type=module -e \
+     'import {ccc} from "@ckb-ccc/core"; const s = new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet(), process.env.GRANT_WALLET_PRIVATE_KEY); console.log((await s.getRecommendedAddressObj()).toString()); process.exit(0)'
+   ```
 
-   This step is to be settled on the first deploy.
+7. **Start the tunnel:** `docker compose -f deploy/compose.yaml up -d cloudflared`. Its log shows four
+   "Registered tunnel connection" lines.
 
-8. **Check.**
-   - Run `scripts/e2e/browser-worker-flow.mjs https://taskfiber.<domain>` and
-     `scripts/e2e/browser-requester-flow.mjs https://taskfiber.<domain>` from the operator's machine. Their test-only
-     gold lookup reads a local database, so on a hosted run the worker flow uses an operator-only endpoint (to add) or
-     is done by hand.
-   - Watch `/admin`.
+8. **Demo data.** The seed and the simulator run on the server, in the `tools` container, with `demo-fnn` as the demo
+   requester's and the bots' node:
+   1. `docker compose -f deploy/compose.yaml --profile demo up -d demo-fnn`, and claim 10,000 CKB for its address.
+      It auto-accepts a channel with 3,000 CKB of its own (`FIBER_AUTO_ACCEPT_CHANNEL_CKB_FUNDING_AMOUNT`).
+   2. From the platform node (RPC on `127.0.0.1:18327`): `connect_peer` with
+      `/dns4/taskfiber-demo-fnn/tcp/8228/p2p/<demo peer id>`, then `open_channel` with the demo node's pubkey,
+      `funding_amount` 3,000 CKB and `public: false`. Wait until `list_channels` shows `"state_name":"ChannelReady"`
+      (it did within about 5 minutes; each side then lists 2,900 CKB, the reserve left out).
+   3. `docker compose -f deploy/compose.yaml --profile demo run --rm tools npx tsx scripts/seed.ts`
+   4. `docker compose -f deploy/compose.yaml --profile demo run --rm tools npx tsx scripts/simulate-workers.ts`
+
+9. **Check from outside.**
+   - `https://taskfiber.texlabs.org/api/platform` answers the node id; `/work` starts a browser node that shows
+     "Node online".
+   - `node scripts/e2e/browser-requester-flow.mjs https://taskfiber.texlabs.org`
+   - The worker flow needs the gold answers (test only). Dump them on the server, then pass the file:
+
+     ```sh
+     ssh vps229 'cd /opt/taskfiber && docker compose -f deploy/compose.yaml exec -T app node -e "const db = new (require(\"better-sqlite3\"))(\"/data/taskfiber.db\", { readonly: true }); console.log(JSON.stringify(Object.fromEntries(db.prepare(\"SELECT id, gold_answer FROM items WHERE gold_answer IS NOT NULL\").all().map((r) => [r.id, r.gold_answer]))))"' > gold.json
+     GOLD_JSON=gold.json node scripts/e2e/browser-worker-flow.mjs https://taskfiber.texlabs.org
+     ```
+
+     Delete `gold.json` afterwards.
+   - Watch `/admin` (the token is `ADMIN_TOKEN` in `deploy/app.env`).
 
 ## Operations
 
@@ -88,6 +104,6 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 | --- | --- |
 | Logs | `docker compose -f deploy/compose.yaml logs -f app` (JSON lines) |
 | Back up the database | `docker compose -f deploy/compose.yaml exec app node -e "require('better-sqlite3')('/data/taskfiber.db').backup('/data/backup.db')"`, then copy it out |
-| Back up the node | Stop `fnn`, then copy the `taskfiber_fnn` volume. It holds the channel states: never restore an old copy over a newer one. |
-| Update | Pull the repository, then `docker compose -f deploy/compose.yaml up -d --build app` |
-| Stop everything | `docker compose -f deploy/compose.yaml down` (volumes stay) |
+| Back up a node | Stop it, then copy its volume (`taskfiber_fnn`, `taskfiber_demo-fnn`). It holds the channel states: never restore an old copy over a newer one. |
+| Update | Copy the new committed code (step 2), then `docker compose -f deploy/compose.yaml up -d --build app` |
+| Stop everything | `docker compose -f deploy/compose.yaml --profile demo down` (volumes stay) |

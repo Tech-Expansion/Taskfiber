@@ -3,9 +3,10 @@
  * End to end in a real browser, on CKB testnet: a new worker opens /work in the system's Chrome, creates a browser
  * Fiber node, passes the qualification of a project, gets a reserve grant and the platform's channel (accepted by the
  * browser node), labels a batch, and is paid over Fiber into the browser node. The "worker" knows the gold answers by
- * reading the local database (test only), so it always passes.
+ * reading the local database, or GOLD_JSON for a hosted app (test only), so it always passes.
  *
  *   node scripts/e2e/browser-worker-flow.mjs [--project <id>] [--cashout <ckt1 address>] [--headed] [baseUrl]
+ *   GOLD_JSON=gold.json node scripts/e2e/browser-worker-flow.mjs https://<app hostname>
  *
  * With --cashout, the worker then closes the payout channel to that testnet address and the script waits until the
  * the closing transaction confirms (check the address's balance, e.g. `node spikes/wallet.mjs info`).
@@ -22,13 +23,23 @@ const pi = process.argv.indexOf("--project");
 const ci = process.argv.indexOf("--cashout");
 const cashoutTo = ci > 0 ? process.argv[ci + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
-/** DATABASE_PATH from the environment or .env.local (the gold lookup reads the app's database; local runs only). */
-const envDatabasePath = () =>
-  process.env.DATABASE_PATH ??
-  (existsSync(".env.local") ? /^DATABASE_PATH=(.*)$/m.exec(readFileSync(".env.local", "utf8"))?.[1]?.trim() : undefined) ??
-  "data/taskfiber.db";
-const db = new Database(envDatabasePath(), { readonly: true, fileMustExist: true });
-const gold = (id) => db.prepare("SELECT gold_answer FROM items WHERE id = ?").get(id)?.gold_answer ?? null;
+/**
+ * The test-only gold lookup: GOLD_JSON, a file of {itemId: answer} (hosted runs: dumped on the server, docs/DEPLOY.md
+ * step 8), or else the app's local database (DATABASE_PATH from the environment or .env.local).
+ */
+function goldLookup() {
+  if (process.env.GOLD_JSON) {
+    const map = JSON.parse(readFileSync(process.env.GOLD_JSON, "utf8"));
+    return (id) => map[id] ?? null;
+  }
+  const path =
+    process.env.DATABASE_PATH ??
+    (existsSync(".env.local") ? /^DATABASE_PATH=(.*)$/m.exec(readFileSync(".env.local", "utf8"))?.[1]?.trim() : undefined) ??
+    "data/taskfiber.db";
+  const db = new Database(path, { readonly: true, fileMustExist: true });
+  return (id) => db.prepare("SELECT gold_answer FROM items WHERE id = ?").get(id)?.gold_answer ?? null;
+}
+const gold = goldLookup();
 
 const t0 = Date.now();
 const step = (msg) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s] ${msg}`);

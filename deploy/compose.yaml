@@ -63,6 +63,55 @@ services:
     mem_limit: 256m
     security_opt: ["no-new-privileges:true"]
 
+  # --- Demo data (profile "demo"; docs/DEPLOY.md step 7) ---------------------------------------------------------
+  # A second fnn node, reachable only on the Docker network, that plays the seeded "Demo Lab" requester's node and the
+  # simulated workers' node: the platform opens one channel to it and it auto-accepts with its own share, so it can
+  # both pay funding invoices and receive bot payouts. Its keys and volume are its own.
+  demo-fnn:
+    profiles: [demo]
+    image: ckbolt/fnn:v0.10.1
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    hostname: taskfiber-demo-fnn
+    environment:
+      FIBER_SECRET_KEY_PASSWORD: ${FNN_KEY_PASSWORD:?set FNN_KEY_PASSWORD in deploy/.env}
+      RPC_LISTENING_ADDR: taskfiber-demo-fnn:8227
+      FIBER_ANNOUNCED_NODE_NAME: taskfiber-demo
+      # Accepts the platform's channel with 3,000 CKB of its own (shannons).
+      FIBER_AUTO_ACCEPT_CHANNEL_CKB_FUNDING_AMOUNT: "300000000000"
+      CKB_NODE_RPC_URL: ${CKB_RPC_URL:-https://testnet.ckbapp.dev/}
+      RUST_LOG: ${FNN_LOG:-info}
+    volumes:
+      - demo-fnn:/fiber
+      - ./fnn/testnet.yml:/etc/fnn/config.yml:ro
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+
+  # One-off scripts (seed, simulator) against the app's database, from the build stage (full source, dev tools):
+  #   docker compose -f deploy/compose.yaml --profile demo run --rm tools npx tsx scripts/seed.ts
+  tools:
+    profiles: [demo]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: build
+    image: taskfiber/tools:${APP_IMAGE_TAG:-local}
+    user: "10001"
+    env_file: [app.env]
+    environment:
+      FIBER_RPC_URL: http://taskfiber-fnn:8227
+      DATABASE_PATH: /data/taskfiber.db
+      SEED_REQUESTER_RPC: http://taskfiber-demo-fnn:8227
+      SIM_WORKER_RPC: http://taskfiber-demo-fnn:8227
+      SIM_APP_URL: http://app:3200
+      HOME: /tmp
+    volumes:
+      - app:/data
+    mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
+
 volumes:
   fnn:
   app:
+  demo-fnn:
