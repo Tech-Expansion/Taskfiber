@@ -5,7 +5,7 @@ Status: 2026-11-30 (late evening). Everything below ran on **CKB testnet with re
 - the platform, worker and requester fnn v0.10.1 nodes (the spike nodes);
 - the system Chrome for browser runs.
 
-The hosted deployment is not tested yet (docs/DEPLOY.md).
+On 2026-12-01 the same flows ran against the hosted deployment on vps229 (see "Hosted runs" below).
 
 ## Automated tests
 
@@ -45,6 +45,22 @@ Every step passed, three times in a row, with no manual fix in between. The slow
 Everything that happens over Fiber is fast: a payout lands 1.0–1.3 s after submit, and a refund 6–7 s after closing,
 most of that waiting for the closing round to finish.
 
+### Hosted runs (vps229, behind Cloudflare)
+
+2026-12-01, 14:30–14:40 UTC, against https://taskfiber.texlabs.org. The browser nodes dialled the platform node at
+`/dns4/taskfiber-node.texlabs.org/tcp/443/wss/p2p/…`, through Cloudflare Tunnel. The local resolver still cached the
+new hostnames as missing, so Chrome was given `--host-resolver-rules` mapping them to the zone's Cloudflare IPs (from
+1.1.1.1). Every request still went through Cloudflare's edge and the tunnel.
+
+| Run | Result |
+| --- | --- |
+| Seed and simulator on the server (`tools` container, `demo-fnn` as the demo requester's and bots' node) | Both sample projects funded over Fiber (60.368 and 77.616 CKB). Six 10 CKB payouts to careful bots. The random clicker was blocked in both projects (checks 1/2, accuracy 75%, flagged too_fast). |
+| Requester, real browser (`browser-requester-flow.mjs`) | Node online 11 s after the page opened → funded from the browser node at 157 s (grant from the server's grant wallet, channel, payment: 24.1472 CKB) → closed, refund of 24.1472 CKB paid 4.8 s later. |
+| Worker, real browser (`browser-worker-flow.mjs`, gold answers from GOLD_JSON) | Node online 14.5 s → qualified 30 s → payout channel ready 121 s → batch paid into the browser node 1.8 s after submit (the worker page said "Paid · 1.5 s after you submitted"). |
+| Public pages | `/`, `/work`, `/requester` answer 200 with COOP/COEP/CORP; the node hostname answers a WebSocket upgrade with 101. `/api/stats` after these runs: 7 payouts, 70 CKB paid, 140 labels paid, 2 workers blocked, median payout 1.9 s. |
+| Demo login | **Bug found and fixed:** it redirected to `https://0.0.0.0:3200/requester` (an absolute URL from `req.url`, which is the container's address behind the tunnel). It now sends a relative `Location` (LESSONS P5). |
+| Shared demo requester | **Gap found and fixed:** every judge shares the demo requester, and any of them could have closed its projects for all the others (LESSONS P6). Its session is now read-only: the server refuses every write except starting a new account or signing out (403 `demo_read_only`), and its pages hide close, top-up, review and node setup. |
+
 ## Edge cases
 
 | Case | How it was tested | Result |
@@ -71,7 +87,6 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 ## Not tested yet
 
-- The hosted deployment behind Cloudflare: WSS to the platform node, HTTPS, cookies.
 - Safari. Only Chrome ran here; Safari 16.4+ has `Atomics.waitAsync`, but it is unverified.
 - **Firefox: tested, does not work.** Playwright's Firefox, headless: the page is cross-origin isolated, but fiber-js
   0.10.1 panics at start ("Atomics.waitAsync is not a function", in its database worker). The app now detects this and
@@ -87,5 +102,6 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
   enough for the old channel's 5 CKB margin is paid at once (5 CKB: 1.3 s).
 - **A worker who cashes out** closes the only payout channel. Fixed the same night: such a node can get up to two refill
   grants, then a new channel (unit-tested; not yet run in a browser).
-- **The seeded demo requester** pays from an fnn node (the spike requester). In the hosted demo, its refunds need that
-  node to make an invoice. Requesters who use the browser node do not have this problem.
+- **The seeded demo requester** pays from an fnn node (`demo-fnn` on the server). Its refunds need that node to make
+  an invoice, and nothing answers the invoice request for it, so the demo projects are not closed. Requesters who use
+  the browser node do not have this problem.

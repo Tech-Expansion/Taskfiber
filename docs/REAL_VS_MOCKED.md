@@ -9,12 +9,14 @@ A living table, updated whenever something changes. The submission copies its fi
 | **Mocked** | UI only |
 | **Planned** | Not built yet |
 
-Last update: 2026-11-30, late evening. The product runs locally, as a production build, against the spike fnn nodes on
-CKB testnet. It is not deployed yet.
+Last update: 2026-12-01, evening. The product is deployed at https://taskfiber.texlabs.org (vps229, CKB testnet), and
+the requester and worker flows passed there in a real browser (docs/TEST_REPORT.md, "Hosted runs"). Locally it runs
+against the spike fnn nodes.
 
 | Part | Status | Evidence and notes |
 | --- | --- | --- |
-| Platform Fiber node (fnn v0.10.1, its own keys) | **Real** | Locally, the spike `platform` node. On vps229, its own container. |
+| Platform Fiber node (fnn v0.10.1, its own keys) | **Real** | On vps229, its own container and keys, funded from the testnet faucet; browser nodes reach it over WSS through Cloudflare Tunnel. Locally, the spike `platform` node. |
+| Hosted deployment | **Real** | Docker Compose on vps229 behind Cloudflare Tunnel. Hosted runs: requester funded from a browser node and refunded; worker paid 1.8 s after submit. |
 | Requester funds the budget: platform invoice paid over Fiber | **Real** | Testnet integration test: 3.4496 CKB settled in 261 ms. Seed: 60.368 CKB paid by the requester's fnn node. |
 | Per-batch payout to an invoice from the worker's own node | **Real** | Integration test: 2 CKB paid 1.27 s after submit. Simulator: three 10 CKB payouts. Every payout has its payment hash and preimage. |
 | Results released only after payment | **Real** | `releasedResults` lists an item only when every label behind it is paid. Unit and integration tests cover it. |
@@ -25,10 +27,10 @@ CKB testnet. It is not deployed yet.
 | Top-up from the browser node (its own grant and channel, sized to the top-up) | **Real** | 20 CKB topped up in 61 s on testnet. |
 | Per-batch payout into a worker's browser node | **Real** | 1.0–1.3 s after submit in three full demo runs (docs/TEST_REPORT.md). |
 | Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 64 unit and service tests. |
-| Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to the spike worker node. |
+| Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to an fnn node (locally the spike worker node; on the server `demo-fnn`, which also plays the seeded "Demo Lab" requester's node). |
 | Pairwise dataset | Real data, written for the demo | 42 gold and 70 real items, written for the demo, no third-party text. Gold answers stay on the server. |
 | Image dataset | Real public data | Oxford-IIIT Pet (CC BY-SA 4.0) and Caltech-101 (CC BY 4.0), 150 resized images. |
-| Accounts | Demo-grade | A display name and an httpOnly session cookie. No email, password or recovery: a testnet demo choice. |
+| Accounts | Demo-grade | A display name and an httpOnly session cookie. No email, password or recovery: a testnet demo choice. The judges' shared demo requester (`/api/demo/login`) is read-only. |
 | Worker cash-out to an L1 address | **Real** | In a real browser on testnet, the worker's share (reserve plus earnings, 109.99999472 CKB after the fee) reached the address it typed. `shutdown_channel` with a `close_script`. Refill grants for a new channel afterwards are unit-tested. |
 | Cash-out to local currency (Twine, Dular, exchanges) | Links only | No integration. |
 | Hold invoices | Real in spike S2 only | Not used in the product flow. |

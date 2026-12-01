@@ -10,9 +10,9 @@ Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by 
 
 | | |
 | --- | --- |
-| Hosted demo | _URL (to fill in after deploy)_ |
-| Demo requester | `<URL>/api/demo/login` opens a seeded, funded project. Anyone can also start fresh at `/requester`. |
-| Worker | `<URL>/work`: pick a name and a node password; a Fiber node starts in your browser. |
+| Hosted demo | https://taskfiber.texlabs.org (CKB testnet; Chrome or Edge) |
+| Demo requester | https://taskfiber.texlabs.org/api/demo/login opens the seeded, funded projects (shared by every visitor, so read-only). To fund, top up and close a project yourself, start fresh at `/requester`. |
+| Worker | https://taskfiber.texlabs.org/work: pick a name and a node password; a Fiber node starts in your browser. |
 | Video | _link_ |
 | Code | private repository, access given to the judges |
 
@@ -44,18 +44,21 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
    has been paid.
 6. **Refund.** Closing the project returns the unspent budget over Fiber.
 
-## Screenshots (CKB testnet, local production build, 2026-11-30)
+## Screenshots (CKB testnet)
+
+From the hosted app on 2026-12-01, except the admin view (local production build, 2026-11-30).
 
 | | |
 | --- | --- |
-| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.0 s after submit](screenshots/02-worker-paid.jpg) |
+| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.5 s after submit](screenshots/02-worker-paid.jpg) |
 | Landing page | A worker's batch paid into their browser node, with hash and preimage |
 | ![Payout channel ready](screenshots/05-worker-channel-ready.jpg) | ![Admin](screenshots/04-admin.jpg) |
 | Payout channel set up for a new browser node | Operator view: blocked workers, payments, channels |
 
 ![Requester dashboard](screenshots/03-requester-dashboard.jpg)
 
-The requester's dashboard: released results with agreement and confidence, the review queue, activity, escrow.
+The seeded demo requester's dashboard: released results with agreement and confidence, activity, escrow. It is shared
+by every visitor, so it is read-only; a requester's own dashboard also has the review queue, top-up and close.
 
 ## How it uses Fiber
 

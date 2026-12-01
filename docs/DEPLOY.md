@@ -1,9 +1,13 @@
 # Deploying TaskFiber (CKB testnet)
 
-Status (2026-12-01, evening): **running on vps229**: the platform node, the app, the tunnel (four connections) and the
-demo data (seeded projects, simulator payouts over Fiber). Waiting for the tunnel's two public hostnames
-(`taskfiber.texlabs.org`, `taskfiber-node.texlabs.org`), so the checks from outside (step 9) have not run yet. Steps 2–8
-below are the ones that ran, with what was measured.
+Status: **deployed on vps229 on 2026-12-01** at https://taskfiber.texlabs.org (node WebSocket:
+`taskfiber-node.texlabs.org`). The requester and worker browser flows passed there (docs/TEST_REPORT.md, "Hosted
+runs"). The steps below are the ones that ran, with what was measured.
+
+A new hostname can stay cached as missing by the local resolver for up to about 30 minutes after it is created (the
+checks before the routes existed were cached). Meanwhile, test with `curl --resolve <host>:443:<ip>` and the E2E
+scripts with `CHROME_ARGS="--host-resolver-rules=MAP <host> <ip>,MAP <node host> <ip>"`, the IPs from
+`nslookup <host> 1.1.1.1`.
 
 Checked before, locally on 2026-11-30 with Docker Desktop:
 - `docker build -f deploy/Dockerfile -t taskfiber/app:local .` builds (image 505 MB), including the vendor check;
@@ -87,6 +91,7 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 9. **Check from outside.**
    - `https://taskfiber.texlabs.org/api/platform` answers the node id; `/work` starts a browser node that shows
      "Node online".
+   - `/api/demo/login` answers 307 with `location: /requester` (relative: LESSONS P5).
    - `node scripts/e2e/browser-requester-flow.mjs https://taskfiber.texlabs.org`
    - The worker flow needs the gold answers (test only). Dump them on the server, then pass the file:
 
