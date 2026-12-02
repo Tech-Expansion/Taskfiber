@@ -11,6 +11,7 @@ import { useFiberNode } from "~/components/node/node-provider";
 import { Qr } from "~/components/requester/qr";
 import { api, errorText } from "~/lib/api";
 import { ago, ckb, pct, plural, short } from "~/lib/format";
+import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
 
 interface Dashboard {
   project: { id: string; title: string; taskType: "pairwise" | "image"; labelSet: string[]; status: "funding" | "active" | "closing" | "closed"; price: string; instructions: string };
@@ -79,7 +80,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
           <div>
-            <Eyebrow>{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"} · {ckb(p.price, 4)} CKB per label</Eyebrow>
+            <Eyebrow>{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"} · <CkbAmount value={ckb(p.price, 4)} /> per label</Eyebrow>
             <Display className="mt-2 text-4xl md:text-5xl">{p.title}</Display>
           </div>
           <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
@@ -99,8 +100,8 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         <Panel label="Workers">
           <Stat label="Qualified" value={d.workers.active} sub={`${d.workers.blocked} blocked · ${d.workers.failed} failed test`} />
         </Panel>
-        <Panel label="Budget · CKB">
-          <Stat label="Spent / funded" value={`${ckb(spent, 2)}`} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} available · ${ckb(d.escrow.reserved, 2)} reserved`} />
+        <Panel label={<span className="inline-flex items-center gap-2">Budget <CkbMark /></span>}>
+          <Stat label="Spent / funded" value={<CkbAmount value={ckb(spent, 2)} />} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} available · ${ckb(d.escrow.reserved, 2)} reserved`} />
           <Bar className="mt-4" value={Number(spent)} max={Number(BigInt(d.escrow.funded) || 1n)} />
         </Panel>
       </div>
@@ -196,7 +197,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               ).map(([k, v]) => (
                 <div key={k} className="flex justify-between">
                   <span className="text-muted-foreground">{k}</span>
-                  <span className="tabular">{ckb(v, 4)}</span>
+                  <CkbAmount className="tabular" value={ckb(v, 4)} />
                 </div>
               ))}
             </div>
@@ -271,9 +272,11 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
     <Panel label="Fund the project">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="space-y-4">
-          <div className="font-display text-4xl text-accent tabular">{ckb(d.estimate.total, 4)} CKB</div>
+          <div className="font-display text-4xl text-accent tabular">
+            <CkbAmount value={ckb(d.estimate.total, 4)} />
+          </div>
           <div className="space-y-1 text-xs text-muted-foreground">
-            <div>{d.counts.items} items × {1.4} labels (estimate) × {ckb(d.project.price, 4)} CKB = {ckb(d.estimate.labels, 4)}</div>
+            <div>{d.counts.items} items × {1.4} labels (estimate) × <CkbAmount value={ckb(d.project.price, 4)} /> = <CkbAmount value={ckb(d.estimate.labels, 4)} /></div>
             <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
             <div>Unspent budget is refunded over Fiber when you close the project.</div>
           </div>
@@ -347,7 +350,7 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
       <div className="flex gap-2">
         <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
         <Btn onClick={() => void topUp()} disabled={busy}>
-          {busy ? "Working" : "Add CKB"}
+          {busy ? "Working" : <>Add <CkbMark /></>}
         </Btn>
       </div>
       {progress && progress.step !== "ready" && (
@@ -387,7 +390,7 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
       {d.project.status === "active" ? (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Stops new batches. Once open batches finish, the {ckb(d.escrow.available, 4)} CKB not spent goes back to your Fiber node.
+            Stops new batches. Once open batches finish, the <CkbAmount value={ckb(d.escrow.available, 4)} /> not spent goes back to your Fiber node.
           </p>
           <Btn tone="danger" onClick={() => void close()} disabled={busy}>
             Close project
@@ -400,7 +403,7 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
             <div key={r.id} className="space-y-1">
               <div className="flex items-center gap-2 text-xs">
                 <Dot tone={r.status === "paid" ? "ok" : "busy"} />
-                Refund {ckb(r.amount, 4)} CKB · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
+                Refund <CkbAmount value={ckb(r.amount, 4)} /> · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
               </div>
               {r.paymentHash && <CopyValue value={r.paymentHash} display={short(r.paymentHash, 10, 6)} />}
               {r.status !== "paid" && n.state.phase !== "running" && <Notice tone="warn">Start your Fiber node: the refund is paid to it.</Notice>}

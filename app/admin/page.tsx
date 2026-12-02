@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Input, Panel, Stat, usePoll } from "~/components/app/kit";
 import { api, ApiError, errorText } from "~/lib/api";
 import { ago, ckb, pct, short } from "~/lib/format";
+import { CkbAmount } from "~/components/app/ckb-mark";
 
 interface Overview {
   projects: { id: string; title: string; status: string; taskType: string; requester: string; available: string; funded: string; spent: string; items: number; final: number; needsReview: number }[];
@@ -87,10 +88,10 @@ function Overview({ data }: { data: Overview }) {
           {data.node.info && <CopyValue className="mt-3" value={data.node.info.nodeId} display={short(data.node.info.nodeId, 8, 6)} />}
         </Panel>
         <Panel label="Can pay out now">
-          <Stat label="Across ready channels" value={ckb(data.node.liquidity.platformCanSend, 0)} sub="CKB, reserve excluded" accent />
+          <Stat label="Across ready channels" value={<CkbAmount value={ckb(data.node.liquidity.platformCanSend, 0)} />} sub="Reserve excluded" accent />
         </Panel>
         <Panel label="Grant wallet">
-          <Stat label="Testnet CKB" value={data.grantWallet ? ckb(data.grantWallet.balance, 0) : "—"} sub={data.grantWallet ? short(data.grantWallet.address, 10, 6) : "not configured"} />
+          <Stat label="Testnet balance" value={data.grantWallet ? <CkbAmount value={ckb(data.grantWallet.balance, 0)} /> : "—"} sub={data.grantWallet ? short(data.grantWallet.address, 10, 6) : "not configured"} />
         </Panel>
         <Panel label="Attention">
           <Stat label="Failed / retrying payments" value={failed.length} sub={`${data.review.length} items need review`} />

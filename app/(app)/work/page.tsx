@@ -8,6 +8,7 @@ import { NodePanel } from "~/components/node/node-panel";
 import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ckb, pct, plural } from "~/lib/format";
+import { CkbAmount } from "~/components/app/ckb-mark";
 
 export default function WorkPage() {
   return (
@@ -55,13 +56,15 @@ function WorkHome() {
                     <Tag>{plural(p.itemsForYou, "item")} left for you</Tag>
                   </div>
                   <div className="mt-3 text-xs text-muted-foreground">
-                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · {ckb(p.requester.paidToWorkers, 2)} CKB paid to workers in {plural(p.requester.payouts, "payout")}
+                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · <CkbAmount value={ckb(p.requester.paidToWorkers, 2)} /> paid to workers in {plural(p.requester.payouts, "payout")}
                   </div>
                 </div>
                 <div className="text-left md:text-right">
-                  <div className="font-display text-3xl tabular text-accent">{ckb(p.price, 4)}</div>
-                  <Eyebrow tone="muted">CKB per label</Eyebrow>
-                  <div className="mt-2 text-xs text-muted-foreground">up to {ckb(perBatch, 2)} CKB per batch</div>
+                  <div className="font-display text-3xl tabular text-accent">
+                    <CkbAmount value={ckb(p.price, 4)} />
+                  </div>
+                  <Eyebrow tone="muted">per label</Eyebrow>
+                  <div className="mt-2 text-xs text-muted-foreground">up to <CkbAmount value={ckb(perBatch, 2)} /> per batch</div>
                 </div>
               </Link>
             );

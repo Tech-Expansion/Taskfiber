@@ -11,6 +11,7 @@ import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler"
 import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api, errorText } from "~/lib/api";
 import { ckb, pct, plural, short } from "~/lib/format";
+import { CkbAmount } from "~/components/app/ckb-mark";
 
 interface Qualification {
   id: string;
@@ -211,7 +212,9 @@ function ProjectWork({ projectId }: { projectId: string }) {
           <Tag tone="ok">accuracy {pct(project.standing.accuracy)}</Tag>
           {project.standing.tier && <Tag>{project.standing.tier} trust</Tag>}
           <Tag>{plural(project.itemsForYou, "item")} left for you</Tag>
-          <Tag>{ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} CKB per full batch</Tag>
+          <Tag>
+            <CkbAmount value={ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} /> per full batch
+          </Tag>
         </div>
         {refusal && <Notice tone="warn">{refusal}</Notice>}
         <Btn tone="primary" size="lg" onClick={() => void nextBatch()} disabled={busy} chevron>
@@ -280,7 +283,13 @@ function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResu
     <div className="space-y-6 tf-in">
       <Eyebrow>Batch result · checks {result.goldCorrect}/{result.goldTotal} · accuracy {pct(result.accuracy)}</Eyebrow>
       <Display className={paid ? "text-5xl text-accent md:text-7xl" : "text-5xl md:text-7xl"}>
-        {paid ? `PAID ${ckb(result.payout?.amount, 4)} CKB` : "PASSED"}
+        {paid ? (
+          <>
+            PAID <CkbAmount value={ckb(result.payout?.amount, 4)} />
+          </>
+        ) : (
+          "PASSED"
+        )}
       </Display>
       <Panel label="Fiber payout">
         <div className="space-y-3">

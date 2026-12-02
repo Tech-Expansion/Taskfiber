@@ -26,7 +26,8 @@ export function Eyebrow({ children, className, tone = "accent" }: { children: Re
 }
 
 export function Display({ children, className, as: As = "h1" }: { children: ReactNode; className?: string; as?: "h1" | "h2" | "h3" }) {
-  return <As className={cn("font-display uppercase leading-[1.08] text-white", className)}>{children}</As>;
+  // The leading goes last: tailwind-merge drops a leading-* that comes before a text-* size (a size sets line height).
+  return <As className={cn("font-display uppercase text-white", className, "leading-[1.08]")}>{children}</As>;
 }
 
 export function Panel({ children, className, label, right }: { children: ReactNode; className?: string; label?: ReactNode; right?: ReactNode }) {
@@ -78,7 +79,7 @@ export function BtnLink({ href, tone, size, chevron, className, children }: { hr
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block space-y-2">
       <Eyebrow tone="muted">{label}</Eyebrow>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BtnLink, navLinkClass } from "~/components/app/kit";
+import { CkbAmount } from "~/components/app/ckb-mark";
 import { FiberKnot } from "~/components/landing/fiber-knot";
 import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -215,9 +216,9 @@ function Live() {
       clearInterval(t);
     };
   }, []);
-  const items: [string, string][] = [
+  const items: [ReactNode, string][] = [
     [stats ? String(stats.payoutsPaid) : "—", "Batch payouts sent over Fiber"],
-    [stats ? ckb(stats.ckbPaid, 2) : "—", "Testnet CKB paid to workers"],
+    [stats ? <CkbAmount value={ckb(stats.ckbPaid, 2)} /> : "—", "Paid to workers (testnet)"],
     [stats ? String(stats.labelsPaid) : "—", "Labels paid, then released"],
     [stats?.medianPayoutMs != null ? `${(stats.medianPayoutMs / 1000).toFixed(1)}s` : "—", "Median from submit to paid"],
     [stats ? String(stats.workersBlocked) : "—", "Workers blocked by hidden checks"],

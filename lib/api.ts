@@ -26,7 +26,12 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   }
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(res.status, err?.code ?? "http_error", err?.message ?? `Request failed (${res.status}).`);
+    // No JSON error from TaskFiber itself: a proxy or the tunnel answered (502, 504), or the route does not exist.
+    const fallback =
+      res.status >= 500
+        ? `TaskFiber is not answering right now (HTTP ${res.status}). Try again in a minute.`
+        : `TaskFiber could not handle this request (HTTP ${res.status}).`;
+    throw new ApiError(res.status, err?.code ?? "http_error", err?.message ?? fallback);
   }
   return data as T;
 }

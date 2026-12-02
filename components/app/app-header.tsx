@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAccount } from "~/components/app/account-provider";
 import { Dot, navLinkClass, type DotTone } from "~/components/app/kit";
+import { NodeStateShape } from "~/components/app/node-state-shape";
 import { useFiberNode } from "~/components/node/node-provider";
 import { cn } from "~/lib/utils";
 
@@ -57,9 +58,9 @@ export function AppHeader() {
             <Dot tone={nodeTone(state.phase, connected)} />
             {nodeText}
           </span>
-          {/* Phones: the node's state as a dot, its words for screen readers and on long press. */}
+          {/* Phones: the node's state as a shape and a colour (no room for words); the words for screen readers. */}
           <span role="status" title={nodeText} className="inline-flex items-center md:hidden">
-            <Dot tone={nodeTone(state.phase, connected)} />
+            <NodeStateShape tone={nodeTone(state.phase, connected)} />
             <span className="sr-only">{nodeText}</span>
           </span>
           {account && (

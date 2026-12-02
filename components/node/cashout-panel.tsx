@@ -10,6 +10,7 @@ import { Btn, Input, Notice, Panel, usePoll } from "~/components/app/kit";
 import { useFiberNode } from "~/components/node/node-provider";
 import { errorText } from "~/lib/api";
 import { ckb } from "~/lib/format";
+import { CkbAmount } from "~/components/app/ckb-mark";
 
 /**
  * Cash-out (docs/PRD.md W7): closes the node's channel with TaskFiber cooperatively and sends this node's whole share
@@ -63,7 +64,7 @@ export function CashOutPanel() {
       ) : (
         <div className="space-y-3">
           <div className="font-display text-2xl tabular">
-            {ckb(total, 4)} <span className="text-base text-muted-foreground">CKB in your channel</span>
+            <CkbAmount value={ckb(total, 4)} /> <span className="text-base text-muted-foreground">in your channel</span>
           </div>
           <Input placeholder="Your CKB testnet address (ckt1…)" value={address} onChange={(e) => setAddress(e.target.value)} />
           <Btn onClick={() => void cashOut()} disabled={busy || !address.trim()} className="w-full">

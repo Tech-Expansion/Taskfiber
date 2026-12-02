@@ -80,31 +80,74 @@ async function linePixels(decoder, png, bright = false) {
   }, [png.toString("base64"), bright]);
 }
 
-/** WCAG contrast of near-white glyphs against the mean of everything else in the PNG. */
-async function textContrast(decoder, png) {
-  return decoder.evaluate(async (b64) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
-    await img.decode();
-    const c = document.createElement("canvas");
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext("2d");
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, c.width, c.height).data;
-    const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    let sum = 0;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      const L = 0.2126 * lin(d[i] / 255) + 0.7152 * lin(d[i + 1] / 255) + 0.0722 * lin(d[i + 2] / 255);
-      // Glyph pixels are near white (L ~ 1); everything else, anti-aliased edges included, counts as background.
-      if (L < 0.9) {
-        sum += L;
-        n++;
-      }
+/**
+ * WCAG contrast of an element's text against the brightest part of what is behind it: the text and its halo are hidden,
+ * the box is shot three times 400 ms apart (the scene moves), and the 95th percentile of the background's luminance is
+ * used. The text's own colour comes from the page (alpha blended over the mean background).
+ */
+async function textContrast(page, decoder, locator) {
+  const el = locator.first();
+  const box = await el.boundingBox();
+  if (!box) return null;
+  const color = await el.evaluate((e) => getComputedStyle(e).color);
+  await el.evaluate((e) => {
+    for (const n of [e, ...e.querySelectorAll("*")]) {
+      n.dataset.tfStyle = n.getAttribute("style") ?? "";
+      n.style.setProperty("color", "transparent", "important");
+      n.style.setProperty("text-shadow", "none", "important");
     }
-    return 1.05 / ((n ? sum / n : 1) + 0.05);
-  }, png.toString("base64"));
+  });
+  const shots = [];
+  for (let i = 0; i < 3; i++) {
+    shots.push((await page.screenshot({ clip: box })).toString("base64"));
+    await page.waitForTimeout(400);
+  }
+  await el.evaluate((e) => {
+    for (const n of [e, ...e.querySelectorAll("*")]) {
+      n.setAttribute("style", n.dataset.tfStyle ?? "");
+      delete n.dataset.tfStyle;
+    }
+  });
+  return decoder.evaluate(
+    async ([pngs, color]) => {
+      const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const lum = (r, g, b) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255);
+      let worst = 0;
+      let sum = [0, 0, 0];
+      let n = 0;
+      for (const b64 of pngs) {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        const ls = [];
+        for (let i = 0; i < d.length; i += 4) {
+          ls.push(lum(d[i], d[i + 1], d[i + 2]));
+          sum = [sum[0] + d[i], sum[1] + d[i + 1], sum[2] + d[i + 2]];
+          n++;
+        }
+        ls.sort((x, y) => x - y);
+        worst = Math.max(worst, ls[Math.floor(ls.length * 0.95)] ?? 0);
+      }
+      // The text colour, as the browser paints it (any CSS colour syntax), blended over the mean background.
+      const t = document.createElement("canvas").getContext("2d");
+      t.fillStyle = color;
+      t.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = t.getImageData(0, 0, 1, 1).data;
+      const mean = sum.map((v) => v / n);
+      const k = a / 255;
+      const text = lum(r * k + mean[0] * (1 - k), g * k + mean[1] * (1 - k), b * k + mean[2] * (1 - k));
+      const hi = Math.max(text, worst);
+      const lo = Math.min(text, worst);
+      return (hi + 0.05) / (lo + 0.05);
+    },
+    [shots, color],
+  );
 }
 
 const { browser, context, isPhone, newContext } = await openBrowser(name);
@@ -225,18 +268,19 @@ try {
   navOk = (await record("/")) && navOk;
   check("navigation keeps one background canvas, at most one knot, isolation", navOk, counts.join(", "));
 
-  // White text over the moving scene: 3:1 for the headline (large text), 4.5:1 for the paragraph.
+  // Text straight on the moving scene, against its brightest part: 3:1 for the headline (large text), 4.5:1 for body
+  // text (WCAG AA). The landing page's hero, and the worker page's intro (small muted text) at this profile's width.
   await nav.waitForTimeout(1_500);
-  for (const [selector, need] of [["h1", 3], ["#hero p.text-base", 4.5]]) {
-    const box = await nav.locator(selector).first().boundingBox();
-    if (!box) {
-      check(`${selector} found`, false);
-      continue;
-    }
-    const png = await nav.screenshot({ clip: box });
-    const ratio = await textContrast(decoder, png);
-    check(`white text readable over the scene in ${selector}`, ratio >= need, `contrast ${ratio.toFixed(2)}:1, need ${need}:1`);
-  }
+  const readable = async (where, locator, need) => {
+    const ratio = await textContrast(nav, decoder, locator);
+    if (ratio === null) return check(`${where} found`, false);
+    check(`text readable over the scene: ${where}`, ratio >= need, `contrast ${ratio.toFixed(2)}:1, need ${need}:1`);
+  };
+  await readable("landing h1", nav.locator("h1"), 3);
+  await readable("landing paragraph", nav.locator("#hero p.text-base"), 4.5);
+  await nav.goto(`${base}/work`);
+  await nav.waitForTimeout(2_000);
+  await readable("worker page intro", nav.getByText(/Two of them are hidden check items/), 4.5);
   await nav.close();
 
   // Reduced motion: one still frame.

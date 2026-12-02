@@ -34,6 +34,12 @@ dependency. No code is copied from other hackathon projects.
 Fiberfly's code was not copied. Its reserve-grant idea (testnet CKB so a browser node can accept a channel) was
 reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
 
+## Brand assets
+
+| Source | Licence | What |
+| --- | --- | --- |
+| The CKB token mark: nervosnetwork/ckb-explorer-frontend, `public/images/tokens/ckb_token.svg` (https://github.com/nervosnetwork/ckb-explorer-frontend) | MIT, Copyright (c) 2019-2025 Nervos Foundation. The Nervos media kit (https://www.nervos.org/media-kit): "The Nervos symbol and token may be used alone in small spaces in digital UI ... Please don't edit, change, distort, recolor, or reconfigure it." | Shown next to every CKB amount (`components/app/ckb-mark.tsx`): its two polygons unmodified and black, on a light disc so it shows on the dark UI. Copy of the file: `public/brand/ckb_token.svg`. |
+
 ## UI template
 
 | Source | Licence | What |

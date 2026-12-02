@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { Btn, Display, Eyebrow, Field, Input, Notice, Panel, TextArea } from "~/components/app/kit";
@@ -11,6 +11,7 @@ import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { DEFAULT_SETTINGS, minGoldItems } from "~/server/domain/config";
 import { estimateBudget, parseCkb } from "~/server/domain/money";
+import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
 
 const INSTRUCTIONS = {
   pairwise:
@@ -156,7 +157,7 @@ function NewProject() {
                 <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
               </Field>
             )}
-            <Field label="Price per label (CKB)" hint="Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top.">
+            <Field label={<span className="inline-flex items-center gap-2">Price per label <CkbMark /></span>} hint="Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top.">
               <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
             </Field>
           </div>
@@ -236,9 +237,9 @@ function NewProject() {
             <Row k="Items to label" v={String(real)} />
             <Row k="Gold check items" v={`${gold} (need ${need}+)`} warn={gold < need} />
             <Row k={`Labels (× ${DEFAULT_SETTINGS.expectedLabelsPerItem}, an estimate)`} v={estimate ? `${estimate.expectedLabels}` : "—"} />
-            <Row k="Worker rewards" v={estimate ? `${ckb(estimate.labels, 4)} CKB` : "—"} />
-            <Row k="Gold overhead (~10%)" v={estimate ? `${ckb(estimate.goldOverhead, 4)} CKB` : "—"} />
-            <Row k="Platform fee (12%)" v={estimate ? `${ckb(estimate.fee, 4)} CKB` : "—"} />
+            <Row k="Worker rewards" v={estimate ? <CkbAmount value={ckb(estimate.labels, 4)} /> : "—"} />
+            <Row k="Gold overhead (~10%)" v={estimate ? <CkbAmount value={ckb(estimate.goldOverhead, 4)} /> : "—"} />
+            <Row k="Platform fee (12%)" v={estimate ? <CkbAmount value={ckb(estimate.fee, 4)} /> : "—"} />
             <div className="border-t border-white/10 pt-3">
               <div className="flex items-baseline justify-between">
                 <span className="font-display uppercase tracking-wider text-[10px] text-muted-foreground">Fund once</span>
@@ -257,7 +258,7 @@ function NewProject() {
   );
 }
 
-function Row({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
+function Row({ k, v, warn }: { k: string; v: ReactNode; warn?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <span className="text-muted-foreground">{k}</span>

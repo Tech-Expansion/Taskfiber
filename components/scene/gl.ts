@@ -214,6 +214,8 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
   let time = spec.stillTime ?? 30;
   let last = 0;
   let ratio = 1;
+  // Set by ResizeObserver and window resize: the canvas size is read only then, not on every frame.
+  let needsResize = true;
 
   const init = (): boolean => {
     const is2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
@@ -270,7 +272,10 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
 
   const draw = () => {
     if (!prog || !loc || lost) return;
-    resize();
+    if (needsResize) {
+      resize();
+      needsResize = false;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(loc.time, time);
@@ -318,6 +323,7 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
 
   const onVisibility = () => (document.hidden ? stop() : start());
   const onResize = () => {
+    needsResize = true;
     if (mode === "still") draw();
   };
   const onLost = (e: Event) => {
@@ -329,6 +335,7 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
   };
   const onRestored = () => {
     lost = false;
+    needsResize = true;
     if (!init()) return;
     onMode(mode);
     if (mode === "still") draw();
@@ -336,6 +343,8 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
   };
 
   if (!init()) {
+    // Free the context at once: browsers cap live contexts, and this one will never draw.
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
     onMode("fallback");
     return () => undefined;
   }

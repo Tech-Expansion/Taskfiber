@@ -31,7 +31,6 @@
   --input: #0b0a1d;
   --ring: #f87171;
   --radius: 0.625rem;
-  --purple: #7b6ba8;
   --sidebar: #100e24;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #f87171;
@@ -66,7 +65,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-purple: var(--purple);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
