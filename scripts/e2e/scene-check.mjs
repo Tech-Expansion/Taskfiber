@@ -1,123 +1,227 @@
 #!/usr/bin/env node
 /**
- * Checks the 3D scene background (components/scene/scene-background.tsx) in the system's Chrome:
- * - the page stays cross-origin isolated (the browser Fiber node needs it) with the scene embedded;
- * - the scene is one credentialless iframe that never takes clicks (pointer-events: none);
- * - it survives client-side navigation from the landing page to /work (still one, still isolated);
- * - with reduced motion there is no scene;
- * - no page scrolls sideways at 390 px.
+ * Checks the WebGL scenes (components/scene/: the background on every page; the landing page's fiber knot) in one
+ * engine:
+ * - the page stays cross-origin isolated (the browser Fiber node needs it);
+ * - one background canvas, which never takes clicks or focus, draws lines and moves;
+ * - reduced motion: one still frame;
+ * - a lost WebGL context falls back to the CSS background and comes back on restore;
+ * - the canvas follows a viewport resize (phone rotation);
+ * - client-side navigation keeps exactly one background canvas (and at most one knot);
+ * - white text over the scene keeps its contrast;
+ * - without WebGL: the CSS fallback;
+ * - no page scrolls sideways at phone width (390 px, or the phone profile's).
  *
- *   node scripts/e2e/scene-check.mjs [baseUrl]
+ *   BROWSER=chrome|edge|firefox|webkit|iphone|pixel node scripts/e2e/scene-check.mjs [baseUrl]
  *
- * Prints one line per assertion; exits 1 if any fails. CHROME_ARGS: one extra Chrome flag (as the other E2E scripts).
+ * Prints one line per assertion; exits 1 if any fails. SHOTS_DIR: where to save the screenshots it takes.
  */
-import { chromium } from "playwright-core";
+import { openBrowser } from "./browsers.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
-const browser = await chromium.launch({ channel: "chrome", headless: true, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
+const name = process.env.BROWSER ?? "chrome";
+const shots = process.env.SHOTS_DIR;
 let failed = 0;
-const check = (name, ok, detail = "") => {
+const check = (label, ok, detail = "") => {
   if (!ok) failed++;
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  [${name}] ${label}${detail ? `  (${detail})` : ""}`);
 };
 
-const scene = (page) =>
+const state = (page) =>
   page.evaluate(() => {
-    const frames = [...document.querySelectorAll("iframe[data-scene]")];
-    const f = frames[0];
+    const root = document.querySelector("[data-scene-root]");
+    const canvases = document.querySelectorAll("canvas[data-scene]");
+    const c = canvases[0];
     return {
       isolated: self.crossOriginIsolated,
-      count: frames.length,
-      credentialless: f ? f.credentialless === true : false,
-      pointerEvents: f ? getComputedStyle(f).pointerEvents : null,
-      tabIndex: f ? f.tabIndex : null,
+      mode: root?.getAttribute("data-scene-mode") ?? null,
+      count: canvases.length,
+      knots: document.querySelectorAll("canvas[data-knot]").length,
+      knotMode: document.querySelector("[data-knot-mode]")?.getAttribute("data-knot-mode") ?? null,
+      pointerEvents: c ? getComputedStyle(c).pointerEvents : null,
+      tabIndex: c ? c.tabIndex : null,
+      width: c?.width ?? 0,
+      clientWidth: c?.clientWidth ?? 0,
+      dpr: devicePixelRatio,
+      coarse: matchMedia("(pointer: coarse)").matches,
     };
   });
 
+const waitMode = (page, mode, timeout = 15_000) =>
+  page
+    .waitForFunction((m) => document.querySelector("[data-scene-root]")?.getAttribute("data-scene-mode") === m, mode, { timeout })
+    .then(() => true, () => false);
+
+/** Hides everything but the scene (and its scrim), so a screenshot shows only what the canvas drew. */
+const SCENE_ONLY = "body > *:not([data-scene-root]) { visibility: hidden !important; opacity: 0 !important } [data-scene-root] > div:last-child { display: none !important }";
+
+/** Share of pixels that belong to a drawn line (crimson or a trail), from a PNG, decoded in a blank page. */
+async function linePixels(decoder, png) {
+  return decoder.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if ((d[i] > 70 && d[i] > d[i + 1] + 40) || d[i + 2] > 140) n++;
+    return n / (d.length / 4);
+  }, png.toString("base64"));
+}
+
+/** WCAG contrast of near-white glyphs against the mean of everything else in the PNG. */
+async function textContrast(decoder, png) {
+  return decoder.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const L = 0.2126 * lin(d[i] / 255) + 0.7152 * lin(d[i + 1] / 255) + 0.0722 * lin(d[i + 2] / 255);
+      // Glyph pixels are near white (L ~ 1); everything else, anti-aliased edges included, counts as background.
+      if (L < 0.9) {
+        sum += L;
+        n++;
+      }
+    }
+    return 1.05 / ((n ? sum / n : 1) + 0.05);
+  }, png.toString("base64"));
+}
+
+const { browser, context, isPhone, newContext } = await openBrowser(name);
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
+  const page = await context.newPage();
+  const decoder = await context.newPage();
   await page.goto(base);
-  await page.waitForSelector("iframe[data-scene]", { state: "attached", timeout: 10_000 }).catch(() => undefined);
-  const s = await scene(page);
+  const animated = await waitMode(page, "animate");
+  const s = await state(page);
   check("landing is cross-origin isolated", s.isolated);
-  check("landing has exactly one scene iframe", s.count === 1, `found ${s.count}`);
-  check("the scene iframe is credentialless", s.credentialless);
-  check("the scene iframe takes no pointer events", s.pointerEvents === "none", `pointer-events: ${s.pointerEvents}`);
-  check("the scene iframe is out of the tab order", s.tabIndex === -1, `tabIndex ${s.tabIndex}`);
+  check("the background scene animates", animated, `mode ${s.mode}`);
+  check("exactly one background canvas", s.count === 1, `found ${s.count}`);
+  check("the canvas takes no pointer events", s.pointerEvents === "none", `pointer-events: ${s.pointerEvents}`);
+  check("the canvas is out of the tab order", s.tabIndex === -1, `tabIndex ${s.tabIndex}`);
 
-  await page.getByRole("link", { name: /start working/i }).first().click();
-  await page.waitForURL(/\/work/, { timeout: 15_000 });
-  await page.waitForTimeout(1_000);
-  const after = await scene(page);
-  check("after client-side navigation to /work: still isolated", after.isolated);
-  check("after client-side navigation to /work: still one scene iframe", after.count === 1, `found ${after.count}`);
-  await ctx.close();
+  await page.waitForTimeout(1_500);
+  if (shots) await page.screenshot({ path: `${shots}/scene-${name}-landing.png` });
+  await page.addStyleTag({ content: SCENE_ONLY });
+  await page.waitForTimeout(200);
+  const a = await page.screenshot({ path: shots ? `${shots}/scene-${name}-only.png` : undefined });
+  await page.waitForTimeout(600);
+  const b = await page.screenshot();
+  const share = await linePixels(decoder, a);
+  check("the scene draws lines", share > 0.005, `${(share * 100).toFixed(2)} % line pixels`);
+  check("the scene moves", !a.equals(b));
 
-  // Spline blocked (ad blocker, venue filter, outage): Chrome fires `load` for its light-grey error page too, so the
-  // frame fades in. Text that sits on the scene must stay readable: WCAG contrast of white text against the measured
-  // background around it, at least 3:1 for the headline (large text) and 4.5:1 for the paragraph.
-  const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await blocked.route(/my\.spline\.design/, (route) => route.abort());
-  const bPage = await blocked.newPage();
-  await bPage.goto(base);
-  await bPage.waitForSelector("iframe[data-scene]", { state: "attached", timeout: 10_000 }).catch(() => undefined);
-  await bPage.waitForTimeout(3_000);
-  const decoder = await blocked.newPage();
+  // Context loss (iOS Safari drops WebGL contexts under memory pressure): CSS fallback, then back on restore.
+  await page.evaluate(() => {
+    const c = document.querySelector("canvas[data-scene]");
+    const gl = c.getContext("webgl2") ?? c.getContext("webgl");
+    window.__lose = gl.getExtension("WEBGL_lose_context");
+    window.__lose.loseContext();
+  });
+  check("a lost context falls back to the CSS background", await waitMode(page, "fallback", 5_000));
+  await page.evaluate(() => window.__lose.restoreContext());
+  check("a restored context animates again", await waitMode(page, "animate", 5_000));
+
+  // Rotation: the canvas follows the new viewport at the capped pixel ratio.
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: before.height, height: before.width });
+  await page.waitForTimeout(800);
+  const r = await state(page);
+  const want = Math.round(r.clientWidth * Math.min(r.dpr, r.coarse ? 1.25 : 1.5));
+  check("the canvas follows a rotation", r.width === want && r.clientWidth === before.height, `canvas ${r.width} px for ${r.clientWidth} css px, want ${want}`);
+  await page.setViewportSize(before);
+  await page.close();
+
+  // Client-side navigation: one background canvas all along, at most one knot.
+  const nav = await context.newPage();
+  await nav.goto(base);
+  await waitMode(nav, "animate");
+  const counts = [];
+  const record = async (where) => {
+    await nav.waitForTimeout(800);
+    const x = await state(nav);
+    counts.push(`${where}: ${x.count}/${x.knots}`);
+    return x.count === 1 && x.knots <= 1 && x.isolated;
+  };
+  let navOk = await record("/");
+  await nav.getByRole("link", { name: /start working/i }).first().click();
+  await nav.waitForURL(/\/work/, { timeout: 15_000 });
+  navOk = (await record("/work")) && navOk;
+  await nav.getByRole("link", { name: /^request$/i }).first().click();
+  await nav.waitForURL(/\/requester/, { timeout: 15_000 });
+  navOk = (await record("/requester")) && navOk;
+  await nav.getByRole("link", { name: /taskfiber/i }).first().click();
+  await nav.waitForURL((u) => new URL(u).pathname === "/", { timeout: 15_000 });
+  navOk = (await record("/")) && navOk;
+  check("navigation keeps one background canvas, at most one knot, isolation", navOk, counts.join(", "));
+
+  // White text over the moving scene: 3:1 for the headline (large text), 4.5:1 for the paragraph.
+  await nav.waitForTimeout(1_500);
   for (const [selector, need] of [["h1", 3], ["#hero p.text-base", 4.5]]) {
-    const box = await bPage.locator(selector).first().boundingBox();
+    const box = await nav.locator(selector).first().boundingBox();
     if (!box) {
-      check(`scene blocked: ${selector} found`, false);
+      check(`${selector} found`, false);
       continue;
     }
-    const png = await bPage.screenshot({ clip: box, path: process.env.SHOTS_DIR ? `${process.env.SHOTS_DIR}/scene-blocked-${selector.replace(/\W+/g, "_")}.png` : undefined });
-    const ratio = await decoder.evaluate(async (b64) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${b64}`;
-      await img.decode();
-      const c = document.createElement("canvas");
-      c.width = img.width;
-      c.height = img.height;
-      const g = c.getContext("2d");
-      g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, c.width, c.height).data;
-      const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-      let sum = 0;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const L = 0.2126 * lin(d[i] / 255) + 0.7152 * lin(d[i + 1] / 255) + 0.0722 * lin(d[i + 2] / 255);
-        // Glyph pixels are near white (L ~ 1); everything else, anti-aliased edges included, counts as background.
-        if (L < 0.9) {
-          sum += L;
-          n++;
-        }
-      }
-      const bg = n ? sum / n : 1;
-      return 1.05 / (bg + 0.05);
-    }, png.toString("base64"));
-    check(`scene blocked: white text readable in ${selector}`, ratio >= need, `contrast ${ratio.toFixed(2)}:1, need ${need}:1`);
+    const png = await nav.screenshot({ clip: box });
+    const ratio = await textContrast(decoder, png);
+    check(`white text readable over the scene in ${selector}`, ratio >= need, `contrast ${ratio.toFixed(2)}:1, need ${need}:1`);
   }
-  await blocked.close();
+  await nav.close();
 
-  const calm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  // Reduced motion: one still frame.
+  const calm = await newContext({ reducedMotion: "reduce" });
   const calmPage = await calm.newPage();
   await calmPage.goto(base);
-  await calmPage.waitForTimeout(2_000);
-  const c = await scene(calmPage);
-  check("reduced motion: no scene iframe", c.count === 0, `found ${c.count}`);
+  const still = await waitMode(calmPage, "still");
+  await calmPage.addStyleTag({ content: SCENE_ONLY });
+  await calmPage.waitForTimeout(300);
+  const s1 = await calmPage.screenshot();
+  await calmPage.waitForTimeout(700);
+  const s2 = await calmPage.screenshot();
+  check("reduced motion: one still frame", still && s1.equals(s2), `mode ${(await state(calmPage)).mode}`);
   await calm.close();
 
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  // Phone width (390 px, or the profile's own): nothing scrolls sideways.
+  const phone = isPhone ? context : await newContext({ viewport: { width: 390, height: 844 }, ...(name === "firefox" ? {} : { isMobile: true, hasTouch: true }) });
   const phonePage = await phone.newPage();
   for (const path of ["/", "/work", "/requester", "/admin"]) {
     await phonePage.goto(`${base}${path}`);
     await phonePage.waitForTimeout(1_500);
-    const width = await phonePage.evaluate(() => document.documentElement.scrollWidth);
-    check(`390 px: ${path} does not scroll sideways`, width <= 390, `scrollWidth ${width}`);
+    const [width, inner] = await phonePage.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    check(`${inner} px: ${path} does not scroll sideways`, width <= inner, `scrollWidth ${width}`);
   }
-  await phone.close();
+  await phonePage.close();
 } finally {
   await browser.close();
 }
+
+// Without WebGL: the CSS fallback (Chrome: --disable-3d-apis; Firefox: webgl.disabled; WebKit has no switch).
+if (name === "webkit" || name === "iphone") {
+  console.log(`SKIP  [${name}] without WebGL (no switch in WebKit)`);
+} else {
+  const off = await openBrowser(name, { args: ["--disable-3d-apis"], firefoxUserPrefs: { "webgl.disabled": true } });
+  try {
+    const p = await off.context.newPage();
+    await p.goto(base);
+    check("without WebGL: the CSS fallback", await waitMode(p, "fallback", 10_000));
+  } finally {
+    await off.browser.close();
+  }
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);
