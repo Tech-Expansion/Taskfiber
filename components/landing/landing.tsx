@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BtnLink } from "~/components/app/kit";
 import { navLinkClass } from "~/components/app/app-header";
-import { BatchHero } from "~/components/landing/batch-hero";
+import { FiberKnot } from "~/components/landing/fiber-knot";
 import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -51,10 +51,10 @@ function TopNav() {
 }
 
 const STEPS = [
-  { title: "Fund once", note: "The requester pays the budget estimate to TaskFiber over Fiber. Unspent budget is refunded over Fiber at the end." },
-  { title: "Qualify", note: "A worker answers 10 items with known answers in the browser. 8 right unlocks paid work; their own Fiber node runs in the tab." },
-  { title: "Label a batch", note: "18 real items and 2 hidden checks. Keyboard shortcuts, phone-friendly. No minimum payout, no weekly cycle." },
-  { title: "Paid, then released", note: "Both checks right and accuracy ≥ 80%: the batch is paid to the worker's node at once. Only then does the requester see those results." },
+  { title: "Fund once", caption: "Budget funded over Fiber", note: "The requester pays the budget estimate to TaskFiber over Fiber. Unspent budget is refunded over Fiber at the end." },
+  { title: "Qualify", caption: "8 of 10 to qualify", note: "A worker answers 10 items with known answers in the browser. 8 right unlocks paid work; their own Fiber node runs in the tab." },
+  { title: "Label a batch", caption: "18 items + 2 hidden checks", note: "18 real items and 2 hidden checks. Keyboard shortcuts, phone-friendly. No minimum payout, no weekly cycle." },
+  { title: "Paid, then released", caption: "+10 CKB, paid in seconds", note: "Both checks right and accuracy ≥ 80%: the batch is paid to the worker's node at once. Only then does the requester see those results." },
 ];
 
 /** Steps through the flow every 3.2 s, unless the visitor prefers reduced motion; a dot click picks a step. */
@@ -118,8 +118,19 @@ function Hero() {
             <span className="font-display text-xs uppercase tracking-wider text-white/80">{STEPS[step]?.title}</span>
           </div>
         </div>
-        <div className="mx-auto w-full max-w-[460px]">
-          <BatchHero step={step} />
+        <div className="relative mx-auto w-full max-w-[520px]">
+          <FiberKnot />
+          <p className="absolute inset-x-0 bottom-[6%] flex justify-center">
+            <span
+              key={step}
+              className={cn(
+                "tf-in rounded-full border px-4 py-1.5 font-display text-[11px] uppercase tracking-wider [text-shadow:none]",
+                step === STEPS.length - 1 ? "border-white bg-white text-primary-foreground glow-red" : "border-white/30 bg-card/85 text-white backdrop-blur-md",
+              )}
+            >
+              {STEPS[step]?.caption}
+            </span>
+          </p>
         </div>
       </div>
       <div className="absolute bottom-10 left-6 z-10 md:left-16">

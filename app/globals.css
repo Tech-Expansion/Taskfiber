@@ -149,19 +149,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The template's hero image pulse: 100% to 105% and back. */
-@keyframes pulse-scale {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
-}
-.animate-pulse-scale {
-  animation: pulse-scale 3s ease-in-out infinite;
-}
 @keyframes tf-pulse {
   0%,
   100% {
@@ -189,8 +176,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tf-pulse,
-  .tf-in,
-  .animate-pulse-scale {
+  .tf-in {
     animation: none;
   }
 }

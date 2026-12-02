@@ -106,6 +106,8 @@ export interface SceneSpec {
   width: number;
   /** Seconds into the animation for the still frame. */
   stillTime?: number;
+  /** While this returns true, frames are skipped (e.g. the canvas is scrolled out of view). */
+  paused?: () => boolean;
   /** Extra uniforms, set before each frame. */
   uniforms?: (gl: WebGLRenderingContext, prog: WebGLProgram, time: number) => void;
 }
@@ -218,6 +220,7 @@ export function mountScene(canvas: HTMLCanvasElement, spec: SceneSpec, onMode: (
     const dt = last ? (now - last) / 1000 : 0;
     if (coarse && dt > 0 && dt < 1 / 31) return;
     last = now;
+    if (spec.paused?.()) return;
     time += Math.min(dt, 0.1);
     draw();
   };

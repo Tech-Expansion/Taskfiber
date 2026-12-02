@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the WebGL scenes (components/scene/: the background on every page; the landing page's fiber knot) in one
+ * Checks the WebGL scenes (components/scene/: the background on every page; components/landing/fiber-knot.tsx) in one
  * engine:
  * - the page stays cross-origin isolated (the browser Fiber node needs it);
  * - one background canvas, which never takes clicks or focus, draws lines and moves;
@@ -55,9 +55,12 @@ const waitMode = (page, mode, timeout = 15_000) =>
 /** Hides everything but the scene (and its scrim), so a screenshot shows only what the canvas drew. */
 const SCENE_ONLY = "body > *:not([data-scene-root]) { visibility: hidden !important; opacity: 0 !important } [data-scene-root] > div:last-child { display: none !important }";
 
-/** Share of pixels that belong to a drawn line (crimson or a trail), from a PNG, decoded in a blank page. */
-async function linePixels(decoder, png) {
-  return decoder.evaluate(async (b64) => {
+/**
+ * Share of pixels that belong to a drawn line (crimson or a trail), from a PNG, decoded in a blank page. With
+ * `bright`, only bright pixels count (the knot's fibers; the background's lines under the scrim stay below it).
+ */
+async function linePixels(decoder, png, bright = false) {
+  return decoder.evaluate(async ([b64, bright]) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
     await img.decode();
@@ -68,9 +71,11 @@ async function linePixels(decoder, png) {
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data;
     let n = 0;
-    for (let i = 0; i < d.length; i += 4) if ((d[i] > 70 && d[i] > d[i + 1] + 40) || d[i + 2] > 140) n++;
+    for (let i = 0; i < d.length; i += 4) {
+      if (bright ? d[i] + d[i + 1] + d[i + 2] > 330 : (d[i] > 70 && d[i] > d[i + 1] + 40) || d[i + 2] > 140) n++;
+    }
     return n / (d.length / 4);
-  }, png.toString("base64"));
+  }, [png.toString("base64"), bright]);
 }
 
 /** WCAG contrast of near-white glyphs against the mean of everything else in the PNG. */
@@ -113,8 +118,24 @@ try {
   check("the canvas takes no pointer events", s.pointerEvents === "none", `pointer-events: ${s.pointerEvents}`);
   check("the canvas is out of the tab order", s.tabIndex === -1, `tabIndex ${s.tabIndex}`);
 
+  // The landing page's fiber knot: one canvas, animating, drawing.
+  const knotAnimates = await page
+    .waitForFunction(() => document.querySelector("[data-knot-mode]")?.getAttribute("data-knot-mode") === "animate", null, { timeout: 15_000 })
+    .then(() => true, () => false);
+  check("the fiber knot animates", knotAnimates, `mode ${(await state(page)).knotMode}`);
+  check("exactly one knot canvas", (await state(page)).knots === 1);
   await page.waitForTimeout(1_500);
   if (shots) await page.screenshot({ path: `${shots}/scene-${name}-landing.png` });
+  const knotBox = await page.locator("[data-knot-mode]").boundingBox();
+  if (knotBox) {
+    await page.locator("[data-knot-mode]").scrollIntoViewIfNeeded();
+    // Hide the step caption (white on the last step), so only the fibers count.
+    await page.addStyleTag({ content: "[data-knot-mode] ~ p { visibility: hidden !important }" });
+    const k = await page.screenshot({ clip: (await page.locator("[data-knot-mode]").boundingBox()) ?? knotBox, path: shots ? `${shots}/scene-${name}-knot.png` : undefined });
+    const knotShare = await linePixels(decoder, k, true);
+    check("the fiber knot draws", knotShare > 0.01, `${(knotShare * 100).toFixed(2)} % fiber pixels`);
+  } else check("the fiber knot is on the page", false);
+  await page.evaluate(() => scrollTo(0, 0));
   await page.addStyleTag({ content: SCENE_ONLY });
   await page.waitForTimeout(200);
   const a = await page.screenshot({ path: shots ? `${shots}/scene-${name}-only.png` : undefined });
@@ -192,7 +213,9 @@ try {
   const s1 = await calmPage.screenshot();
   await calmPage.waitForTimeout(700);
   const s2 = await calmPage.screenshot();
-  check("reduced motion: one still frame", still && s1.equals(s2), `mode ${(await state(calmPage)).mode}`);
+  const calmState = await state(calmPage);
+  check("reduced motion: one still frame", still && s1.equals(s2), `mode ${calmState.mode}`);
+  check("reduced motion: the knot is still too", calmState.knotMode === "still", `mode ${calmState.knotMode}`);
   await calm.close();
 
   // Phone width (390 px, or the profile's own): nothing scrolls sideways.
