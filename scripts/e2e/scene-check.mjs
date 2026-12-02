@@ -157,6 +157,9 @@ const { browser, context, isPhone, newContext } = await openBrowser(name);
 try {
   const page = await context.newPage();
   const decoder = await context.newPage();
+  // Headless Chrome throttles the frames of a page that is not in front (2 to 5 fps, while it still reports "visible"),
+  // and the scene would settle as too slow: keep the page under test in front.
+  await page.bringToFront();
   await page.goto(base);
   // Animating, or (CPU-drawn WebGL) a still frame chosen at start.
   const animated = (await waitMode(page, "animate", 8_000)) || ((await state(page)).settled === "software" && (await waitMode(page, "still", 1_000)));
@@ -219,6 +222,7 @@ try {
   });
   check("the page stays responsive with the scene on", lag < 40, `p95 timer delay ${lag.toFixed(1)} ms, settled: ${(await state(busy)).settled ?? "no"}`);
   await busy.close();
+  await page.bringToFront();
 
   // Context loss (iOS Safari drops WebGL contexts under memory pressure): CSS fallback, then back on restore.
   await page.evaluate(() => {

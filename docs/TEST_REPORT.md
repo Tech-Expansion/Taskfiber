@@ -160,6 +160,8 @@ ready.
 | Requester flow (WebKit) | Funded 112.9 s, top-up 195.5 s, refund 202.3 s. |
 | `scene-check.mjs`, stricter contrast | Text and halo hidden, 95th percentile of the background over three shots, the text's real colour: landing h1 19.4–19.9:1, paragraph 14.3–15.9:1, the worker page's intro (small muted text) 10.3–10.6:1, in Chrome, Firefox, WebKit, iPhone and Pixel profiles. |
 | `phone-audit.mjs` (iPhone, Pixel) | All pages pass with the new form (selects, checkbox, radio cards, date input). |
+| Hosted, code 033e3a0 (re-checked 2026-12-02 night) | `scene-check.mjs` all pass in Chrome, Firefox, WebKit, iPhone and Pixel profiles; `phone-audit.mjs` 11 of 11 on iPhone and Pixel. Two test faults found on the way, not product faults: the scene check ran its page in the background in headless Chrome, and this machine's IPv6 route timed out. |
+| Reference video (`scripts/e2e/record-demo.mjs`, local testnet) | Requester funds an unlisted project from a browser node, a worker qualifies and is paid "PAID 4 CKB" with hash and preimage, the requester closes the project and gets the refund, then the operator view: 2:05 with captions, waits cut. |
 
 ## Edge cases
 
