@@ -62,8 +62,8 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 - The browser Fiber node (fiber-js 0.10.1) and the fnn RPC client are TEX Labs' own CKBolt code, vendored byte for
   byte in `vendor/ckbolt/` with the organiser's permission (docs/ARCHITECTURE.md). Everything else was written for
   TaskFiber, starting 30 Nov 2026.
-- The UI follows the team's "modern-landing-page" template, with its Spline 3D scene embedded behind every page
-  (docs/THIRD_PARTY.md).
+- The UI follows the team's "modern-landing-page" template. The 3D background and the hero's fiber knot are
+  TaskFiber's own WebGL code, after the template's look (docs/THIRD_PARTY.md).
 
 Secrets live in `.env.local`, `deploy/.env` and `deploy/app.env`, and node keys in `spikes/_nodes/`. Git ignores all of
 them.

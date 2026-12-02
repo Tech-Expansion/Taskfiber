@@ -74,6 +74,32 @@ behind every page. The same flows ran again on the local production build, with 
 | Requester, real browser | Node online 11.1 s → funded from the browser node at 108.0 s → refund paid at 114.6 s. |
 | Full demo (`full-demo.mjs --sample pets`) | Requester funded at 112.7 s; worker qualified 134.3 s, channel ready 203.2 s, **paid 1.4 s after submit** (the page said 1.0 s); random clicker blocked; 89 released results downloaded; refund at 243.9 s. |
 
+### Every browser and phone (2026-12-02)
+
+The 3D background and the hero are TaskFiber's own WebGL now (no Spline), and the phone pass changed inputs, tap
+targets, safe areas and digits. Engines: the system's Chrome; Playwright 1.65.2's Firefox 159 and WebKit 27.2 (Safari's
+engine); the iPhone 13 profile (WebKit, touch, 390×664) and the Pixel 7 profile (Chrome, 412 px). Local production
+build on CKB testnet (with `INSECURE_COOKIES=1`), then the hosted app.
+
+| Run | Result |
+| --- | --- |
+| `scene-check.mjs`, local and hosted | All checks pass in chrome, firefox, webkit, iphone and pixel: isolated; one background canvas that draws and moves; the knot animates and draws; still frames under reduced motion; CSS fallback after a lost context, back on restore; follows a rotation; one canvas after client-side navigation; white text 9.99–13.02:1 (headline) and 8.19–8.53:1 (paragraph); fallback without WebGL (Chrome, Firefox; WebKit has no switch); no sideways scroll at phone width. |
+| `phone-audit.mjs`, local and hosted | All pages pass on iphone and pixel: inputs ≥ 16 px, targets ≥ 44 px, nothing wider than the screen or cut off at its edge, the operator view signed in. Before the pass: 14 px inputs, 17 px nav links, 10 px step dots; the requester dashboard cut off at 415 px on a 390 px screen. |
+| `old-browser-check.mjs` | Without `Atomics.waitAsync`: the "Update your browser" message, no node form. |
+| Requester flow, WebKit | Node online 14.5 s → funded from the browser node 146.9 s → **top-up 30 CKB** 252.0 s → refund 259.0 s. |
+| Requester flow, Firefox | Node online 12.1 s → funded 144.6 s → top-up 30 CKB 258.1 s → refund 261.9 s. |
+| Requester flow, Chrome (`--keep-open`, for the worker runs) | Node online 10.3 s → funded 167.3 s. |
+| Worker flow, Firefox | Node online 10.6 s → **paid 1.4 s after submit**. |
+| Worker flow, WebKit, then cash-out | Node online 10.9 s → qualified 24.6 s → channel ready 122.8 s → **paid 3.4 s after submit** → cash-out: 103.99999472 CKB reached the typed address (tx `0x2d5bb000…`) about 12 s after the click. |
+| Worker flow, iPhone profile (answers tapped) | Node online 11.9 s → **paid 1.4 s after submit**. |
+| Worker flow, Pixel profile (answers tapped) | Node online 8.8 s → **paid 1.3 s after submit**. |
+| Hosted worker flow, WebKit | Node online 11.3 s → qualified 26.7 s → channel ready 111.7 s → paid 10.2 s after submit. The server's log puts the time in the browser node: 3.9 s to make the invoice, 5.5 s to settle the payment (Chrome on the same host: 3.4 s in all). Real Safari not measured yet. |
+| Found and fixed | The shared demo session could not sign in to the operator view (403, the demo's read-only rule); a test that waited for the header's "Node online", which phones show as a dot. |
+
+The fiber-js console shows "Failed to accept channel: No channel with temp id" in WebKit runs: the hub's open reached the
+node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
+ready.
+
 ## Edge cases
 
 | Case | How it was tested | Result |
@@ -100,10 +126,10 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 ## Not tested yet
 
-- Safari. Only Chrome ran here; Safari 16.4+ has `Atomics.waitAsync`, but it is unverified.
-- **Firefox: tested, does not work.** Playwright's Firefox, headless: the page is cross-origin isolated, but fiber-js
-  0.10.1 panics at start ("Atomics.waitAsync is not a function", in its database worker). The app now detects this and
-  tells Firefox users to switch to Chrome or Edge. This is a fiber-js limitation, to report upstream.
+- Real Safari (macOS, iPhone) and real Android hardware. WebKit 27.2 and the phone profiles ran here
+  (docs/PHONE_CHECKLIST.md is the real-device check).
+- Firefox before 145 cannot run fiber-js 0.10.1 (no `Atomics.waitAsync`; measured on Firefox 141 on 2026-11-30); the
+  app tells its users to update. Firefox 159 runs the full product (above).
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
 
 ## Known limitations found while testing

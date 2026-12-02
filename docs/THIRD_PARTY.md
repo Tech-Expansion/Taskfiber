@@ -20,6 +20,7 @@ dependency. No code is copied from other hackathon projects.
 | tailwindcss, @tailwindcss/postcss, tw-animate-css | 4.3.3, 4.3.3, 1.3.3 | MIT | Styles |
 | @radix-ui/* (dialog, progress, slot, tabs), class-variance-authority, clsx, tailwind-merge, lucide-react | see package.json | MIT (lucide: ISC) | UI primitives and icons |
 | Audiowide, Geist, Geist Mono (Google Fonts, through next/font) | — | SIL Open Font License 1.1 | Display, body and mono type; downloaded at build time and served by the app |
+| Saira, weight 500, digits 0–9 only (`app/fonts/saira-digits.woff2`, subset by the Google Fonts API; Copyright 2020 The Saira Project Authors) | — | SIL Open Font License 1.1, no reserved font name (`app/fonts/Saira-OFL.txt`) | The digits of display type, because Audiowide's slashed zero reads as "⊘" (2026-12-02) |
 | sonner | 2.0.8 | MIT | Toasts |
 | qrcode | 1.5.4 | MIT | Invoice QR codes, drawn locally |
 | vitest, tsx, typescript, playwright-core | dev | MIT, MIT, Apache-2.0, Apache-2.0 | Tests and scripts; playwright-core drives the system Chrome in the browser tests |
@@ -37,8 +38,8 @@ reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
 
 | Source | Licence | What |
 | --- | --- | --- |
-| The team's "modern-landing-page" template (`modern-landing-page.zip`, made with v0.app; in use since 2026-12-01) | TEX Labs' | The look: the 3D scene behind every page, Audiowide capitals, the red neon glow, pill buttons, the purple, the hero's pulse. No file was copied: its `app/page.tsx` is one hero screen, and TaskFiber's tokens, kit and pages were written to match it. Its stock images are not used. |
-| The Spline scene "motion trails" (`https://my.spline.design/motiontrails-mQJiWP02BoJRJj7QScWZ8Yil/`), the template's background | Spline's public share link; Spline's terms. The scene's author is not named on the page | Embedded at view time in a credentialless iframe (`components/scene/scene-background.tsx`), as the template embeds it; nothing is downloaded or copied. It carries Spline's "Built with Spline" badge. |
+| The team's "modern-landing-page" template (`modern-landing-page.zip`, made with v0.app; in use since 2026-12-01) | TEX Labs' | The look: a 3D scene behind every page, Audiowide capitals, the red neon glow, pill buttons, the purple. No file was copied: its `app/page.tsx` is one hero screen, and TaskFiber's tokens, kit and pages were written to match it. Its stock images are not used. |
+| The template's background, a Spline scene ("motion trails"), used for reference only | — | Embedded from Spline from 2026-12-01 to 2026-12-02, then replaced: the "Built with Spline" badge had to go, and the embed showed only in Chromium. TaskFiber's background (`components/scene/trails.ts`) and hero knot (`components/landing/knot.ts`) are its own WebGL code, written after the look of the scene; nothing of Spline's is downloaded, copied or loaded. |
 | The team's earlier "SIGNAL" template (`interface.zip`, made with v0.app), until 2026-12-01 | TEX Labs'; shadcn/ui components are MIT | `components/ui/*` (shadcn primitives) and `lib/utils.ts` remain. Its split-flap, scramble and noise components were removed with the restyle. |
 
 ## Data
@@ -60,4 +61,3 @@ the labels.
 | https://faucet-api.nervos.org | Testnet CKB for the grant wallet (at most 300,000 CKB per address per month) |
 | Fiber testnet bootnodes (54.179.226.154, 16.163.7.105) | Peer discovery (fnn's default testnet config) |
 | Google Fonts, through next/font at build time | Audiowide, Geist, Geist Mono (self-hosted in the build) |
-| Spline (`my.spline.design`), and what its scene page loads: `app.spline.design`, `unpkg.com`, `fonts.gstatic.com` | The 3D background, loaded by each visitor's browser inside the credentialless iframe. Those hosts see the visitor's IP address; they get no TaskFiber cookie (credentialless) and no referrer. Without them the page shows a static background. |

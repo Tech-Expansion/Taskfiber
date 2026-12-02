@@ -10,7 +10,7 @@ Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by 
 
 | | |
 | --- | --- |
-| Hosted demo | https://taskfiber.texlabs.org (CKB testnet; Chrome or Edge) |
+| Hosted demo | https://taskfiber.texlabs.org (CKB testnet; Chrome, Edge, Firefox 145+ or Safari 16.4+, desktop or phone) |
 | Demo requester | https://taskfiber.texlabs.org/api/demo/login opens the seeded, funded projects (shared by every visitor, so read-only). To fund, top up and close a project yourself, start fresh at `/requester`. |
 | Worker | https://taskfiber.texlabs.org/work: pick a name and a node password; a Fiber node starts in your browser. |
 | Video | _link_ |
@@ -46,12 +46,12 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
 
 ## Screenshots (CKB testnet)
 
-From the hosted app on 2026-12-02, after the restyle (the 3D scene behind every page is the design template's Spline
-scene).
+From the hosted app on 2026-12-02. The light trails behind every page and the fiber knot on the landing page are
+TaskFiber's own WebGL, after the design template's look.
 
 | | |
 | --- | --- |
-| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 2.7 s after submit](screenshots/02-worker-paid.jpg) |
+| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.5 s after submit](screenshots/02-worker-paid.jpg) |
 | Landing page | A worker's batch paid into their browser node, with hash and preimage |
 | ![Payout channel ready](screenshots/05-worker-channel-ready.jpg) | ![Admin](screenshots/04-admin.jpg) |
 | Payout channel set up for a new browser node | Operator view: blocked workers, payments, channels |
@@ -107,10 +107,13 @@ flowchart LR
 
 - **Requesters' unspent budget is custodial.** It sits in the platform's channel until it is spent or refunded. Worker
   pay is never custodial.
-- **Browser nodes have no watchtower,** and a worker's tab must be open to receive. Payouts wait until it is.
+- **Browser nodes have no watchtower,** and a worker's tab must be open to receive (a phone suspends tabs in the
+  background). Payouts wait until it is.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
-- **Browsers.** The browser Fiber node runs in Chrome and Edge. Firefox lacks `Atomics.waitAsync`, which fiber-js 0.10.1
-  needs, and the app says so. Safari is untested.
+- **Browsers.** The browser Fiber node needs `Atomics.waitAsync`: Chrome, Edge, Firefox 145+, Safari 16.4+. The worker
+  and requester flows passed on testnet in Chrome, Firefox 159, WebKit 27.2 (Safari's engine) and an iPhone profile, the
+  worker flow also in an Android profile; real Safari and phone hardware are not yet tested. Older browsers are told to
+  update.
 
 ## Roadmap
 
