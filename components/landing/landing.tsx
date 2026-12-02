@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { BtnLink } from "~/components/app/kit";
-import { navLinkClass } from "~/components/app/app-header";
+import { BtnLink, navLinkClass } from "~/components/app/kit";
 import { FiberKnot } from "~/components/landing/fiber-knot";
 import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -105,12 +104,12 @@ function Hero() {
           </div>
           <div className="flex items-center gap-2">
             {/* 44 px buttons around 10 px dots: easy to tap, the same look. */}
-            <div className="-ml-[17px] flex" role="tablist" aria-label="How a batch is paid">
+            <div className="-ml-[17px] flex" role="group" aria-label="How a batch is paid">
               {STEPS.map((s, i) => (
                 <button
                   key={s.title}
-                  role="tab"
-                  aria-selected={step === i}
+                  type="button"
+                  aria-pressed={step === i}
                   aria-label={s.title}
                   onClick={() => pick(i)}
                   className="group grid size-11 place-items-center"

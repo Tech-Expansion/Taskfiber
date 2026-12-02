@@ -17,3 +17,7 @@ data/uploads/
 data/demo.json
 deploy/.env
 deploy/app.env
+
+# The team's design templates (kept locally, not part of the product)
+modern-landing-page.zip
+interface.zip

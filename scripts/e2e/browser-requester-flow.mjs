@@ -5,17 +5,19 @@
  * node → payment of the platform's invoice), then closes the project and gets the unspent budget refunded to the same
  * browser node over Fiber.
  *
- *   node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--headed] [baseUrl]
+ *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--keep-open] [--headed] [baseUrl]
  *
  * With --topup, the requester then tops the project up from the same browser node: its first channel is spent, so this
  * exercises the top-up channel (grant and channel sized to the top-up).
  *
  * Needs `npm run dev` (with .env.local: real payments, grant wallet) and the spike nodes running.
  */
-import { chromium } from "playwright-core";
+import { openBrowser } from "./browsers.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
+// --keep-open: skip closing the project, so it stays funded for worker runs (browser-worker-flow.mjs --project <id>).
+const keepOpen = process.argv.includes("--keep-open");
 const ti = process.argv.indexOf("--topup");
 const topup = ti > 0 ? process.argv[ti + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
@@ -24,8 +26,10 @@ const step = (msg) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padS
 
 // CHROME_ARGS: one extra Chrome flag, e.g. --host-resolver-rules=MAP <host> <ip> while a new hostname is still
 // negatively cached by the local resolver.
-const browser = await chromium.launch({ channel: "chrome", headless: !headed, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
-const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+// BROWSER: chrome (default), edge, firefox, webkit, iphone or pixel (scripts/e2e/browsers.mjs).
+const { browser, context, name: browserName } = await openBrowser(undefined, { headed });
+const page = await context.newPage();
+console.log(`browser: ${browserName}`);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("dialog", (d) => void d.accept());
@@ -65,10 +69,14 @@ try {
     await shot("req-2b-topped-up");
   }
 
-  await page.getByRole("button", { name: /close project/i }).click();
-  await page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });
-  step("unspent budget refunded to the browser node over Fiber");
-  await shot("req-3-refunded");
+  if (keepOpen) {
+    step(`left open for workers (--keep-open): ${page.url().split("/").pop()}`);
+  } else {
+    await page.getByRole("button", { name: /close project/i }).click();
+    await page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });
+    step("unspent budget refunded to the browser node over Fiber");
+    await shot("req-3-refunded");
+  }
 } catch (e) {
   step(`FAILED: ${String(e).slice(0, 300)}`);
   await shot("req-failed");

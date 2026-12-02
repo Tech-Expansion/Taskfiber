@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The whole demo story, end to end on CKB testnet, in two real browsers (system Chrome via playwright-core):
+ * The whole demo story, end to end on CKB testnet, in two real browser contexts (the system's Chrome, or the engine BROWSER names):
  *   1. a requester creates a project from a sample, starts a browser Fiber node and funds the project from it;
  *   2. a worker (second browser) starts a node, qualifies, gets the payout channel, labels a batch and is paid;
  *   3. simulated workers (3 careful, 1 random clicker) work the project (scripts/simulate-workers.ts);
@@ -8,12 +8,12 @@
  *   5. the requester closes the project and the unspent budget is refunded to the browser node.
  * Prints one timing line per step and a JSON summary. Needs the app on baseUrl and the spike nodes.
  *
- *   node scripts/e2e/full-demo.mjs [--sample pairwise|pets] [--price 0.2] [baseUrl]
+ *   [BROWSER=chrome|edge|firefox|webkit] node scripts/e2e/full-demo.mjs [--sample pairwise|pets] [--price 0.2] [baseUrl]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
-import { chromium } from "playwright-core";
+import { openBrowser } from "./browsers.mjs";
 
 const arg = (n, d) => (process.argv.includes(`--${n}`) ? process.argv[process.argv.indexOf(`--${n}`) + 1] : d);
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
@@ -35,9 +35,9 @@ const step = (name, msg) => {
   console.log(`[${timings[name].toFixed(1).padStart(6)} s] ${msg}`);
 };
 
-const browser = await chromium.launch({ channel: "chrome", headless: !process.argv.includes("--headed") });
-const reqCtx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
-const wrkCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+// BROWSER: chrome (default), edge, firefox or webkit (scripts/e2e/browsers.mjs); both people use the same engine.
+const { browser, context: reqCtx, newContext } = await openBrowser(undefined, { headed: process.argv.includes("--headed"), context: { viewport: { width: 1400, height: 1000 } } });
+const wrkCtx = await newContext({ viewport: { width: 1400, height: 900 } });
 const req = await reqCtx.newPage();
 const wrk = await wrkCtx.newPage();
 req.on("dialog", (d) => void d.accept());

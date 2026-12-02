@@ -5,7 +5,7 @@
  * browser node), labels a batch, and is paid over Fiber into the browser node. The "worker" knows the gold answers by
  * reading the local database, or GOLD_JSON for a hosted app (test only), so it always passes.
  *
- *   node scripts/e2e/browser-worker-flow.mjs [--project <id>] [--cashout <ckt1 address>] [--headed] [baseUrl]
+ *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-worker-flow.mjs [--project <id>] [--cashout <ckt1 address>] [--headed] [baseUrl]
  *   GOLD_JSON=gold.json node scripts/e2e/browser-worker-flow.mjs https://<app hostname>
  *
  * With --cashout, the worker then closes the payout channel to that testnet address and the script waits until the
@@ -15,7 +15,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
-import { chromium } from "playwright-core";
+import { openBrowser } from "./browsers.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
@@ -44,10 +44,11 @@ const gold = goldLookup();
 const t0 = Date.now();
 const step = (msg) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s] ${msg}`);
 
-// CHROME_ARGS: one extra Chrome flag, e.g. --host-resolver-rules=MAP <host> <ip> while a new hostname is still
-// negatively cached by the local resolver.
-const browser = await chromium.launch({ channel: "chrome", headless: !headed, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+// BROWSER: chrome (default), edge, firefox, webkit, iphone or pixel (scripts/e2e/browsers.mjs). On the phone profiles
+// the worker taps the answers instead of using the keyboard shortcuts.
+const { browser, context, isPhone, name: browserName } = await openBrowser(undefined, { headed });
+const page = await context.newPage();
+step(`browser: ${browserName}`);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -62,13 +63,20 @@ async function answerAll(labels) {
     const root = page.locator("[data-item-id]");
     const id = await root.getAttribute("data-item-id");
     const g = gold(id);
-    const key = labels[0] === "A" ? g ?? "A" : String(labels.indexOf(g ?? labels[0]) + 1);
-    await page.keyboard.press(key.toLowerCase());
+    if (isPhone) {
+      const answer = g ?? labels[0];
+      const button = labels[0] === "A" ? page.getByRole("button", { name: new RegExp(`^Response ${answer}`) }) : page.getByRole("button", { name: new RegExp(`^${answer}`, "i") });
+      await button.first().tap();
+    } else {
+      const key = labels[0] === "A" ? g ?? "A" : String(labels.indexOf(g ?? labels[0]) + 1);
+      await page.keyboard.press(key.toLowerCase());
+    }
     await page.waitForTimeout(250);
     // count() first: isEnabled() would wait for a button that does not exist yet.
     const submit = page.getByRole("button", { name: /^submit (test|batch)/i });
     if ((await submit.count()) > 0 && (await submit.isEnabled())) {
-      await submit.click();
+      if (isPhone) await submit.tap();
+      else await submit.click();
       return;
     }
   }

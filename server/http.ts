@@ -54,8 +54,15 @@ function assertSameOrigin(req: NextRequest): void {
   if (!host || originHost !== host) throw new AppError(403, "bad_origin", "This request did not come from TaskFiber.");
 }
 
-/** The only writes the demo requester's session may make: starting an account of one's own, or signing out. */
-const DEMO_WRITABLE_PATHS = new Set(["/api/session"]);
+/**
+ * The only writes the demo requester's session may make: starting an account of one's own, signing out, or signing in
+ * to the operator view (its own token, nothing to do with the demo account).
+ */
+const DEMO_WRITABLE_PATHS = new Set(["/api/session", "/api/admin/session"]);
+
+export function demoMayWrite(pathname: string): boolean {
+  return DEMO_WRITABLE_PATHS.has(pathname);
+}
 
 /**
  * Every visitor of /api/demo/login shares the seeded demo requester, so its session cannot change anything: nobody can
@@ -64,7 +71,7 @@ const DEMO_WRITABLE_PATHS = new Set(["/api/session"]);
  */
 async function assertNotDemo(app: AppContext, req: NextRequest): Promise<void> {
   const demoId = demoRequesterId();
-  if (!demoId || DEMO_WRITABLE_PATHS.has(req.nextUrl.pathname)) return;
+  if (!demoId || demoMayWrite(req.nextUrl.pathname)) return;
   const account = await currentAccount(app, req);
   if (account?.id === demoId)
     throw new AppError(403, "demo_read_only", "The demo requester is shared by every visitor, so it is read-only. Exit (top right), then start your own project.");

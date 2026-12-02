@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Smoke test of the real browser Fiber node: opens /work in the system's Chrome (playwright-core, no browser download),
+ * Smoke test of the real browser Fiber node: opens /work in the browser BROWSER names (scripts/e2e/browsers.mjs; default the system's Chrome),
  * starts a session, creates the node's key, starts fiber-js, and waits until the node is connected to the platform's
  * fnn over WebSocket and registered. Needs `npm run dev` and the spike nodes running.
  *
- *   node scripts/e2e/browser-node-smoke.mjs [baseUrl] [--headed]
+ *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-node-smoke.mjs [baseUrl] [--headed]
  */
-import { chromium } from "playwright-core";
+import { openBrowser } from "./browsers.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
@@ -14,8 +14,9 @@ const shots = process.env.SHOTS_DIR ?? ".";
 
 // CHROME_ARGS: one extra Chrome flag, e.g. --host-resolver-rules=MAP <host> <ip> while a new hostname is still
 // negatively cached by the local resolver.
-const browser = await chromium.launch({ channel: "chrome", headless: !headed, args: process.env.CHROME_ARGS ? [process.env.CHROME_ARGS] : [] });
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+const { browser, context, name: browserName } = await openBrowser(undefined, { headed });
+const page = await context.newPage();
+console.log(`browser: ${browserName}`);
 const errors = [];
 page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());

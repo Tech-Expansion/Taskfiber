@@ -43,6 +43,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <Toaster
           theme="dark"
           position="bottom-left"
+          // Phones: above the labeler's bottom bar (about 70 px) and the home bar, so a toast never covers Submit.
+          mobileOffset={{ bottom: "calc(84px + env(safe-area-inset-bottom))", left: 12, right: 12 }}
           toastOptions={{ className: "!rounded-xl !border !border-white/10 !bg-card !font-sans !text-sm !text-foreground" }}
         />
       </body>

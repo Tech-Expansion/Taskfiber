@@ -7,7 +7,7 @@
  *   (`p a`) are exempt, as in WCAG 2.5.8;
  * - a page wider than the screen, or content cut off at its edge (wider than the screen but clipped by a parent).
  *
- *   BROWSER=iphone|pixel node scripts/e2e/phone-audit.mjs [baseUrl]
+ *   BROWSER=iphone|pixel [ADMIN_TOKEN=…] node scripts/e2e/phone-audit.mjs [baseUrl]
  *
  * SHOTS_DIR: where to save a full-page screenshot of each page.
  */
@@ -108,6 +108,13 @@ try {
   }
   await page.goto(`${base}/admin`);
   await audit("admin, sign-in");
+  // ADMIN_TOKEN (optional): sign in and audit the operator view too.
+  if (process.env.ADMIN_TOKEN) {
+    await page.getByPlaceholder("ADMIN_TOKEN").fill(process.env.ADMIN_TOKEN);
+    await page.getByPlaceholder("ADMIN_TOKEN").press("Enter");
+    await page.getByText(/payments|channels/i).first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    await audit("admin, overview");
+  }
 } finally {
   await browser.close();
 }

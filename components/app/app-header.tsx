@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAccount } from "~/components/app/account-provider";
-import { Dot, type DotTone } from "~/components/app/kit";
+import { Dot, navLinkClass, type DotTone } from "~/components/app/kit";
 import { useFiberNode } from "~/components/node/node-provider";
 import { cn } from "~/lib/utils";
 
@@ -21,8 +21,6 @@ export function nodeTone(phase: string, connected: boolean): DotTone {
   return "idle";
 }
 
-/** The template's navigation: white capitals that turn red and glow on hover. */
-export const navLinkClass = "font-display text-xs uppercase tracking-wider transition-all duration-300 hover:text-red-400 hover:glow-red-text";
 
 export function AppHeader() {
   const pathname = usePathname();

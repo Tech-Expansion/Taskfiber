@@ -11,6 +11,12 @@ import { cn } from "~/lib/utils";
  * glow on hover, and dark glass panels over the 3D scene.
  */
 
+/**
+ * The template's navigation: white capitals that turn red and glow on hover. Here rather than in app-header.tsx, so the
+ * landing page can use it without loading the node provider.
+ */
+export const navLinkClass = "font-display text-xs uppercase tracking-wider transition-all duration-300 hover:text-red-400 hover:glow-red-text";
+
 export function Eyebrow({ children, className, tone = "accent" }: { children: ReactNode; className?: string; tone?: "accent" | "muted" }) {
   return (
     <span className={cn("font-display text-[11px] uppercase tracking-[0.16em]", tone === "accent" ? "text-red-200/90" : "text-muted-foreground", className)}>
