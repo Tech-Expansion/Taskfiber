@@ -20,8 +20,9 @@ About 10 minutes per phone, on https://taskfiber.texlabs.org. Testnet only; noth
    - Type a name: the page must not zoom in when the field is focused.
    - Tap "Continue".
 4. **Node password** (12+ characters, twice), then "Create & start node".
-   - Most important on an iPhone: in tests of Safari's engine, the payout channel (step 6) sometimes never became
-     ready. Note whether it does, and how long it takes; try steps 3 to 6 twice.
+   - Most important on an iPhone: until a WebKit bug was worked around (2026-12-02), the payout channel (step 6)
+     sometimes never became ready in Safari's engine. Note how long it takes (about 2 minutes expected); try steps 3
+     to 6 twice.
    - The header's dot turns green, and the panel says "Node online", within about 20 s.
 5. **Open "Cat, dog or other?" and start the qualification.**
    - Answer by tapping.

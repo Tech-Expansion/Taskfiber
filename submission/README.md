@@ -109,9 +109,9 @@ flowchart LR
   pay is never custodial.
 - **Browser nodes have no watchtower,** and a worker's tab must be open to receive (a phone suspends tabs in the
   background). Payouts wait until it is.
-- **Safari's engine: channel setup sometimes stalls.** In Playwright's WebKit on Windows about 1 in 3 payout or
-  top-up channels stalled inside the browser node (fiber-js); Chrome and Firefox never did. Real Safari on Apple
-  hardware is not yet tested. After 5 minutes the page says it is taking too long and suggests Chrome or Firefox.
+- **Safari and iPhone: a WebKit bug worked around.** A known WebKit bug (325822: `Atomics.waitAsync` in a worker can miss
+  its wake-up) froze the browser node in about 1 of 3 channel setups in testing. TaskFiber now works around it; 18 of
+  18 channels then opened in WebKit and the iPhone profile. Real Safari on Apple hardware is not yet tested.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
 - **Browsers.** The browser Fiber node needs `Atomics.waitAsync`: Chrome, Edge, Firefox 145+, Safari 16.4+ (the versions
   that shipped it; Firefox 141 was measured not to work). The worker

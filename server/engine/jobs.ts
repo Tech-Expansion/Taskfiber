@@ -96,6 +96,14 @@ export async function sendGrants(ctx: AppContext): Promise<void> {
 /** A channel accepted but not ready after this long is given up (funding stuck). */
 const CHANNEL_READY_TIMEOUT_MS = 60 * 60_000;
 
+/**
+ * A requested channel the platform's node no longer lists at all (neither waiting for the accept, nor opening, nor
+ * ready) after this long was aborted by fnn: given up at once, so the node asks for a new one instead of waiting
+ * ACCEPT_TIMEOUT_MS. Seen on 2026-12-02 with two channels opened at once: the second's funding found no spendable cell
+ * (the first's change was not confirmed yet) and fnn closed it with FUNDING_ABORTED.
+ */
+export const ABORTED_CHANNEL_GRACE_MS = 60_000;
+
 /** Marks requested channels ready once the node accepted and the funding confirmed; gives up on unanswered ones. */
 export async function watchChannels(ctx: AppContext): Promise<void> {
   const linked = new Set(all<{ channel_id: string }>(ctx.db, "SELECT channel_id FROM channel_opens WHERE channel_id IS NOT NULL").map((r) => r.channel_id));
@@ -111,6 +119,11 @@ export async function watchChannels(ctx: AppContext): Promise<void> {
     }
     const unaccepted = channels.find((c) => c.channelId === req.temporaryChannelId && c.awaitingAccept);
     const opening = channels.some((c) => c.status === "opening" && !c.awaitingAccept);
+    if (!unaccepted && !opening && age > ABORTED_CHANNEL_GRACE_MS) {
+      run(ctx.db, "UPDATE channel_opens SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", "the platform's node aborted the channel", ctx.now(), req.id);
+      logEvent(ctx, "warn", "channel.aborted", { accountId: req.accountId, ref: req.id });
+      continue;
+    }
     if ((unaccepted || !opening) && age > ACCEPT_TIMEOUT_MS) {
       if (unaccepted) await ctx.payments.abandonChannel(req.temporaryChannelId).catch(() => undefined);
       run(ctx.db, "UPDATE channel_opens SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", "the node did not accept the channel in time", ctx.now(), req.id);

@@ -12,9 +12,9 @@ describe("openingDetail", () => {
     const slow = openingDetail(OPENING_SLOW_MS);
     expect(slow).toContain("longer than usual");
     expect(slow).toContain("Keep this tab open");
-    // Reloading and unlocking did not recover a stalled channel when tried (2026-12-02), so it is not suggested; a
-    // computer with Chrome or Firefox never stalled in testing.
+    // Reloading and unlocking did not recover a stalled channel when tried (2026-12-02), so it is not suggested. What is
+    // true: TaskFiber gives up on a channel that cannot open (server/engine/jobs.ts) and the page asks for a new one.
     expect(slow).not.toContain("reload");
-    expect(slow).toContain("Chrome or Firefox");
+    expect(slow).toContain("opens a new one");
   });
 });

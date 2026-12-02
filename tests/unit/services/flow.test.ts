@@ -384,6 +384,57 @@ describe("node setup with the fake chain and node", () => {
     await expect(requestChannel(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ peerShare: 100n * CKB });
   });
 
+  it("gives up on a channel whose funding the platform aborted within a minute, not ten, so the node can ask again", async () => {
+    // Seen on 2026-12-02: two channels opened at once; the second's funding found no spendable cell (the first's
+    // change was not confirmed yet), fnn closed it with FUNDING_ABORTED, and the requester waited 10 minutes.
+    const w = world(23);
+    const { requester, project } = requesterWithProject(w);
+    await fund(w, requester.id, project.id);
+    const { account } = createAccount(w.ctx, "Jo");
+    const nodeId = "02" + "e".repeat(64);
+    await registerNode(w.ctx, account.id, { nodeId, kind: "browser", fundingLock: { codeHash: "0x" + "1".repeat(64), hashType: "type", args: "0xabcdee" } });
+    qualify(w, account.id, project.id);
+    w.payments.connected.add(nodeId);
+    w.chain.autoConfirm = true;
+    await requestGrant(w.ctx, account.id, "worker", "worker");
+    await sendGrants(w.ctx);
+    await sendGrants(w.ctx);
+    const first = await requestChannel(w.ctx, account.id, "worker", "worker");
+
+    // fnn drops the aborted channel from its list.
+    await w.payments.abandonChannel(first.temporaryChannelId);
+    w.advance(30_000);
+    await watchChannels(w.ctx);
+    expect((await requestChannel(w.ctx, account.id, "worker", "worker")).temporaryChannelId).toBe(first.temporaryChannelId);
+
+    await w.payments.abandonChannel(first.temporaryChannelId);
+    w.advance(31_000);
+    await watchChannels(w.ctx);
+    expect(all(w.ctx.db, "SELECT * FROM events WHERE kind = 'channel.aborted'")).toHaveLength(1);
+    const second = await requestChannel(w.ctx, account.id, "worker", "worker");
+    expect(second.temporaryChannelId).not.toBe(first.temporaryChannelId);
+  });
+
+  it("still waits for a node that has not accepted yet", async () => {
+    const w = world(24);
+    const { requester, project } = requesterWithProject(w);
+    await fund(w, requester.id, project.id);
+    const { account } = createAccount(w.ctx, "Kai");
+    const nodeId = "02" + "f".repeat(64);
+    await registerNode(w.ctx, account.id, { nodeId, kind: "browser", fundingLock: { codeHash: "0x" + "1".repeat(64), hashType: "type", args: "0xabcdef01" } });
+    qualify(w, account.id, project.id);
+    w.payments.connected.add(nodeId);
+    w.chain.autoConfirm = true;
+    await requestGrant(w.ctx, account.id, "worker", "worker");
+    await sendGrants(w.ctx);
+    await sendGrants(w.ctx);
+    const first = await requestChannel(w.ctx, account.id, "worker", "worker");
+    w.advance(5 * 60_000);
+    await watchChannels(w.ctx);
+    expect((await requestChannel(w.ctx, account.id, "worker", "worker")).temporaryChannelId).toBe(first.temporaryChannelId);
+    expect(all(w.ctx.db, "SELECT * FROM events WHERE kind IN ('channel.aborted', 'channel.not_accepted')")).toHaveLength(0);
+  });
+
   it("sets up a channel sized to a top-up once the first funding channel is spent", async () => {
     const w = world(22);
     const { requester, project } = requesterWithProject(w);

@@ -116,19 +116,29 @@ llvmpipe…); frames are capped at 60 a second with a mouse. After the fix: WebK
 when TaskFiber's open reaches the node after its ~20 s of accept retries, instead of waiting out the platform's
 10 minutes (`components/node/setup-plan.ts`).
 
-**Channel setup in Safari's engine stalls sometimes (open issue).** Counting every worker and top-up channel set up
-in Playwright's WebKit on Windows on 2026-12-02 (desktop and iPhone profile, local and hosted): about 5 of 16 stalled,
-at three points, all inside fiber-js:
-- TaskFiber's open never led to an accept (hosted, 1; the platform logged `channel.not_accepted` after 10 minutes);
-- the funding negotiation never finished (the platform showed `NegotiatingFunding`);
-- the funding transaction was committed, but the node never sent `channel_ready` (the platform showed
-  `AwaitingChannelReady`; seen for a top-up and for a worker channel, with the node's log kept: nothing after the
-  funding transaction was sent).
+**Channel setup in Safari's engine: two causes found and fixed.** Counting every worker and top-up channel set up in
+Playwright's WebKit on 2026-12-02 before the fix: about 5 of 16 stalled, with the browser node silent (no accept, the
+funding never finished, or no `channel_ready` though the funding transaction was committed). Reloading and unlocking did
+not recover the one stall tried.
+- **Cause 1, WebKit only:** WebKit bug 325822 (https://github.com/WebKit/WebKit/pull/77821): in a dedicated worker,
+  `Atomics.waitAsync` can miss its `Atomics.notify`. fiber-js's database worker waits for requests that way, so a
+  missed wake-up froze the node. Others saw it on the same WebKit 27.2. **Fix** (`lib/webkit-wait-async.ts`): on WebKit,
+  fiber-js's workers get an `Atomics.waitAsync` that also re-checks the watched value on a timer (1 ms doubling to
+  100 ms). Checked in the page: installed in the worker that uses it, on WebKit only.
+- **Cause 2, any browser:** the platform node held one cell (locally 8,236 CKB; hosted 94,350 CKB), and fnn cannot spend
+  unconfirmed change, so a second channel funded within a minute failed (`capacity not enough`, `FUNDING_ABORTED`; seen
+  in Chrome) and the app waited the 10-minute accept timeout. **Fix:** `watchChannels` gives up after a minute on a
+  channel the platform no longer lists, and the page asks for a new one (unit-tested). Splitting the platform's balance
+  into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort; not run yet (it moves
+  testnet funds, the team decides).
 
-Chrome and Firefox never stalled (about 10 channels). Reloading the page and unlocking the node did not recover the one
-stall it was tried on (5 minutes). Unverified on real Safari: Playwright's WebKit on Windows runs WebAssembly and WebGL
-far slower than Safari on Apple hardware, and the stalls may come from that. The page now says, after 5 minutes, that
-it is taking longer than usual and suggests Chrome or Firefox on a computer.
+After the fix, local production build, one run at a time:
+
+| Runs | Result |
+| --- | --- |
+| Worker flow, WebKit ×6 and iPhone profile ×6 | 12 of 12: payout channel ready 91–181 s after start, batch paid 1.3–6.5 s after submit (1.3 s in 9 of 12) |
+| Requester flow, iPhone profile ×3 (fund, top-up 30 CKB, refund) | 3 of 3: funded 105–154 s, topped up 216–243 s, refund 4–7 s later |
+| Channels in total | 18 of 18 (before: about 11 of 16) |
 
 The fiber-js console shows "Failed to accept channel: No channel with temp id" in WebKit runs: the hub's open reached the
 node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
@@ -168,10 +178,10 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 ## Known limitations found while testing
 
-- **Channel setup in Safari's engine stalls in about 1 of 3 tries** (Playwright's WebKit on Windows, 2026-12-02;
-  "Every browser and phone" above): inside fiber-js, at the accept, the funding or `channel_ready`. Reloading and
-  unlocking did not recover it. Not yet tried on real Safari. After 5 minutes the page says so and suggests Chrome or
-  Firefox on a computer (`components/node/setup-text.ts`).
+- **Channel setup in Safari's engine stalled in about 1 of 3 tries until 2026-12-02** (WebKit bug 325822, and the
+  platform's single cell): both fixed, 18 of 18 channels after ("Every browser and phone" above). Real Safari on Apple
+  hardware not yet tried. The platform still has one cell until `scripts/split-platform-cells.ts` runs: two channels
+  opened in the same minute cost the second one a minute.
 
 - **Top-up from the browser node: fixed on 2026-12-01.** After the first funding, the requester's channel holds little
   more than its reserve, so a top-up gets its own grant and channel, sized to its amount (ref `topup:<fundingId>`).

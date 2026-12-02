@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 // The browser Fiber node is CKBolt's, vendored byte for byte (vendor/ckbolt/SOURCE.md).
-import { useNodeController } from "@/components/app/fiber-node/use-node-controller";
+import { useNodeController } from "~/components/node/use-node-controller";
 import { useNodeKey, type NodeKey } from "@/components/app/fiber-node/use-node-key";
 import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
 import { FIBER_CURRENCY } from "@/lib/wallets/fiber-browser/constants";
