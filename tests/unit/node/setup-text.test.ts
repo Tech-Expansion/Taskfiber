@@ -12,6 +12,9 @@ describe("openingDetail", () => {
     const slow = openingDetail(OPENING_SLOW_MS);
     expect(slow).toContain("longer than usual");
     expect(slow).toContain("Keep this tab open");
-    expect(slow).toContain("reload the page and unlock your node");
+    // Reloading and unlocking did not recover a stalled channel when tried (2026-12-02), so it is not suggested; a
+    // computer with Chrome or Firefox never stalled in testing.
+    expect(slow).not.toContain("reload");
+    expect(slow).toContain("Chrome or Firefox");
   });
 });

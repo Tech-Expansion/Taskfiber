@@ -116,6 +116,20 @@ llvmpipe…); frames are capped at 60 a second with a mouse. After the fix: WebK
 when TaskFiber's open reaches the node after its ~20 s of accept retries, instead of waiting out the platform's
 10 minutes (`components/node/setup-plan.ts`).
 
+**Channel setup in Safari's engine stalls sometimes (open issue).** Counting every worker and top-up channel set up
+in Playwright's WebKit on Windows on 2026-12-02 (desktop and iPhone profile, local and hosted): about 5 of 16 stalled,
+at three points, all inside fiber-js:
+- TaskFiber's open never led to an accept (hosted, 1; the platform logged `channel.not_accepted` after 10 minutes);
+- the funding negotiation never finished (the platform showed `NegotiatingFunding`);
+- the funding transaction was committed, but the node never sent `channel_ready` (the platform showed
+  `AwaitingChannelReady`; seen for a top-up and for a worker channel, with the node's log kept: nothing after the
+  funding transaction was sent).
+
+Chrome and Firefox never stalled (about 10 channels). Reloading the page and unlocking the node did not recover the one
+stall it was tried on (5 minutes). Unverified on real Safari: Playwright's WebKit on Windows runs WebAssembly and WebGL
+far slower than Safari on Apple hardware, and the stalls may come from that. The page now says, after 5 minutes, that
+it is taking longer than usual and suggests Chrome or Firefox on a computer.
+
 The fiber-js console shows "Failed to accept channel: No channel with temp id" in WebKit runs: the hub's open reached the
 node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
 ready.
@@ -154,10 +168,10 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 ## Known limitations found while testing
 
-- **A top-up channel stalled once** (iPhone profile, 2026-12-02; above): the browser node never sent `channel_ready`
-  although the funding transaction was on chain. Not reproduced in seven later runs, with the browser node's log kept.
-  After 5 minutes in that state the page now says it is taking longer than usual and asks for a reload
-  (`components/node/setup-text.ts`); that the reload recovers it is not yet verified.
+- **Channel setup in Safari's engine stalls in about 1 of 3 tries** (Playwright's WebKit on Windows, 2026-12-02;
+  "Every browser and phone" above): inside fiber-js, at the accept, the funding or `channel_ready`. Reloading and
+  unlocking did not recover it. Not yet tried on real Safari. After 5 minutes the page says so and suggests Chrome or
+  Firefox on a computer (`components/node/setup-text.ts`).
 
 - **Top-up from the browser node: fixed on 2026-12-01.** After the first funding, the requester's channel holds little
   more than its reserve, so a top-up gets its own grant and channel, sized to its amount (ref `topup:<fundingId>`).
