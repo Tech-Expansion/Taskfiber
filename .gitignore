@@ -21,3 +21,6 @@ deploy/app.env
 # The team's design templates (kept locally, not part of the product)
 modern-landing-page.zip
 interface.zip
+
+# Recorded videos (large; shared outside git)
+submission/video/

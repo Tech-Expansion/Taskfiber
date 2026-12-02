@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Records a reference demo video of the real product on CKB testnet, as a base for the submission video. Three browser contexts, each recorded by Playwright: a requester, a worker and the operator.
- * Captions are drawn on the page; the waits on the chain are cut; the parts are joined in story order with the ffmpeg
- * that Playwright installs.
+ * Captions are drawn on the page; the waits on the chain are cut with the ffmpeg that Playwright installs; the parts are
+ * joined in story order in Chrome (stitch-videos.mjs: that ffmpeg has no concat) and re-encoded once.
  *
  *   ADMIN_TOKEN=… OUT=<dir> node scripts/e2e/record-demo.mjs [baseUrl]   (local app: gold answers from its database)
  *
@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { chromium } from "playwright-core";
+import { stitch } from "./stitch-videos.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const out = process.env.OUT ?? "demo-video";
@@ -184,8 +185,8 @@ try {
 
   // 3. Requester: released results, close and refund.
   k = req.at();
-  await req.page.reload();
-  await req.page.getByText("Released results").first().waitFor({ timeout: 60_000 });
+  // No reload: a full load stops the browser node (LESSONS F7), and the refund is paid to it. The dashboard polls.
+  await req.page.getByText(/Paid & verified/i).first().scrollIntoViewIfNeeded();
   await caption(req, "The requester sees only results whose worker has been paid");
   await req.page.getByText("Released results").first().scrollIntoViewIfNeeded();
   await pause(req, 6000);
@@ -193,7 +194,8 @@ try {
   await caption(req, "Close the project: the unspent budget comes back over Fiber to the same browser node");
   await pause(req, 2000);
   await req.page.getByRole("button", { name: /close project/i }).click();
-  await req.page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });
+  // The refund row itself ("Refund 19.6672 · paid"), not the activity list.
+  await req.page.locator("div.flex.items-center", { hasText: /^Refund .*· paid$/ }).first().waitFor({ timeout: 5 * 60_000 });
   await caption(req, "Refunded over Fiber");
   await pause(req, 5000);
   keep(req, k);
@@ -240,6 +242,9 @@ order.forEach(([name, from, to], i) => {
   execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-ss", (from / 1000).toFixed(2), "-to", (to / 1000).toFixed(2), "-i", files[name], "-c:v", "libvpx-vp9", "-b:v", "1M", "-an", piece]);
   pieces.push(piece);
 });
-writeFileSync(join(out, "list.txt"), pieces.map((p) => `file '${p.replace(/\\/g, "/").split("/").pop()}'`).join("\n"));
-execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(out, "list.txt"), "-c", "copy", join(out, "taskfiber-demo.webm")]);
+// Playwright's ffmpeg has no concat demuxer or filter: join in Chrome (stitch-videos.mjs), then re-encode once so the
+// file carries its duration.
+const joined = join(out, "joined.webm");
+await stitch(joined, pieces);
+execFileSync(ffmpeg, ["-y", "-loglevel", "error", "-i", joined, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "34", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", join(out, "taskfiber-demo.webm")]);
 log(`video: ${join(out, "taskfiber-demo.webm")}`);
