@@ -78,8 +78,14 @@ async function answerAll(labels) {
     // count() first: isEnabled() would wait for a button that does not exist yet.
     const submit = page.getByRole("button", { name: /^submit (test|batch)/i });
     if ((await submit.count()) > 0 && (await submit.isEnabled())) {
-      if (isPhone) await submit.tap();
-      else await submit.click();
+      if (isPhone) {
+        // The labeler keeps its controls at the bottom of a phone's screen: Submit must be on screen without scrolling,
+        // so it is tapped where it is (locator.tap() would scroll it into view and hide a broken sticky bar).
+        const box = await submit.boundingBox();
+        const height = await page.evaluate(() => innerHeight);
+        if (!box || box.y < 0 || box.y + box.height > height) throw new Error(`Submit is off screen on a phone (top ${box?.y}, screen ${height})`);
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      } else await submit.click();
       return;
     }
   }

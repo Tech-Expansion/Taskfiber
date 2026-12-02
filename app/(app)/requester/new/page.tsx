@@ -131,7 +131,8 @@ function NewProject() {
         </div>
         <Panel label="Task">
           <div className="grid gap-5">
-            <div className="grid grid-cols-2 gap-3">
+            {/* One column on phones: "classification" is wider than half a phone in Audiowide. */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(["pairwise", "image"] as const).map((t) => (
                 <button
                   key={t}
@@ -209,7 +210,7 @@ function NewProject() {
                           <select
                             value={it.goldAnswer ?? ""}
                             onChange={(e) => setGold(i, e.target.value || null)}
-                            className="border border-white/15 bg-input/60 px-2 py-1 text-[11px] outline-none focus:border-accent rounded-lg"
+                            className="min-h-11 rounded-lg border border-white/15 bg-input/60 px-2 py-1 text-base outline-none focus:border-accent sm:pointer-fine:min-h-0 sm:pointer-fine:text-[11px]"
                           >
                             <option value="">real item</option>
                             {labelSet.map((l) => (

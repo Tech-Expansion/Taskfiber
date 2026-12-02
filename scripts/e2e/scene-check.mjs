@@ -38,8 +38,10 @@ const state = (page) =>
       count: canvases.length,
       knots: document.querySelectorAll("canvas[data-knot]").length,
       knotMode: document.querySelector("[data-knot-mode]")?.getAttribute("data-knot-mode") ?? null,
+      knotSettled: document.querySelector("canvas[data-knot]")?.dataset.settled ?? null,
       pointerEvents: c ? getComputedStyle(c).pointerEvents : null,
       tabIndex: c ? c.tabIndex : null,
+      settled: c?.dataset.settled ?? null,
       width: c?.width ?? 0,
       clientWidth: c?.clientWidth ?? 0,
       dpr: devicePixelRatio,
@@ -110,27 +112,30 @@ try {
   const page = await context.newPage();
   const decoder = await context.newPage();
   await page.goto(base);
-  const animated = await waitMode(page, "animate");
+  // Animating, or (CPU-drawn WebGL) a still frame chosen at start.
+  const animated = (await waitMode(page, "animate", 8_000)) || ((await state(page)).settled === "software" && (await waitMode(page, "still", 1_000)));
   const s = await state(page);
   check("landing is cross-origin isolated", s.isolated);
-  check("the background scene animates", animated, `mode ${s.mode}`);
+  check("the background scene animates (or starts still on a CPU renderer)", animated, `mode ${s.mode}, settled: ${s.settled ?? "no"}`);
   check("exactly one background canvas", s.count === 1, `found ${s.count}`);
   check("the canvas takes no pointer events", s.pointerEvents === "none", `pointer-events: ${s.pointerEvents}`);
   check("the canvas is out of the tab order", s.tabIndex === -1, `tabIndex ${s.tabIndex}`);
 
   // The landing page's fiber knot: one canvas, animating, drawing.
   const knotAnimates = await page
-    .waitForFunction(() => document.querySelector("[data-knot-mode]")?.getAttribute("data-knot-mode") === "animate", null, { timeout: 15_000 })
+    .waitForFunction(() => {
+      const mode = document.querySelector("[data-knot-mode]")?.getAttribute("data-knot-mode");
+      return mode === "animate" || (mode === "still" && document.querySelector("canvas[data-knot]")?.dataset.settled);
+    }, null, { timeout: 15_000 })
     .then(() => true, () => false);
-  check("the fiber knot animates", knotAnimates, `mode ${(await state(page)).knotMode}`);
+  const ks = await state(page);
+  check("the fiber knot animates (or settled on a still frame)", knotAnimates, `mode ${ks.knotMode}, settled: ${ks.knotSettled ?? "no"}`);
   check("exactly one knot canvas", (await state(page)).knots === 1);
   await page.waitForTimeout(1_500);
   if (shots) await page.screenshot({ path: `${shots}/scene-${name}-landing.png` });
   const knotBox = await page.locator("[data-knot-mode]").boundingBox();
   if (knotBox) {
     await page.locator("[data-knot-mode]").scrollIntoViewIfNeeded();
-    // Hide the step caption (white on the last step), so only the fibers count.
-    await page.addStyleTag({ content: "[data-knot-mode] ~ p { visibility: hidden !important }" });
     const k = await page.screenshot({ clip: (await page.locator("[data-knot-mode]").boundingBox()) ?? knotBox, path: shots ? `${shots}/scene-${name}-knot.png` : undefined });
     const knotShare = await linePixels(decoder, k, true);
     check("the fiber knot draws", knotShare > 0.01, `${(knotShare * 100).toFixed(2)} % fiber pixels`);
@@ -143,7 +148,31 @@ try {
   const b = await page.screenshot();
   const share = await linePixels(decoder, a);
   check("the scene draws lines", share > 0.005, `${(share * 100).toFixed(2)} % line pixels`);
-  check("the scene moves", !a.equals(b));
+  // A renderer too slow to animate (CPU-drawn WebGL, e.g. Playwright's WebKit on Windows) settles on a still frame.
+  const settled = (await state(page)).settled;
+  if (settled) check(`too slow to animate here, so the scene settled on a still frame (${settled})`, a.equals(b));
+  else check("the scene moves", !a.equals(b));
+  // No false alarm where WebGL runs on a GPU (Chrome and Firefox here; Playwright's WebKit on Windows draws on the CPU).
+  if (["chrome", "edge", "firefox", "pixel"].includes(name)) check("a GPU-backed browser keeps the scene moving", !settled, `settled: ${settled ?? "no"}`);
+
+  // The page stays responsive with the scene on: the delay of a zero timeout, 60 samples on /work after the scene had
+  // time to settle if it must (p95 under 40 ms; a frame at 30 fps is 33 ms).
+  const busy = await context.newPage();
+  await busy.goto(`${base}/work`);
+  await busy.waitForTimeout(6_000);
+  const lag = await busy.evaluate(async () => {
+    const lags = [];
+    for (let i = 0; i < 60; i++) {
+      const t = performance.now();
+      await new Promise((ok) => setTimeout(ok, 0));
+      lags.push(performance.now() - t);
+      await new Promise((ok) => setTimeout(ok, 20));
+    }
+    lags.sort((x, y) => x - y);
+    return lags[56];
+  });
+  check("the page stays responsive with the scene on", lag < 40, `p95 timer delay ${lag.toFixed(1)} ms, settled: ${(await state(busy)).settled ?? "no"}`);
+  await busy.close();
 
   // Context loss (iOS Safari drops WebGL contexts under memory pressure): CSS fallback, then back on restore.
   await page.evaluate(() => {
@@ -154,7 +183,14 @@ try {
   });
   check("a lost context falls back to the CSS background", await waitMode(page, "fallback", 5_000));
   await page.evaluate(() => window.__lose.restoreContext());
-  check("a restored context animates again", await waitMode(page, "animate", 5_000));
+  // Back to animating, or to its still frame if the scene settled (it may settle while this test runs).
+  const back = await page
+    .waitForFunction(() => {
+      const mode = document.querySelector("[data-scene-root]")?.getAttribute("data-scene-mode");
+      return mode === "animate" || (mode === "still" && document.querySelector("canvas[data-scene]")?.dataset.settled);
+    }, null, { timeout: 5_000 })
+    .then(() => true, () => false);
+  check("a restored context comes back", back, `mode ${(await state(page)).mode}, settled: ${(await state(page)).settled ?? "no"}`);
 
   // Rotation: the canvas follows the new viewport at the capped pixel ratio.
   const before = page.viewportSize();

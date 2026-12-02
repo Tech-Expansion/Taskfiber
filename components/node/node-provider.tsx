@@ -6,7 +6,7 @@ import { useNodeController } from "@/components/app/fiber-node/use-node-controll
 import { useNodeKey, type NodeKey } from "@/components/app/fiber-node/use-node-key";
 import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
 import { FIBER_CURRENCY } from "@/lib/wallets/fiber-browser/constants";
-import { acceptHubChannel } from "@/lib/wallets/fiber-browser/hub-accept";
+import { acceptHubChannel, HUB_ACCEPT_MESSAGE } from "@/lib/wallets/fiber-browser/hub-accept";
 import { dialHub } from "@/lib/wallets/fiber-browser/hub-link";
 import { canRunNode, checkIsolation, type IsolationReport } from "@/lib/wallets/fiber-browser/isolation";
 import type { NodeState } from "@/lib/wallets/fiber-browser/node-controller";
@@ -14,6 +14,8 @@ import { dialableAddresses, needsTlsPeers } from "@/lib/wallets/fiber-browser/no
 import type { BrowserFiberNode } from "@/lib/wallets/fiber-browser/node-port";
 import { api, ApiError, errorText } from "~/lib/api";
 import { useAccount } from "~/components/app/account-provider";
+import { nextSetupAction, type SetupView } from "~/components/node/setup-plan";
+import { openingDetail } from "~/components/node/setup-text";
 
 /**
  * The visitor's own Fiber node, running in this tab (fiber-js 0.10.1 WASM through CKBolt's library), and everything
@@ -38,12 +40,6 @@ export type SetupStep = "idle" | "grant" | "grant-sent" | "channel" | "accepting
 export interface SetupProgress {
   step: SetupStep;
   detail: string | null;
-}
-
-interface SetupView {
-  connected: boolean;
-  grant: { status: "queued" | "sent" | "confirmed" | "failed"; amount: string; txHash: string | null; error: string | null } | null;
-  channel: { status: "none" | "requested" | "opening" | "ready"; platformCanSend: string; nodeCanSend: string; temporaryChannelId: string | null };
 }
 
 interface NodeCtx {
@@ -225,6 +221,10 @@ export function NodeProvider({ children }: { children: ReactNode }) {
         const query = purpose === "worker" ? "purpose=worker" : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
         let accepted: string | null = null;
         let askedRefill = false;
+        // When this run first saw the channel opening, to say so if it takes far longer than usual (setup-text.ts).
+        let openingSince: number | null = null;
+        // A channel TaskFiber opened that this node could not accept yet (its open arrived late): accepted again next round.
+        let pendingAccept: { temporaryChannelId: string; fundingAmount: bigint } | null = null;
         while (Date.now() < end) {
           if (!controller.node) {
             progress(k, "error", "Start your Fiber node first.");
@@ -232,24 +232,43 @@ export function NodeProvider({ children }: { children: ReactNode }) {
           }
           try {
             const view = await api<SetupView>(`/api/node/setup?${query}`);
-            if (view.channel.status === "ready") {
+            const action = nextSetupAction(view, { accepted, pendingAccept: pendingAccept?.temporaryChannelId ?? null });
+            if (action === "ready") {
               progress(k, "ready");
               return true;
             }
-            if (view.channel.status === "opening" || (accepted && view.channel.temporaryChannelId === accepted)) {
-              progress(k, "opening", "The channel's funding transaction is confirming on CKB testnet (about a minute).");
-            } else if (!view.grant || view.grant.status === "failed") {
+            if (action === "opening") {
+              openingSince ??= Date.now();
+              progress(k, "opening", openingDetail(Date.now() - openingSince));
+            } else if (action === "ask-grant") {
               progress(k, "grant", "Asking TaskFiber for testnet CKB for your node's channel reserve.");
               await api("/api/node/grant", { body: { purpose, ref } });
-            } else if (view.grant.status !== "confirmed") {
-              progress(k, "grant-sent", view.grant.txHash ? `Grant transaction ${view.grant.txHash.slice(0, 12)}… is confirming.` : "The grant is queued.");
+            } else if (action === "wait-grant") {
+              progress(k, "grant-sent", view.grant?.txHash ? `Grant transaction ${view.grant.txHash.slice(0, 12)}… is confirming.` : "The grant is queued.");
             } else {
-              progress(k, "channel", "Asking TaskFiber's node to open a channel to yours.");
               try {
-                const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", { body: { purpose, ref } });
+                let target: { temporaryChannelId: string; fundingAmount: bigint } | null = pendingAccept;
+                if (action === "open-channel" || !target) {
+                  progress(k, "channel", "Asking TaskFiber's node to open a channel to yours.");
+                  const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", { body: { purpose, ref } });
+                  target = { temporaryChannelId, fundingAmount: BigInt(peerShare) };
+                }
                 progress(k, "accepting", "Your node is accepting the channel.");
-                await acceptHubChannel(controller.node, { temporaryChannelId, fundingAmount: BigInt(peerShare) });
-                accepted = temporaryChannelId;
+                pendingAccept = null;
+                try {
+                  await acceptHubChannel(controller.node, target);
+                } catch (e) {
+                  // TaskFiber's open has not reached this node within the accept retries (a slow phone or network): accept
+                  // the same channel again next round, while TaskFiber still waits for it (setup-plan.ts).
+                  if (e instanceof Error && e.message === HUB_ACCEPT_MESSAGE.NOT_ARRIVED) {
+                    pendingAccept = target;
+                    progress(k, "accepting", "TaskFiber's channel has not reached your node yet. Trying again.");
+                    await sleep(4_000);
+                    continue;
+                  }
+                  throw e;
+                }
+                accepted = target.temporaryChannelId;
                 progress(k, "opening", "Channel accepted. Its funding transaction is confirming on CKB testnet.");
               } catch (e) {
                 // Not enough on chain yet (indexer lag), not connected yet, or already opening: wait and look again.

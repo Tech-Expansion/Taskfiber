@@ -9,7 +9,8 @@ About 10 minutes per phone, on https://taskfiber.texlabs.org. Testnet only; noth
 ## iPhone (Safari, iOS 16.4 or later)
 
 1. **Landing.**
-   - The red light lines move behind the page.
+   - The red light lines move behind the page. On a slow phone they may stop after a few seconds: by design, the
+     scene settles on a still frame when the phone cannot keep up, so the node and the page stay fast.
    - The glowing knot turns, below the buttons.
    - No "Built with Spline" badge.
    - Scrolling is smooth.

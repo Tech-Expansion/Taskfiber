@@ -4,8 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * TaskFiber, after the team's "modern-landing-page" template: its Spline "motion trails" scene (deep navy, red, pink
- * and blue line bundles) behind every page (components/scene/scene-background.tsx), white type, Audiowide for display,
+ * TaskFiber, after the team's "modern-landing-page" template: light trails in WebGL (deep navy, red and blue line
+ * bundles, our own code: components/scene/) behind every page, white type, Audiowide for display (digits from Saira),
  * pill buttons, a red neon glow on hover, and the template's purple as a second colour.
  */
 :root {
@@ -88,19 +88,20 @@
   html {
     background: var(--background);
     color: var(--foreground);
-    overflow-x: hidden;
+    /* clip, not hidden: hidden on both html and body makes body a scroll container and breaks every sticky element (LESSONS N9). */
+    overflow-x: clip;
     max-width: 100vw;
     scrollbar-width: thin;
     scrollbar-color: #3a3466 transparent;
   }
   /*
    * Transparent, so the fixed scene layer (z-index -10) shows through. Text on the scene gets a dark halo: invisible on
-   * the dark scene, it keeps white text readable if the scene fails and Chrome shows its light-grey error page (load
-   * fires for that too, so the page cannot tell). Panels and white surfaces turn it off.
+   * the dark background, it keeps white text readable where a bright trail passes behind it. Panels and white surfaces
+   * turn it off.
    */
   body {
     background: transparent;
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
     /* Phones with a notch or a home bar (viewport-fit=cover): keep content out of them. Zero elsewhere. */
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

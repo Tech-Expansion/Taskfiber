@@ -35,5 +35,5 @@ against the spike fnn nodes.
 | Cash-out to local currency (Twine, Dular, exchanges) | Links only | No integration. |
 | Hold invoices | Real in spike S2 only | Not used in the product flow. |
 | Mainnet | Not in scope | Testnet only. No real funds. |
-| Landing page hero (a knot of glowing fibers with pulses running along them, and captions stepping through fund, qualify, label, paid) | **Illustration** | An animation, not live data: the pulses stand for payments but are not tied to real ones. The live numbers are in the page's "Live" section, read from the database. |
+| Landing page hero (a knot of glowing fibers with pulses running along them) | **Illustration** | An animation, not live data: the pulses stand for payments but are not tied to real ones. The live numbers are in the page's "Live" section, read from the database. |
 | 3D background | Decoration | TaskFiber's own WebGL scene after the design template's look (docs/THIRD_PARTY.md); nothing third-party is loaded. |

@@ -200,8 +200,11 @@ export function Labeler({
         </div>
       )}
 
-      {/* On phones the controls stay at the bottom of the screen (above the home bar), so submit is always one tap away. */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-background/85 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md md:static md:mx-0 md:gap-4 md:bg-transparent md:px-0 md:pb-0 md:pt-5 md:backdrop-blur-none">
+      {/*
+        On touch screens (a phone held either way) the controls stay at the bottom of the screen, above the home bar, so
+        Submit is always one tap away. On a wide screen with a mouse they sit under the item.
+      */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-background/85 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md md:-mx-8 md:px-8 md:pointer-fine:static md:pointer-fine:mx-0 md:pointer-fine:gap-4 md:pointer-fine:bg-transparent md:pointer-fine:px-0 md:pointer-fine:pb-0 md:pointer-fine:pt-5 md:pointer-fine:backdrop-blur-none">
         <div className="flex items-center gap-2">
           <Btn size="sm" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous">
             <ArrowLeft className="size-3" />

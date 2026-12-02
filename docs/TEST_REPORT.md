@@ -89,12 +89,32 @@ build on CKB testnet (with `INSECURE_COOKIES=1`), then the hosted app.
 | Requester flow, WebKit | Node online 14.5 s → funded from the browser node 146.9 s → **top-up 30 CKB** 252.0 s → refund 259.0 s. |
 | Requester flow, Firefox | Node online 12.1 s → funded 144.6 s → top-up 30 CKB 258.1 s → refund 261.9 s. |
 | Requester flow, Chrome (`--keep-open`, for the worker runs) | Node online 10.3 s → funded 167.3 s. |
+| Requester flow, iPhone profile | First run: a test bug (it waited for the header's "Node online", which phones show as a dot). Second run: node online 16.1 s → funded 108.4 s → **the top-up channel never became ready**: the platform's node showed it `AwaitingChannelReady` with the funding transaction committed 69 blocks earlier; the browser node never sent `channel_ready`. Third run: node online 14.3 s → funded 106.1 s → top-up 210.7 s → refund 218.6 s. Four more runs (fund + top-up + refund, with the browser node's log kept): all passed, top-up 75–125 s after the click. |
 | Worker flow, Firefox | Node online 10.6 s → **paid 1.4 s after submit**. |
 | Worker flow, WebKit, then cash-out | Node online 10.9 s → qualified 24.6 s → channel ready 122.8 s → **paid 3.4 s after submit** → cash-out: 103.99999472 CKB reached the typed address (tx `0x2d5bb000…`) about 12 s after the click. |
 | Worker flow, iPhone profile (answers tapped) | Node online 11.9 s → **paid 1.4 s after submit**. |
 | Worker flow, Pixel profile (answers tapped) | Node online 8.8 s → **paid 1.3 s after submit**. |
 | Hosted worker flow, WebKit | Node online 11.3 s → qualified 26.7 s → channel ready 111.7 s → paid 10.2 s after submit. The server's log puts the time in the browser node: 3.9 s to make the invoice, 5.5 s to settle the payment (Chrome on the same host: 3.4 s in all). Real Safari not measured yet. |
 | Found and fixed | The shared demo session could not sign in to the operator view (403, the demo's read-only rule); a test that waited for the header's "Node online", which phones show as a dot. |
+| Review (whole branch) | Found that no sticky element stuck, in any engine: `overflow-x: hidden` on both html and body made body a scroll container, so the labeler's Submit bar stayed below the fold on phones (measured: top 760 px on a 664 px screen) and the header scrolled away. The flows had passed because `locator.tap()` scrolls first. **Fixed** with `overflow-x: clip`; the phone flow now checks that Submit is on screen and taps it where it is, and the phone audit checks the header after scrolling. Also found and fixed: the gold-answer selects of an uploaded file (11 px, 34 px tall), 14 px inputs on a phone held sideways (wider than the sm breakpoint), and "Image classification" spilling out of its card at 390 px. |
+
+**The scene's cost, measured (review finding).** The delay of a zero timeout on /work (60 samples) and the frames a
+second, with the scene animating and with it still (reduced motion), on the local production build:
+
+| Engine | Animating | Still |
+| --- | --- | --- |
+| Chrome | p95 5.6 ms, 76 fps | p95 6.0 ms, 76 fps |
+| WebKit 27.2 (Windows) | p95 62.4 ms, **13 fps** | p95 18.1 ms, 62 fps |
+| iPhone profile (WebKit) | p95 48.3 ms (max 78.8), **5 fps** | p95 17.4 ms, 61 fps |
+
+Playwright's WebKit on Windows draws WebGL on the CPU, and the scene starved the page and the browser node: on the
+hosted app a WebKit worker's payout took 10.2 s (2.4 s with the scene still), and in one run the node never accepted its
+payout channel (the platform logged `channel.not_accepted` after 10 minutes). **Fixed:** a scene that cannot keep 20
+frames a second (12 on touch screens) for 4 s settles on a still frame, at once on a known CPU renderer (SwiftShader,
+llvmpipe…); frames are capped at 60 a second with a mouse. After the fix: WebKit p95 16.6 ms and iPhone profile 17.8 ms
+(the scene settles), Chrome 6.0 ms and Firefox 4.7 ms (still animating). The setup also accepts the same channel again
+when TaskFiber's open reaches the node after its ~20 s of accept retries, instead of waiting out the platform's
+10 minutes (`components/node/setup-plan.ts`).
 
 The fiber-js console shows "Failed to accept channel: No channel with temp id" in WebKit runs: the hub's open reached the
 node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
@@ -133,6 +153,11 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
 
 ## Known limitations found while testing
+
+- **A top-up channel stalled once** (iPhone profile, 2026-12-02; above): the browser node never sent `channel_ready`
+  although the funding transaction was on chain. Not reproduced in seven later runs, with the browser node's log kept.
+  After 5 minutes in that state the page now says it is taking longer than usual and asks for a reload
+  (`components/node/setup-text.ts`); that the reload recovers it is not yet verified.
 
 - **Top-up from the browser node: fixed on 2026-12-01.** After the first funding, the requester's channel holds little
   more than its reserve, so a top-up gets its own grant and channel, sized to its amount (ref `topup:<fundingId>`).

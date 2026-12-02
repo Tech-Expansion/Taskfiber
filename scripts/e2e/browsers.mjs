@@ -6,6 +6,7 @@
  *   WebKit 27.2, the engine of Safari);
  * - iphone: WebKit with the iPhone 13 profile (390×844, touch, mobile viewport);
  * - pixel: Chrome with the Pixel 7 profile (Android).
+ * REDUCED_MOTION=1: every context prefers reduced motion (still 3D scenes).
  * CHROME_ARGS: one extra Chrome flag, e.g. --host-resolver-rules=MAP <host> <ip> while a new hostname is still
  * negatively cached by the local resolver.
  */
@@ -32,6 +33,8 @@ export async function openBrowser(name = process.env.BROWSER ?? "chrome", opts =
   }
   if (name === "iphone") profile = devices["iPhone 13"];
   if (name === "pixel") profile = devices["Pixel 7"];
+  // REDUCED_MOTION=1: the page sees prefers-reduced-motion (the 3D scenes draw one still frame), to compare their cost.
+  if (process.env.REDUCED_MOTION === "1") profile = { ...profile, reducedMotion: "reduce" };
   const context = await browser.newContext({ ...profile, ...(opts.context ?? {}) });
   const isPhone = name === "iphone" || name === "pixel";
   /** Another context with the same device profile (e.g. with `reducedMotion`). */

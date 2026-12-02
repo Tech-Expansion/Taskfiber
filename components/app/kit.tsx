@@ -88,9 +88,10 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
-// 16 px text below the sm breakpoint: iOS Safari zooms the page into any smaller input when it gets focus.
+// 16 px text on touch screens (a phone held sideways too): iOS Safari zooms the page into any smaller input when it gets
+// focus. 14 px only on a wide screen with a mouse.
 export const inputClass =
-  "min-h-11 w-full rounded-xl border border-white/15 bg-input/80 px-4 py-2.5 text-base text-foreground sm:text-sm placeholder:text-white/35 outline-none transition-all duration-300 focus:border-red-400 focus:glow-red-soft";
+  "min-h-11 w-full rounded-xl border border-white/15 bg-input/80 px-4 py-2.5 text-base text-foreground sm:pointer-fine:text-sm placeholder:text-white/35 outline-none transition-all duration-300 focus:border-red-400 focus:glow-red-soft";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputClass, props.className)} />;

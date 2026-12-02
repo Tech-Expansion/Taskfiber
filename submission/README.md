@@ -109,8 +109,12 @@ flowchart LR
   pay is never custodial.
 - **Browser nodes have no watchtower,** and a worker's tab must be open to receive (a phone suspends tabs in the
   background). Payouts wait until it is.
+- **A new channel can stall, rarely.** Once in about ten top-up channels in testing (iPhone profile), the browser node did
+  not report the channel ready although its funding transaction was on chain; a rerun passed. After 5 minutes the page
+  says it is taking longer than usual and asks for a reload.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
-- **Browsers.** The browser Fiber node needs `Atomics.waitAsync`: Chrome, Edge, Firefox 145+, Safari 16.4+. The worker
+- **Browsers.** The browser Fiber node needs `Atomics.waitAsync`: Chrome, Edge, Firefox 145+, Safari 16.4+ (the versions
+  that shipped it; Firefox 141 was measured not to work). The worker
   and requester flows passed on testnet in Chrome, Firefox 159, WebKit 27.2 (Safari's engine) and an iPhone profile, the
   worker flow also in an Android profile; real Safari and phone hardware are not yet tested. Older browsers are told to
   update.

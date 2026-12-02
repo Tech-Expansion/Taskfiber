@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} ${digits.variable} font-sans antialiased overflow-x-hidden`}>
+      <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} ${digits.variable} font-sans antialiased overflow-x-clip`}>
         <SceneBackground />
         {children}
         <Toaster

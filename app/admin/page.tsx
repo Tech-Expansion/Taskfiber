@@ -81,7 +81,7 @@ function Overview({ data }: { data: Overview }) {
   const failed = data.transfers.filter((t) => t.status !== "paid" && t.lastError);
   return (
     <div className="mt-8 space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <Panel label="Platform node">
           <Stat label={data.node.info ? `fnn ${data.node.info.version} · ${data.node.info.network}` : "unreachable"} value={data.node.channels.length} sub="channels" />
           {data.node.info && <CopyValue className="mt-3" value={data.node.info.nodeId} display={short(data.node.info.nodeId, 8, 6)} />}
@@ -116,7 +116,7 @@ function Overview({ data }: { data: Overview }) {
         </Table>
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel label="Workers · blocked first">
           <Table head={["worker", "project", "status", "accuracy", "tier", "batches", "flagged"]}>
             {data.workers.map((w) => (
@@ -158,7 +158,7 @@ function Overview({ data }: { data: Overview }) {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel label="Platform channels">
           <Table head={["peer", "status", "platform side", "peer side"]}>
             {data.node.channels.map((c) => (

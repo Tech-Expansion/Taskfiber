@@ -68,14 +68,36 @@ async function audit(label) {
       cut.add(el);
       if (!cut.has(el.parentElement)) out.clipped.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")} "${(el.textContent || "").trim().slice(0, 24)}" ${Math.round(b.left)}..${Math.round(b.right)}`);
     }
+    // Text wider than its own box (a long word in a narrow card): visible overflow, not a scroller, not truncated.
+    out.spill = [];
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.closest("[data-scene-root], [aria-hidden=true], .sr-only, script, style, svg")) continue;
+      const st = getComputedStyle(el);
+      if (st.overflowX !== "visible" || st.display === "inline" || st.display === "none" || st.visibility === "hidden") continue;
+      const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (hasText && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+        out.spill.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 28)}" ${el.scrollWidth}>${el.clientWidth}`);
+    }
     return out;
   });
-  const ok = r.overflow <= 0 && r.inputs.length === 0 && r.small.length === 0 && r.clipped.length === 0;
+  // A sticky header must stay on screen while the page scrolls (an overflow rule on html/body breaks every sticky).
+  r.headerTop = await page.evaluate(async () => {
+    const header = document.querySelector("header.sticky");
+    if (!header || document.documentElement.scrollHeight < innerHeight + 300) return null;
+    scrollTo(0, 300);
+    await new Promise((done) => setTimeout(done, 300));
+    const top = header.getBoundingClientRect().top;
+    scrollTo(0, 0);
+    return top;
+  });
+  const ok = r.overflow <= 0 && r.inputs.length === 0 && r.small.length === 0 && r.clipped.length === 0 && r.spill.length === 0 && (r.headerTop === null || Math.abs(r.headerTop) <= 1);
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  [${name}] ${label}`);
   if (r.overflow > 0) console.log(`      wider than the screen by ${r.overflow} px`);
   if (r.inputs.length) console.log(`      inputs under 16 px: ${r.inputs.join(" | ")}`);
   if (r.small.length) console.log(`      targets under 44 px (${r.small.length}): ${r.small.slice(0, 12).join(" | ")}`);
+  if (r.headerTop !== null && Math.abs(r.headerTop) > 1) console.log(`      the sticky header scrolled away (top ${Math.round(r.headerTop)} px after scrolling 300 px)`);
+  if (r.spill.length) console.log(`      text wider than its box (${r.spill.length}): ${r.spill.slice(0, 6).join(" | ")}`);
   if (r.clipped.length) console.log(`      cut off at the screen edge (${r.clipped.length}): ${r.clipped.slice(0, 6).join(" | ")}`);
   if (shots) await page.screenshot({ path: `${shots}/phone-${name}-${label.replace(/\W+/g, "-")}.png`, fullPage: true, scale: "css" });
 }
@@ -97,6 +119,14 @@ try {
   }
   await page.goto(`${base}/requester/new`);
   await audit("requester, new project");
+  // An uploaded file shows a table of its items, each with a select for its gold answer.
+  const file = page.locator('input[type=file][accept*="csv"]');
+  if (await file.count()) {
+    const rows = ["prompt,response_a,response_b,gold", ...Array.from({ length: 14 }, (_, i) => `Question ${i},Answer one,Answer two,${i < 12 ? "A" : ""}`)];
+    await file.setInputFiles({ name: "items.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join(String.fromCharCode(10))) });
+    await page.locator("select").first().waitFor({ timeout: 10_000 }).catch(() => undefined);
+    await audit("requester, new project with an uploaded file");
+  }
   await page.goto(`${base}/api/demo/login`);
   await page.waitForURL(/\/requester/, { timeout: 20_000 }).catch(() => undefined);
   await audit("requester, projects");
@@ -114,6 +144,13 @@ try {
     await page.getByPlaceholder("ADMIN_TOKEN").press("Enter");
     await page.getByText(/payments|channels/i).first().waitFor({ timeout: 20_000 }).catch(() => undefined);
     await audit("admin, overview");
+  }
+  // Landscape: a phone turned sideways is wider than the sm breakpoint but still a touch screen.
+  const v = page.viewportSize();
+  await page.setViewportSize({ width: v.height + (v.height < 700 ? 180 : 0), height: v.width });
+  for (const [label, path] of [["landscape, work", "/work"], ["landscape, new project", "/requester/new"]]) {
+    await page.goto(`${base}${path}`);
+    await audit(label);
   }
 } finally {
   await browser.close();
