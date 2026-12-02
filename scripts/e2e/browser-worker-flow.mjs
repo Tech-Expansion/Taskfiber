@@ -13,7 +13,7 @@
  *
  * Needs `npm run dev` (with .env.local: real payments, grant wallet), the spike nodes running, and an active project.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { openBrowser } from "./browsers.mjs";
 
@@ -51,6 +51,9 @@ const page = await context.newPage();
 step(`browser: ${browserName}`);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+// CONSOLE_LOG=<file>: every console line of the page (the browser node logs there), for debugging.
+if (process.env.CONSOLE_LOG) page.on("console", (m) => appendFileSync(process.env.CONSOLE_LOG, `${new Date().toISOString()} ${m.type()} ${m.text().replace(/%c/g, "").slice(0, 400)}
+`));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
 async function shot(name) {
@@ -90,7 +93,7 @@ try {
   await page.getByPlaceholder("Node password").fill("taskfiber-e2e-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-e2e-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
-  await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+  await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
   step("browser node online");
 
   const projects = await page.evaluate(async () => (await (await fetch("/api/work/projects")).json()).projects);

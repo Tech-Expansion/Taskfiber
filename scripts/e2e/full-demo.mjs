@@ -48,7 +48,7 @@ async function startNode(page) {
   await page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-demo-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
-  await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+  await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
 }
 
 async function answerAll(page, labels) {
@@ -143,6 +143,6 @@ async function startNodeIfLocked(page) {
   if (await unlock.count()) {
     await page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
     await unlock.click();
-    await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+    await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
   }
 }

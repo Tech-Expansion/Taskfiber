@@ -12,6 +12,7 @@
  *
  * Needs `npm run dev` (with .env.local: real payments, grant wallet) and the spike nodes running.
  */
+import { appendFileSync } from "node:fs";
 import { openBrowser } from "./browsers.mjs";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
@@ -32,6 +33,9 @@ const page = await context.newPage();
 console.log(`browser: ${browserName}`);
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+// CONSOLE_LOG=<file>: every console line of the page (the browser node logs there), for debugging.
+if (process.env.CONSOLE_LOG) page.on("console", (m) => appendFileSync(process.env.CONSOLE_LOG, `${new Date().toISOString()} ${m.type()} ${m.text().replace(/%c/g, "").slice(0, 400)}
+`));
 page.on("dialog", (d) => void d.accept());
 const shot = (name) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 
@@ -53,7 +57,7 @@ try {
   await page.getByPlaceholder("Node password").fill("taskfiber-e2e-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-e2e-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
-  await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+  await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
   step("browser node online");
 
   await page.getByRole("button", { name: /fund from my fiber node/i }).click();

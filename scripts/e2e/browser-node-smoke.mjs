@@ -32,7 +32,7 @@ await page.getByPlaceholder("Repeat password").fill("taskfiber-smoke-pass");
 await page.getByRole("button", { name: /create & start node/i }).click();
 console.log("isolated:", await page.evaluate(() => crossOriginIsolated));
 try {
-  await page.getByText("Node online").first().waitFor({ timeout: 120_000 });
+  await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
   console.log(`node online after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 } catch (e) {
   console.log("node did not come online:", String(e).slice(0, 200));
