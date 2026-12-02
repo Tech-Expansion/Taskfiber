@@ -35,9 +35,9 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
   if (n.isolation && !n.hasWaitAsync) {
     return (
       <Panel label="Your Fiber node" right={right}>
-        <Notice tone="error" title="This browser cannot run a Fiber node yet">
-          The Fiber node (fiber-js) needs a browser feature, Atomics.waitAsync, that Firefox does not have yet. Open TaskFiber in
-          Chrome or Edge (or a recent Safari) to get paid.
+        <Notice tone="error" title="This browser cannot run a Fiber node">
+          Update your browser to run a Fiber node: Chrome or Edge, Firefox 145+, or Safari 16.4+. The node (fiber-js) needs
+          Atomics.waitAsync, which this version does not have.
         </Notice>
       </Panel>
     );
@@ -47,8 +47,8 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
     return (
       <Panel label="Your Fiber node" right={right}>
         <Notice tone="error" title="This browser cannot run the node here">
-          The node needs a cross-origin isolated, secure page with SharedArrayBuffer. Use a current Chrome, Edge or Firefox over
-          HTTPS (or localhost).
+          The node needs a cross-origin isolated, secure page with SharedArrayBuffer. Use a current Chrome, Edge, Firefox or
+          Safari over HTTPS (or localhost).
         </Notice>
       </Panel>
     );
@@ -120,7 +120,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
           {busy || n.key.busy ? "Working" : hasKey ? "Unlock & start node" : "Create & start node"}
         </Btn>
         {(n.key.error || n.state.error) && <Notice tone="error">{n.key.error ?? n.state.error}</Notice>}
-        {n.platformError && <Notice tone="error">TaskFiber's node is not reachable: {n.platformError}</Notice>}
+        {n.platformError && <Notice tone="error">{n.platformError}</Notice>}
         {hasKey && n.key.record?.nodeId && (
           <p className="text-xs text-muted-foreground">
             Node {short(n.key.record.nodeId, 8, 6)} · lost password = new node (testnet funds only)

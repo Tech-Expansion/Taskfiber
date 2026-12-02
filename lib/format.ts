@@ -32,3 +32,8 @@ export function ago(ms: number | null | undefined, now = Date.now()): string {
 }
 
 export const pct = (n: number | null | undefined): string => (n === null || n === undefined ? "—" : `${Math.round(n * 1000) / 10}%`);
+
+/** "1 item", "2 items" (or the given plural). */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

@@ -52,8 +52,9 @@ interface NodeCtx {
   isolation: IsolationReport | null;
   canRun: boolean;
   /**
-   * fiber-js 0.10.1 needs Atomics.waitAsync in its database worker; Firefox has none and the node panics at start
-   * (measured 2026-11-30). Chrome and Edge have it; Safari since 16.4 (untested here).
+   * fiber-js 0.10.1 needs Atomics.waitAsync in its database worker; without it the node panics at start (Firefox 141,
+   * measured 2026-11-30). Chrome and Edge have it, Firefox since 145, Safari since 16.4; Firefox 159 and WebKit 27.2 run
+   * the node (measured 2026-12-02).
    */
   hasWaitAsync: boolean;
   key: NodeKey;
@@ -103,7 +104,8 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     setHasWaitAsync(typeof (Atomics as unknown as { waitAsync?: unknown }).waitAsync === "function");
     api<PlatformInfo>("/api/platform")
       .then(setPlatform)
-      .catch((e) => setPlatformError(errorText(e)));
+      // The server's own message is a full sentence; a network failure ("Load failed" in Safari) needs context.
+      .catch((e) => setPlatformError(e instanceof ApiError ? errorText(e) : `TaskFiber cannot be reached (${errorText(e)}). Check your connection and reload.`));
   }, []);
 
   const dialAddrs = useMemo(() => {

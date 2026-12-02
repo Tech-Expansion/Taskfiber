@@ -10,7 +10,7 @@ import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Qr } from "~/components/requester/qr";
 import { api, errorText } from "~/lib/api";
-import { ago, ckb, pct, short } from "~/lib/format";
+import { ago, ckb, pct, plural, short } from "~/lib/format";
 
 interface Dashboard {
   project: { id: string; title: string; taskType: "pairwise" | "image"; labelSet: string[]; status: "funding" | "active" | "closing" | "closed"; price: string; instructions: string };
@@ -74,7 +74,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/requester" className="font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
+        <Link href="/requester" className="-my-3 inline-flex min-h-11 items-center font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
@@ -94,7 +94,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           <Bar className="mt-4" value={d.counts.released} max={d.counts.items} />
         </Panel>
         <Panel label="Labels">
-          <Stat label="Paid to workers" value={d.counts.labelsPaid} sub={`${d.payouts.paid} payouts · ${d.payouts.pending} on the way`} />
+          <Stat label="Paid to workers" value={d.counts.labelsPaid} sub={`${plural(d.payouts.paid, "payout")} · ${d.payouts.pending} on the way`} />
         </Panel>
         <Panel label="Workers">
           <Stat label="Qualified" value={d.workers.active} sub={`${d.workers.blocked} blocked · ${d.workers.failed} failed test`} />
@@ -105,15 +105,15 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         </Panel>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Panel
             label="Released results · paid first, released after"
             right={
-              <span className="flex gap-3 font-display text-[10px] uppercase tracking-wider">
-                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
-                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
-                <a className="hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
+              <span className="-my-3 flex font-display text-[10px] uppercase tracking-wider">
+                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
+                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
+                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
               </span>
             }
           >
@@ -158,7 +158,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
             <ul className="max-h-80 space-y-1.5 overflow-auto font-mono text-[11px]">
               {data.events.map((e) => (
                 <li key={e.id} className="flex gap-3">
-                  <span className="w-16 shrink-0 text-muted-foreground">{ago(e.at)}</span>
+                  <span className="w-[5.5rem] shrink-0 whitespace-nowrap text-muted-foreground">{ago(e.at)}</span>
                   <Dot tone={e.level === "error" ? "bad" : e.level === "warn" ? "warn" : e.kind.endsWith(".paid") ? "ok" : "idle"} />
                   <span className="truncate">{describe(e)}</span>
                 </li>
@@ -269,7 +269,7 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
 
   return (
     <Panel label="Fund the project">
-      <div className="grid gap-8 md:grid-cols-[1fr_1fr]">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div className="space-y-4">
           <div className="font-display text-4xl text-accent tabular">{ckb(d.estimate.total, 4)} CKB</div>
           <div className="space-y-1 text-xs text-muted-foreground">

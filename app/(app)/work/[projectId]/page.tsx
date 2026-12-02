@@ -10,7 +10,7 @@ import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api, errorText } from "~/lib/api";
-import { ckb, pct, short } from "~/lib/format";
+import { ckb, pct, plural, short } from "~/lib/format";
 
 interface Qualification {
   id: string;
@@ -210,7 +210,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <div className="flex flex-wrap gap-2">
           <Tag tone="ok">accuracy {pct(project.standing.accuracy)}</Tag>
           {project.standing.tier && <Tag>{project.standing.tier} trust</Tag>}
-          <Tag>{project.itemsForYou} items left for you</Tag>
+          <Tag>{plural(project.itemsForYou, "item")} left for you</Tag>
           <Tag>{ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} CKB per full batch</Tag>
         </div>
         {refusal && <Notice tone="warn">{refusal}</Notice>}
@@ -227,9 +227,9 @@ function ProjectWork({ projectId }: { projectId: string }) {
     );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
-        <Link href="/work" className="font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
+        <Link href="/work" className="-my-3 inline-flex min-h-11 items-center font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
         <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-white/10 pb-4">

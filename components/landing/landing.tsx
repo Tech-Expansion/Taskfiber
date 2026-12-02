@@ -23,25 +23,26 @@ const SECTIONS = [
 
 function TopNav() {
   return (
-    <nav className="relative z-10 flex items-center gap-6 px-6 py-6 md:px-16 md:py-8">
-      <Link href="/" className="font-display text-lg text-white">
+    // pt: below the status bar of a phone with a notch (viewport-fit=cover).
+    <nav className="relative z-10 flex items-center gap-6 px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] md:px-16 md:py-8">
+      <Link href="/" className="inline-flex min-h-11 items-center font-display text-lg text-white">
         TASKFIBER
       </Link>
-      <ul className="ml-auto flex items-center gap-6 text-white md:ml-10 md:gap-12">
+      <ul className="ml-auto flex items-center gap-3 text-white md:ml-10 md:gap-12">
         {SECTIONS.map((s) => (
           <li key={s.id} className="hidden lg:block">
-            <a href={`#${s.id}`} className={cn(navLinkClass, "text-sm")}>
+            <a href={`#${s.id}`} className={cn(navLinkClass, "inline-flex min-h-11 items-center text-sm")}>
               {s.label}
             </a>
           </li>
         ))}
         <li>
-          <Link href="/work" className={cn(navLinkClass, "text-sm")}>
+          <Link href="/work" className={cn(navLinkClass, "inline-flex min-h-11 min-w-11 items-center justify-center text-sm")}>
             Work
           </Link>
         </li>
         <li>
-          <Link href="/requester" className={cn(navLinkClass, "text-sm")}>
+          <Link href="/requester" className={cn(navLinkClass, "inline-flex min-h-11 min-w-11 items-center justify-center text-sm")}>
             Request
           </Link>
         </li>
@@ -78,7 +79,7 @@ function useStep(): [number, (n: number) => void] {
 function Hero() {
   const [step, pick] = useStep();
   return (
-    <section id="hero" className="relative flex min-h-screen flex-col">
+    <section id="hero" className="relative flex min-h-screen flex-col supports-[min-height:100dvh]:min-h-dvh">
       <TopNav />
       <div className="relative z-10 grid flex-1 items-center gap-10 px-6 pb-24 pt-6 md:px-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pt-0">
         <div className="max-w-3xl">
@@ -102,8 +103,9 @@ function Hero() {
               Post a project
             </BtnLink>
           </div>
-          <div className="flex items-center gap-5">
-            <div className="flex gap-3" role="tablist" aria-label="How a batch is paid">
+          <div className="flex items-center gap-2">
+            {/* 44 px buttons around 10 px dots: easy to tap, the same look. */}
+            <div className="-ml-[17px] flex" role="tablist" aria-label="How a batch is paid">
               {STEPS.map((s, i) => (
                 <button
                   key={s.title}
@@ -111,8 +113,10 @@ function Hero() {
                   aria-selected={step === i}
                   aria-label={s.title}
                   onClick={() => pick(i)}
-                  className={cn("h-2.5 w-2.5 rounded-full transition-all duration-300", step === i ? "bg-red-400 glow-red-soft" : "bg-white/40 hover:bg-white/70")}
-                />
+                  className="group grid size-11 place-items-center"
+                >
+                  <span className={cn("size-2.5 rounded-full transition-all duration-300", step === i ? "bg-red-400 glow-red-soft" : "bg-white/40 group-hover:bg-white/70")} />
+                </button>
               ))}
             </div>
             <span className="font-display text-xs uppercase tracking-wider text-white/80">{STEPS[step]?.title}</span>
@@ -285,18 +289,18 @@ function Colophon() {
         </div>
         <div className="space-y-3">
           <div className="font-display text-xs uppercase tracking-wider text-white">Go</div>
-          <Link className={cn(navLinkClass, "block text-white/85")} href="/work">
+          <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/work">
             Work
           </Link>
-          <Link className={cn(navLinkClass, "block text-white/85")} href="/requester">
+          <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/requester">
             Request
           </Link>
-          <Link className={cn(navLinkClass, "block text-white/85")} href="/admin">
+          <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/admin">
             Operator
           </Link>
         </div>
       </div>
-      <p className="mt-6 text-xs text-white/50">3D background: the Spline scene of the template this design follows, embedded from Spline.</p>
+      <p className="mt-6 text-xs text-white/50">3D background and fiber knot: TaskFiber&apos;s own WebGL, after the look of the design template.</p>
     </footer>
   );
 }

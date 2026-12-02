@@ -163,7 +163,7 @@ export function Labeler({
           <button
             type="button"
             onClick={toggleError}
-            className="inline-flex items-center gap-3 font-display text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-3 text-left font-display text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
           >
             <span className="border border-white/15 px-2 py-0.5 text-[10px] rounded-lg">E</span>
             Contains a factual error?{" "}
@@ -174,7 +174,8 @@ export function Labeler({
         <div className="space-y-4">
           <div className="glass rounded-2xl flex justify-center p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[52vh] w-auto object-contain" />
+            {/* Shorter on phones, so the answers fit on the same screen as the picture. */}
+            <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[36vh] w-auto object-contain sm:max-h-[52vh]" />
           </div>
           {item.payload.caption && <p className="text-xs text-muted-foreground">{item.payload.caption}</p>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -186,7 +187,7 @@ export function Labeler({
                   type="button"
                   onClick={() => choose(label)}
                   className={cn(
-                    "flex items-center justify-between rounded-xl border bg-card/85 px-4 py-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
+                    "flex min-h-14 items-center justify-between rounded-xl border bg-card/85 px-4 py-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
                     picked ? "border-red-400 bg-red-500/10 text-red-300 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
@@ -199,7 +200,8 @@ export function Labeler({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+      {/* On phones the controls stay at the bottom of the screen (above the home bar), so submit is always one tap away. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-background/85 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md md:static md:mx-0 md:gap-4 md:bg-transparent md:px-0 md:pb-0 md:pt-5 md:backdrop-blur-none">
         <div className="flex items-center gap-2">
           <Btn size="sm" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous">
             <ArrowLeft className="size-3" />

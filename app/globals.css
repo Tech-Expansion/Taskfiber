@@ -46,7 +46,7 @@
   /* Audiowide (the template's display face), Geist and Geist Mono, self-hosted by next/font (app/layout.tsx). */
   --font-sans: var(--font-geist), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-audiowide), var(--font-geist), sans-serif;
+  --font-display: var(--font-digits), var(--font-audiowide), var(--font-geist), sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -102,6 +102,8 @@
     background: transparent;
     overflow-x: hidden;
     max-width: 100vw;
+    /* Phones with a notch or a home bar (viewport-fit=cover): keep content out of them. Zero elsewhere. */
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     text-shadow:
       0 0 2px rgb(3 4 12 / 0.95),
       0 0 8px rgb(3 4 12 / 0.9),

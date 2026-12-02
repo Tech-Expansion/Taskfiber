@@ -42,7 +42,8 @@ type BtnProps = ComponentProps<"button"> & { tone?: "primary" | "outline" | "gho
 const btnClass = (tone: BtnProps["tone"] = "outline", size: BtnProps["size"] = "md") =>
   cn(
     "group inline-flex items-center justify-center gap-2 rounded-full font-display uppercase tracking-wide transition-all duration-300 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400",
-    size === "sm" ? "px-4 py-1.5 text-[10px]" : size === "lg" ? "px-8 py-3.5 text-sm" : "px-6 py-2.5 text-xs",
+    // Touch targets: 44 px at least (Apple's minimum); the small size keeps 36 px only with a mouse.
+    size === "sm" ? "min-h-9 px-4 py-1.5 text-[10px] pointer-coarse:min-h-11" : size === "lg" ? "min-h-12 px-8 py-3.5 text-sm" : "min-h-11 px-6 py-2.5 text-xs",
     tone === "primary" && "bg-primary text-primary-foreground [text-shadow:none] hover:bg-white/90 hover:glow-red",
     tone === "outline" && "border-2 border-white/90 text-white hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red",
     tone === "ghost" && "text-muted-foreground hover:text-red-400 hover:glow-red-text",
@@ -81,8 +82,9 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
+// 16 px text below the sm breakpoint: iOS Safari zooms the page into any smaller input when it gets focus.
 export const inputClass =
-  "w-full rounded-xl border border-white/15 bg-input/80 px-4 py-2.5 text-sm text-foreground placeholder:text-white/35 outline-none transition-all duration-300 focus:border-red-400 focus:glow-red-soft";
+  "min-h-11 w-full rounded-xl border border-white/15 bg-input/80 px-4 py-2.5 text-base text-foreground sm:text-sm placeholder:text-white/35 outline-none transition-all duration-300 focus:border-red-400 focus:glow-red-soft";
 
 export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={cn(inputClass, props.className)} />;
@@ -156,7 +158,13 @@ export function CopyValue({ value, display, className }: { value: string; displa
     });
   }, [value]);
   return (
-    <button type="button" onClick={copy} title="Copy" className={cn("group inline-flex max-w-full items-center gap-2 font-mono text-xs text-white/90 transition-colors hover:text-red-300", className)}>
+    <button
+      type="button"
+      onClick={copy}
+      title="Copy"
+      // On touch screens the tap area grows to 44 px without moving the layout (negative margins).
+      className={cn("group inline-flex max-w-full items-center gap-2 font-mono text-xs text-white/90 transition-colors hover:text-red-300 pointer-coarse:-my-3 pointer-coarse:min-h-11", className)}
+    >
       <span className="truncate">{display ?? value}</span>
       {done ? <Check className="size-3 shrink-0 text-emerald-400" /> : <Copy className="size-3 shrink-0 opacity-50 group-hover:opacity-100" />}
     </button>

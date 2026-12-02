@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Audiowide, Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import { SceneBackground } from "~/components/scene/scene-background";
 import "./globals.css";
@@ -9,6 +10,22 @@ import "./globals.css";
 const audiowide = Audiowide({ weight: "400", subsets: ["latin"], variable: "--font-audiowide" });
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+// Audiowide's zero is slashed and reads as "⊘" ("⊘.5 CKB"). Digits in display type come from Saira (weight 500), whose
+// zero is a plain oval: a digits-only subset (Google Fonts), OFL 1.1, no reserved font name (app/fonts/Saira-OFL.txt).
+// No fallback face, so the unicode-range keeps every other character on Audiowide.
+const digits = localFont({
+  src: "./fonts/saira-digits.woff2",
+  variable: "--font-digits",
+  display: "swap",
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "unicode-range", value: "U+0030-0039" },
+    { prop: "size-adjust", value: "104%" },
+  ],
+});
+
+// viewport-fit=cover lets the page use the whole screen of a phone with a notch; globals.css pads by the safe areas.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#04050f" };
 
 export const metadata: Metadata = {
   title: "TaskFiber: paid per batch, over Fiber",
@@ -20,7 +37,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} font-sans antialiased overflow-x-hidden`}>
+      <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} ${digits.variable} font-sans antialiased overflow-x-hidden`}>
         <SceneBackground />
         {children}
         <Toaster

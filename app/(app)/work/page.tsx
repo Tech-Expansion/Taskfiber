@@ -7,7 +7,7 @@ import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
 import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
-import { ckb, pct } from "~/lib/format";
+import { ckb, pct, plural } from "~/lib/format";
 
 export default function WorkPage() {
   return (
@@ -22,7 +22,7 @@ function WorkHome() {
   const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 4_000);
   const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-8">
         <div className="tf-in">
           <Eyebrow>Work</Eyebrow>
@@ -52,10 +52,10 @@ function WorkHome() {
                     <Tag tone={s.tone}>{s.text}</Tag>
                     {p.standing.accuracy !== null && <Tag>accuracy {pct(p.standing.accuracy)}</Tag>}
                     {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
-                    <Tag>{p.itemsForYou} items left for you</Tag>
+                    <Tag>{plural(p.itemsForYou, "item")} left for you</Tag>
                   </div>
                   <div className="mt-3 text-xs text-muted-foreground">
-                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · {ckb(p.requester.paidToWorkers, 2)} CKB paid to workers in {p.requester.payouts} payouts
+                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · {ckb(p.requester.paidToWorkers, 2)} CKB paid to workers in {plural(p.requester.payouts, "payout")}
                   </div>
                 </div>
                 <div className="text-left md:text-right">

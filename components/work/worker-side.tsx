@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { CopyValue, Dot, Eyebrow, Notice, Panel, Spinner, Stat, type DotTone } from "~/components/app/kit";
 import { useFiberNode, type SetupStep } from "~/components/node/node-provider";
-import { ago, ckb, short } from "~/lib/format";
+import { ago, ckb, plural, short } from "~/lib/format";
 
 export interface TransferRow {
   id: string;
@@ -37,7 +37,7 @@ export function EarningsPanel({ data }: { data: EarningsData | null }) {
   return (
     <Panel label="Earnings · CKB testnet">
       <div className="grid grid-cols-2 gap-6">
-        <Stat label="Paid to your node" value={data ? ckb(data.earnings.paid, 2) : "—"} sub={data ? `${data.earnings.payouts} payouts` : undefined} accent />
+        <Stat label="Paid to your node" value={data ? ckb(data.earnings.paid, 2) : "—"} sub={data ? plural(data.earnings.payouts, "payout") : undefined} accent />
         <Stat label="On its way" value={data ? ckb(data.earnings.pending, 2) : "—"} sub="0% platform fee for workers" />
       </div>
     </Panel>
