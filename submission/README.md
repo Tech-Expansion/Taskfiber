@@ -6,7 +6,8 @@ TaskFiber is a microtask marketplace for AI data work:
 - workers anywhere are paid over Fiber within seconds after each batch of 20 tasks passes hidden quality checks;
 - requesters see a result only after the worker behind it has been paid.
 
-Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by TEX Labs. **CKB testnet.**
+Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by TEX Labs (Long Tran, Hiep Tran, Bach
+Trinh, Minh Le Dinh, Trung Pham). **CKB testnet.**
 
 | | |
 | --- | --- |
