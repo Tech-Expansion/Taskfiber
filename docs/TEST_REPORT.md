@@ -139,6 +139,11 @@ After the fix, local production build, one run at a time:
 | Worker flow, WebKit ×6 and iPhone profile ×6 | 12 of 12: payout channel ready 91–181 s after start, batch paid 1.3–6.5 s after submit (1.3 s in 9 of 12) |
 | Requester flow, iPhone profile ×3 (fund, top-up 30 CKB, refund) | 3 of 3: funded 105–154 s, topped up 216–243 s, refund 4–7 s later |
 | Channels in total | 18 of 18 (before: about 11 of 16) |
+| Hosted, after deploying the fix (through Cloudflare) | Worker flow WebKit, iPhone profile, WebKit: 3 of 3, channel ready 136–169 s, paid 4.9 s, 1.8 s and 4.4 s after submit (before the fix: one of two hosted WebKit workers never got its channel, the other was paid in 10.2 s) |
+
+The hosted demo projects had run out of items (1 and 0 left). Three projects were added through the requester UI, as
+any requester would (requester "Open Lab", funded and topped up over Fiber from a browser node): "Rate assistant
+answers", "Cat, dog or other?" and "Which answer is better?", 187 open items in all on 2026-12-02.
 
 The fiber-js console shows "Failed to accept channel: No channel with temp id" in WebKit runs: the hub's open reached the
 node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
