@@ -129,8 +129,9 @@ not recover the one stall tried.
   unconfirmed change, so a second channel funded within a minute failed (`capacity not enough`, `FUNDING_ABORTED`; seen
   in Chrome) and the app waited the 10-minute accept timeout. **Fix:** `watchChannels` gives up after a minute on a
   channel the platform no longer lists, and the page asks for a new one (unit-tested). Splitting the platform's balance
-  into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort; not run yet (it moves
-  testnet funds, the team decides).
+  into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort. Run on 2026-12-02: 8 cells of 700 CKB from the grant wallet, locally (tx `0x475cb7f5…`) and on vps229 (tx
+  `0x0c511465…`); both platform nodes now hold 9 cells. Then two requesters funding at the same moment, Chrome and
+  WebKit: both funded (89 s and 107 s) and refunded.
 
 After the fix, local production build, one run at a time:
 
@@ -185,8 +186,8 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
 
 - **Channel setup in Safari's engine stalled in about 1 of 3 tries until 2026-12-02** (WebKit bug 325822, and the
   platform's single cell): both fixed, 18 of 18 channels after ("Every browser and phone" above). Real Safari on Apple
-  hardware not yet tried. The platform still has one cell until `scripts/split-platform-cells.ts` runs: two channels
-  opened in the same minute cost the second one a minute.
+  hardware not yet tried. The platform nodes hold 9 cells since 2026-12-02, so up to 9 channels can be funded at once;
+  a further one in the same minute is given up after a minute and opened again. Run the split again as cells are used.
 
 - **Top-up from the browser node: fixed on 2026-12-01.** After the first funding, the requester's channel holds little
   more than its reserve, so a top-up gets its own grant and channel, sized to its amount (ref `topup:<fundingId>`).
