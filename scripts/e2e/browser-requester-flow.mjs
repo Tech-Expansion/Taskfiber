@@ -5,7 +5,7 @@
  * node → payment of the platform's invoice), then closes the project and gets the unspent budget refunded to the same
  * browser node over Fiber.
  *
- *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--keep-open] [--headed] [baseUrl]
+ *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--keep-open] [--title <t>] [--name <n>] [--image] [--headed] [baseUrl]
  *
  * With --topup, the requester then tops the project up from the same browser node: its first channel is spent, so this
  * exercises the top-up channel (grant and channel sized to the top-up).
@@ -19,6 +19,10 @@ const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost
 const headed = process.argv.includes("--headed");
 // --keep-open: skip closing the project, so it stays funded for worker runs (browser-worker-flow.mjs --project <id>).
 const keepOpen = process.argv.includes("--keep-open");
+// --title, --name: the project's title and the requester's name (defaults: "E2E: rate answers", "E2E lab …").
+const argValue = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
+const title = argValue("--title", "E2E: rate answers");
+const labName = argValue("--name", `E2E lab ${Date.now() % 10000}`);
 const ti = process.argv.indexOf("--topup");
 const topup = ti > 0 ? process.argv[ti + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
@@ -41,12 +45,14 @@ const shot = (name) => page.screenshot({ path: `${shots}/${name}.png`, fullPage:
 
 try {
   await page.goto(`${base}/requester`);
-  await page.getByPlaceholder("Display name").fill(`E2E lab ${Date.now() % 10000}`);
+  await page.getByPlaceholder("Display name").fill(labName);
   await page.getByRole("button", { name: /continue/i }).click();
   await page.getByRole("link", { name: /new project/i }).click();
+  // --image: an image classification project (the pets sample) instead of pairwise.
+  if (process.argv.includes("--image")) await page.getByRole("button", { name: /image classification/i }).click();
   await page.getByRole("button", { name: /use the sample dataset/i }).click();
   await page.getByText(/Sample dataset:/).waitFor();
-  await page.getByPlaceholder("e.g. Rate assistant answers").fill("E2E: rate answers");
+  await page.getByPlaceholder("e.g. Rate assistant answers").fill(title);
   const price = page.locator("input[inputmode=decimal]");
   await price.fill("0.2");
   await shot("req-1-new-project");
