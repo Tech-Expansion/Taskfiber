@@ -5,7 +5,7 @@
  * node → payment of the platform's invoice), then closes the project and gets the unspent budget refunded to the same
  * browser node over Fiber.
  *
- *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--keep-open] [--title <t>] [--name <n>] [--image] [--headed] [baseUrl]
+ *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-requester-flow.mjs [--topup <ckb>] [--keep-open] [--title <t>] [--name <n>] [--image] [--details] [--headed] [baseUrl]
  *
  * With --topup, the requester then tops the project up from the same browser node: its first channel is spent, so this
  * exercises the top-up channel (grant and channel sized to the top-up).
@@ -19,6 +19,7 @@ const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost
 const headed = process.argv.includes("--headed");
 // --keep-open: skip closing the project, so it stays funded for worker runs (browser-worker-flow.mjs --project <id>).
 const keepOpen = process.argv.includes("--keep-open");
+const withDetails = process.argv.includes("--details");
 // --title, --name: the project's title and the requester's name (defaults: "E2E: rate answers", "E2E lab …").
 const argValue = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const title = argValue("--title", "E2E: rate answers");
@@ -55,10 +56,28 @@ try {
   await page.getByPlaceholder("e.g. Rate assistant answers").fill(title);
   const price = page.locator("input[inputmode=decimal]");
   await price.fill("0.2");
+  // --details: fill the project's extra fields (summary, organisation, languages, limits) through the form.
+  if (withDetails) {
+    await page.getByPlaceholder("e.g. Pick the more helpful of two chatbot answers").fill("Pick the more helpful of two chatbot answers");
+    await page.getByLabel("Category").selectOption("ai-evaluation");
+    await page.getByPlaceholder("e.g. rlhf, chatbots").fill("rlhf, chatbots");
+    await page.getByPlaceholder("Your company or team").fill(labName);
+    await page.getByPlaceholder("e.g. @openlab or team@example.com").fill("@openlab");
+    await page.getByText("Workers, quality and limits").click();
+    await page.getByPlaceholder("e.g. English").fill("English");
+    await page.getByLabel("Time per batch").selectOption("45");
+    await page.getByPlaceholder("No limit").fill("3");
+  }
   await shot("req-1-new-project");
   await page.getByRole("button", { name: /create project/i }).click();
   await page.waitForURL(/\/requester\/prj_/);
   step(`project created: ${page.url()}`);
+  if (withDetails) {
+    await page.getByText("Pick the more helpful of two chatbot answers").first().waitFor({ timeout: 15_000 });
+    await page.getByText("45 minutes per batch").waitFor({ timeout: 5_000 });
+    await page.getByText("Up to 3 per worker").waitFor({ timeout: 5_000 });
+    step("the project's details are on its dashboard");
+  }
 
   await page.getByPlaceholder("Node password").fill("taskfiber-e2e-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-e2e-pass");

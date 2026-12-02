@@ -1,0 +1,83 @@
+import { CalendarClock, ExternalLink, Languages, MessageCircle, ShieldAlert } from "lucide-react";
+import { Panel, Tag } from "~/components/app/kit";
+import type { ProjectDetailsView, WorkerProject } from "~/components/work/worker-side";
+import { CATEGORY_NAMES } from "~/server/domain/categories";
+
+/** "20 Dec, 18:00" in the visitor's time zone. */
+export const closeDate = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Chips for a project card: category, languages, sensitive content, close date, tags. */
+export function ProjectChips({ details }: { details: ProjectDetailsView }) {
+  return (
+    <>
+      {details.category && <Tag>{CATEGORY_NAMES[details.category]}</Tag>}
+      {details.languages.length > 0 && <Tag>{details.languages.join(" · ")}</Tag>}
+      {details.sensitive && <Tag tone="warn">Sensitive content</Tag>}
+      {details.closesAt !== null && <Tag>Closes {closeDate(details.closesAt)}</Tag>}
+      {details.tags.map((t) => (
+        <span key={t} className="text-xs text-muted-foreground">
+          #{t}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** The project page's "About" panel: who posts it, where to read more and ask, and the rules they set. */
+export function ProjectAbout({ project }: { project: WorkerProject }) {
+  const d = project.details;
+  const r = project.rules;
+  return (
+    <Panel label="About this project">
+      <div className="space-y-4 text-sm">
+        {d.summary && <p className="leading-relaxed text-white/90">{d.summary}</p>}
+        <div className="space-y-2 text-xs text-muted-foreground">
+          <div>
+            Posted by <span className="text-white">{d.organization || project.requester.name}</span>
+            {d.website && (
+              <>
+                {" · "}
+                <a href={d.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-red-200 underline-offset-2 hover:underline">
+                  {new URL(d.website).host} <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+              </>
+            )}
+          </div>
+          {d.guidelinesUrl && (
+            <a href={d.guidelinesUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-red-200 underline-offset-2 hover:underline">
+              <ExternalLink className="size-4" aria-hidden="true" /> Guidelines and examples
+            </a>
+          )}
+          {d.contact && (
+            <div className="flex items-center gap-2">
+              <MessageCircle className="size-4" aria-hidden="true" /> Questions: <span className="text-white">{d.contact}</span>
+            </div>
+          )}
+          {d.languages.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Languages className="size-4" aria-hidden="true" /> {d.languages.join(", ")}
+            </div>
+          )}
+          {d.sensitive && (
+            <div className="flex items-center gap-2 text-amber-200">
+              <ShieldAlert className="size-4" aria-hidden="true" /> May contain sensitive content
+            </div>
+          )}
+          {d.closesAt !== null && (
+            <div className="flex items-center gap-2">
+              <CalendarClock className="size-4" aria-hidden="true" /> No new work after {closeDate(d.closesAt)}
+            </div>
+          )}
+        </div>
+        <ul className="grid grid-cols-1 gap-1.5 border-t border-white/10 pt-3 text-xs text-muted-foreground sm:grid-cols-2">
+          <li>
+            Qualify with {r.qualificationPass} of {r.qualificationItems} right
+          </li>
+          <li>Keep accuracy at {Math.round(r.minAccuracy * 100)}% or more</li>
+          <li>{r.batchMinutes} minutes for each batch</li>
+          <li>{d.maxBatchesPerWorker === null ? "No limit on batches" : `Up to ${d.maxBatchesPerWorker} batch${d.maxBatchesPerWorker === 1 ? "" : "es"} per worker`}</li>
+        </ul>
+      </div>
+    </Panel>
+  );
+}

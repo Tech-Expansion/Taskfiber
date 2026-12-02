@@ -3,7 +3,7 @@ import { all, one, run, tx } from "../db/db";
 import { SHANNONS_PER_CKB } from "../domain/money";
 import { nodeOf } from "../services/accounts";
 import { ACCEPT_TIMEOUT_MS, liquidity, openChannelRequests } from "../services/nodes";
-import { escrow, getProject, ledgerWrite } from "../services/projects";
+import { closeExpired, escrow, getProject, ledgerWrite } from "../services/projects";
 import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
 import { applyFinalization, expireBatch } from "../services/work";
 import { logEvent, newId } from "../util";
@@ -105,6 +105,11 @@ const CHANNEL_READY_TIMEOUT_MS = 60 * 60_000;
 export const ABORTED_CHANNEL_GRACE_MS = 60_000;
 
 /** Marks requested channels ready once the node accepted and the funding confirmed; gives up on unanswered ones. */
+/** Projects past their close date stop taking work and close (then closeProjects refunds what is left). */
+export async function closeExpiredProjects(ctx: AppContext): Promise<void> {
+  closeExpired(ctx);
+}
+
 export async function watchChannels(ctx: AppContext): Promise<void> {
   const linked = new Set(all<{ channel_id: string }>(ctx.db, "SELECT channel_id FROM channel_opens WHERE channel_id IS NOT NULL").map((r) => r.channel_id));
   for (const req of openChannelRequests(ctx)) {
@@ -354,6 +359,7 @@ export async function tick(ctx: AppContext): Promise<void> {
     ["fundings", () => watchFundings(ctx)],
     ["batches", () => expireBatches(ctx)],
     ["uncollected", () => voidUncollectedPayouts(ctx)],
+    ["close dates", () => closeExpiredProjects(ctx)],
     ["closing", () => closeProjects(ctx)],
     ["grants", () => sendGrants(ctx)],
     ["channels", () => watchChannels(ctx)],

@@ -1,6 +1,8 @@
 import type { AppContext } from "../context";
 import { all, one } from "../db/db";
-import { escrow, listProjects, type Project } from "./projects";
+import { publicDetails, type PublicDetails } from "../domain/details";
+import { notFound } from "../util";
+import { escrow, getProject, listProjects, type Project } from "./projects";
 import { standing, type WorkerStanding } from "./work";
 
 /** Read models for the pages: the worker's project list, the admin overview, the landing page's live numbers. */
@@ -19,6 +21,9 @@ export interface WorkerProjectCard {
   batchSize: number;
   /** Requester reputation: who pays, and what they have paid workers so far on TaskFiber. */
   requester: { name: string; fundedProjects: number; paidToWorkers: bigint; payouts: number };
+  /** What the requester tells workers (no internal note), and the rules they set. */
+  details: PublicDetails;
+  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number };
 }
 
 function requesterStats(ctx: AppContext, requesterId: string): WorkerProjectCard["requester"] {
@@ -32,32 +37,49 @@ function requesterStats(ctx: AppContext, requesterId: string): WorkerProjectCard
   return { name, fundedProjects, paidToWorkers: BigInt(paid.s ?? 0), payouts: paid.n };
 }
 
+/** Active projects with the worker's standing on each. Unlisted projects are left out: their link still works. */
 export function workerProjects(ctx: AppContext, accountId: string): WorkerProjectCard[] {
   return listProjects(ctx, { status: ["active"] })
-    .filter((p) => p.requesterId !== accountId)
-    .map((p) => {
-      const itemsForYou = one<{ n: number }>(
-        ctx.db,
-        `SELECT COUNT(*) n FROM items i WHERE i.project_id = ? AND i.is_gold = 0 AND i.state = 'open'
-         AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.account_id = ? AND e.item_id = i.id)`,
-        p.id,
-        accountId,
-      )!.n;
-      const open = one<{ id: string }>(ctx.db, "SELECT id FROM batches WHERE project_id = ? AND account_id = ? AND status = 'open' AND expires_at > ?", p.id, accountId, ctx.now());
-      return {
-        id: p.id,
-        title: p.title,
-        taskType: p.taskType,
-        labelSet: p.labelSet,
-        instructions: p.instructions,
-        price: p.price,
-        standing: standing(ctx, accountId, p.id),
-        itemsForYou,
-        openBatchId: open?.id ?? null,
-        batchSize: p.settings.batchSize,
-        requester: requesterStats(ctx, p.requesterId),
-      };
-    });
+    .filter((p) => p.requesterId !== accountId && p.details.visibility === "public")
+    .map((p) => card(ctx, accountId, p));
+}
+
+/** One project for its page, by id: how an unlisted project's link opens. Active projects only. */
+export function workerProject(ctx: AppContext, accountId: string, projectId: string): WorkerProjectCard {
+  const p = getProject(ctx, projectId);
+  if (p.status !== "active" || p.requesterId === accountId) throw notFound("Project");
+  return card(ctx, accountId, p);
+}
+
+function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard {
+  const itemsForYou = one<{ n: number }>(
+    ctx.db,
+    `SELECT COUNT(*) n FROM items i WHERE i.project_id = ? AND i.is_gold = 0 AND i.state = 'open'
+     AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.account_id = ? AND e.item_id = i.id)`,
+    p.id,
+    accountId,
+  )!.n;
+  const open = one<{ id: string }>(ctx.db, "SELECT id FROM batches WHERE project_id = ? AND account_id = ? AND status = 'open' AND expires_at > ?", p.id, accountId, ctx.now());
+  return {
+    id: p.id,
+    title: p.title,
+    taskType: p.taskType,
+    labelSet: p.labelSet,
+    instructions: p.instructions,
+    price: p.price,
+    standing: standing(ctx, accountId, p.id),
+    itemsForYou,
+    openBatchId: open?.id ?? null,
+    batchSize: p.settings.batchSize,
+    requester: requesterStats(ctx, p.requesterId),
+    details: publicDetails(p.details),
+    rules: {
+      qualificationPass: p.settings.qualificationPass,
+      qualificationItems: p.settings.qualificationItems,
+      minAccuracy: p.settings.minAccuracy,
+      batchMinutes: Math.round(p.settings.batchTtlMs / 60_000),
+    },
+  };
 }
 
 export interface PublicStats {

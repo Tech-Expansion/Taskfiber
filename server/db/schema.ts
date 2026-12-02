@@ -253,4 +253,7 @@ CREATE TABLE events (
 );
 CREATE INDEX events_project ON events(project_id, id);
 `,
+  // 2026-12-02: what a requester tells workers beyond title and instructions (server/domain/details.ts). NULL on older
+  // projects, read as defaults.
+  `ALTER TABLE projects ADD COLUMN details TEXT;`,
 ];

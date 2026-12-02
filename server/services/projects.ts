@@ -3,6 +3,7 @@ import { all, one, run, tx } from "../db/db";
 import { DEFAULT_SETTINGS, minGoldItems, readSettings, type QcSettings } from "../domain/config";
 import { escrowOf, estimateBudget, type BudgetEstimate, type Escrow, type LedgerKind } from "../domain/money";
 import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound } from "../util";
+import { readDetails, validDetails, type ProjectDetails } from "../domain/details";
 
 export type TaskType = "pairwise" | "image";
 export type ProjectStatus = "funding" | "active" | "closing" | "closed";
@@ -38,6 +39,7 @@ export interface Project {
   instructions: string;
   price: bigint;
   settings: QcSettings;
+  details: ProjectDetails;
   status: ProjectStatus;
   createdAt: number;
   closedAt: number | null;
@@ -52,6 +54,7 @@ interface ProjectRow {
   instructions: string;
   price: string;
   settings: string;
+  details: string | null;
   status: ProjectStatus;
   created_at: number;
   closed_at: number | null;
@@ -66,6 +69,7 @@ const toProject = (r: ProjectRow): Project => ({
   instructions: r.instructions,
   price: BigInt(r.price),
   settings: readSettings(r.settings),
+  details: readDetails(r.details),
   status: r.status,
   createdAt: r.created_at,
   closedAt: r.closed_at,
@@ -114,6 +118,8 @@ export interface CreateProjectInput {
   price: bigint;
   items: ItemInput[];
   settings?: Partial<QcSettings>;
+  /** What workers are told beyond title and instructions, and the requester's limits (domain/details.ts). */
+  details?: Partial<ProjectDetails>;
 }
 
 /** Creates a project in `funding` with its items; it needs at least minGoldItems gold items and one real item. */
@@ -154,6 +160,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
     instructions: input.instructions.trim().slice(0, TEXT_MAX),
     price: input.price,
     settings,
+    details: validDetails(input.details ?? {}, now),
     status: "funding",
     createdAt: now,
     closedAt: null,
@@ -161,7 +168,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
   tx(ctx.db, () => {
     run(
       ctx.db,
-      "INSERT INTO projects (id, requester_id, title, task_type, label_set, instructions, price, settings, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO projects (id, requester_id, title, task_type, label_set, instructions, price, settings, details, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       project.id,
       requesterId,
       title,
@@ -170,6 +177,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
       project.instructions,
       project.price.toString(),
       JSON.stringify(settings),
+      JSON.stringify(project.details),
       project.status,
       now,
       now,
@@ -294,9 +302,20 @@ export function resolveReview(ctx: AppContext, requesterId: string, itemId: stri
   logEvent(ctx, "info", "item.reviewed", { projectId: project.id, accountId: requesterId, ref: itemId, data: { label: chosen } });
 }
 
-export function assertActiveForWork(project: Project): void {
+export function assertActiveForWork(project: Project, now: number): void {
   if (project.status === "funding") throw new AppError(409, "not_funded", "This project is not funded yet.");
   if (project.status !== "active") throw new AppError(409, "project_closed", "This project is closed to new work.");
+  if (project.details.closesAt !== null && now >= project.details.closesAt) throw new AppError(409, "project_closed", "This project closed to new work on its close date.");
+}
+
+/** Active projects past their close date: closed like a requester's close (open batches finish, then the refund). */
+export function closeExpired(ctx: AppContext): Project[] {
+  const due = listProjects(ctx, { status: ["active"] }).filter((p) => p.details.closesAt !== null && ctx.now() >= p.details.closesAt);
+  for (const p of due) {
+    run(ctx.db, "UPDATE projects SET status = 'closing', updated_at = ? WHERE id = ? AND status = 'active'", ctx.now(), p.id);
+    logEvent(ctx, "info", "project.closing", { projectId: p.id, accountId: p.requesterId, data: { reason: "close date" } });
+  }
+  return due;
 }
 
 export function listProjects(ctx: AppContext, filter: { requesterId?: string; status?: ProjectStatus[] } = {}): Project[] {

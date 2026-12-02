@@ -12,9 +12,20 @@ import { Qr } from "~/components/requester/qr";
 import { api, errorText } from "~/lib/api";
 import { ago, ckb, pct, plural, short } from "~/lib/format";
 import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
+import { DetailsPanel, type RequesterDetails, type RequesterRules } from "~/components/requester/details-panel";
 
 interface Dashboard {
-  project: { id: string; title: string; taskType: "pairwise" | "image"; labelSet: string[]; status: "funding" | "active" | "closing" | "closed"; price: string; instructions: string };
+  project: {
+    id: string;
+    title: string;
+    taskType: "pairwise" | "image";
+    labelSet: string[];
+    status: "funding" | "active" | "closing" | "closed";
+    price: string;
+    instructions: string;
+    details: RequesterDetails;
+    settings: RequesterRules;
+  };
   counts: { items: number; gold: number; open: number; final: number; needsReview: number; released: number; labelsValid: number; labelsPaid: number };
   escrow: { funded: string; reserved: string; rewards: string; fees: string; refunded: string; available: string };
   estimate: { expectedLabels: number; labels: string; goldOverhead: string; rewards: string; fee: string; total: string };
@@ -168,6 +179,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           </Panel>
         </div>
         <aside className="space-y-4">
+          <DetailsPanel projectId={d.project.id} details={d.project.details} settings={d.project.settings} />
           {demo ? (
             <Panel label="Shared demo">
               <p className="text-xs leading-relaxed text-muted-foreground">

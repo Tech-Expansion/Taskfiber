@@ -9,6 +9,7 @@ import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsD
 import { api } from "~/lib/api";
 import { ckb, pct, plural } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
+import { ProjectChips } from "~/components/work/project-facts";
 
 export default function WorkPage() {
   return (
@@ -35,7 +36,8 @@ function WorkHome() {
         </div>
         <div className="grid gap-4">
           {projects.data?.length === 0 && <p className="text-sm text-muted-foreground">No open projects right now. Come back soon.</p>}
-          {projects.data?.map((p, i) => {
+          {/* Projects with work left first; the rest after them, in their order. */}
+          {projects.data?.slice().sort((a, b) => Number(b.itemsForYou > 0) - Number(a.itemsForYou > 0)).map((p, i) => {
             const s = STANDING[p.standing.status];
             const perBatch = BigInt(p.price) * BigInt(p.batchSize);
             return (
@@ -49,14 +51,16 @@ function WorkHome() {
                     {String(i + 1).padStart(2, "0")} / {p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"}
                   </Eyebrow>
                   <div className="mt-2 font-display text-2xl transition-colors group-hover:text-accent md:text-3xl">{p.title}</div>
+                  {p.details.summary && <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85">{p.details.summary}</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Tag tone={s.tone}>{s.text}</Tag>
                     {p.standing.accuracy !== null && <Tag>accuracy {pct(p.standing.accuracy)}</Tag>}
                     {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
                     <Tag>{plural(p.itemsForYou, "item")} left for you</Tag>
+                    <ProjectChips details={p.details} />
                   </div>
                   <div className="mt-3 text-xs text-muted-foreground">
-                    by {p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · <CkbAmount value={ckb(p.requester.paidToWorkers, 2)} /> paid to workers in {plural(p.requester.payouts, "payout")}
+                    by {p.details.organization || p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · <CkbAmount value={ckb(p.requester.paidToWorkers, 2)} /> paid to workers in {plural(p.requester.payouts, "payout")}
                   </div>
                 </div>
                 <div className="text-left md:text-right">

@@ -5,6 +5,7 @@ import { CopyValue, Dot, Eyebrow, Notice, Panel, Spinner, Stat, type DotTone } f
 import { useFiberNode, type SetupStep } from "~/components/node/node-provider";
 import { ago, ckb, plural, short } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
+import type { Category } from "~/server/domain/categories";
 
 export interface TransferRow {
   id: string;
@@ -138,6 +139,24 @@ export interface WorkerProject {
   openBatchId: string | null;
   batchSize: number;
   requester: { name: string; fundedProjects: number; paidToWorkers: string; payouts: number };
+  details: ProjectDetailsView;
+  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number };
+}
+
+/** What the requester tells workers (server/domain/details.ts PublicDetails, as JSON). */
+export interface ProjectDetailsView {
+  summary: string;
+  category: Category | null;
+  tags: string[];
+  organization: string;
+  website: string | null;
+  guidelinesUrl: string | null;
+  contact: string;
+  languages: string[];
+  sensitive: boolean;
+  visibility: "public" | "unlisted";
+  closesAt: number | null;
+  maxBatchesPerWorker: number | null;
 }
 
 export const STANDING: Record<WorkerProject["standing"]["status"], { text: string; tone: DotTone }> = {

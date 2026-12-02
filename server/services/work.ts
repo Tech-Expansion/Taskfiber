@@ -62,12 +62,16 @@ function noSelfWork(project: Project, accountId: string): void {
 }
 
 /** Starts (or returns) the worker's qualification test: qualificationItems gold items they have never seen. */
-export function startQualification(ctx: AppContext, accountId: string, projectId: string): QualificationView {
+export function startQualification(ctx: AppContext, accountId: string, projectId: string, opts: { acceptSensitive?: boolean } = {}): QualificationView {
   const project = getProject(ctx, projectId);
   noSelfWork(project, accountId);
   const existing = qualificationOf(ctx, accountId, projectId);
   if (existing) return existing;
-  assertActiveForWork(project);
+  assertActiveForWork(project, ctx.now());
+  // The requester marked the content sensitive (domain/details.ts): the worker confirms before seeing any of it.
+  if (project.details.sensitive && !opts.acceptSensitive) {
+    throw conflict("sensitive_consent", "This project may contain sensitive content. Confirm that you want to see it before the test starts.");
+  }
   return tx(ctx.db, () => {
     const unseen = all<{ id: string }>(
       ctx.db,
@@ -184,12 +188,18 @@ const BATCH_REFUSAL: Record<"no_items" | "no_gold" | "budget", string> = {
 export function requestBatch(ctx: AppContext, accountId: string, projectId: string): BatchView {
   const project = getProject(ctx, projectId);
   noSelfWork(project, accountId);
-  assertActiveForWork(project);
+  assertActiveForWork(project, ctx.now());
   requireActiveWorker(ctx, accountId, projectId);
   return tx(ctx.db, () => {
     const open = one<{ id: string; expires_at: number }>(ctx.db, "SELECT id, expires_at FROM batches WHERE project_id = ? AND account_id = ? AND status = 'open'", projectId, accountId);
     if (open && open.expires_at > ctx.now()) return batchView(ctx, open.id);
     if (open) expireBatch(ctx, open.id);
+    // The requester's cap on batches per worker (domain/details.ts): submitted batches count, expired ones do not.
+    const cap = project.details.maxBatchesPerWorker;
+    if (cap !== null) {
+      const done = one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM batches WHERE project_id = ? AND account_id = ? AND status NOT IN ('open', 'expired')", projectId, accountId)!.n;
+      if (done >= cap) throw conflict("batch_limit", `This project allows ${cap === 1 ? "1 batch" : `${cap} batches`} per worker, and you have done ${done === 1 ? "it" : "them"}. Thank you!`);
+    }
 
     const real = all<{ id: string; next_slot: Slot; seq: number }>(
       ctx.db,

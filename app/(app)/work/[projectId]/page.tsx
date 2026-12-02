@@ -9,6 +9,7 @@ import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { ProjectAbout } from "~/components/work/project-facts";
 import { api, errorText } from "~/lib/api";
 import { ckb, pct, plural, short } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
@@ -52,9 +53,12 @@ export default function ProjectWorkPage({ params }: { params: Promise<{ projectI
 
 function ProjectWork({ projectId }: { projectId: string }) {
   const { kickInvoices } = useFiberNode();
-  const projects = usePoll(() => api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects), 10_000);
+  // One project by id, so the link of an unlisted project works too.
+  const projectQ = usePoll(() => api<{ project: WorkerProject }>(`/api/work/projects/${projectId}`).then((r) => r.project), 10_000, [projectId]);
   const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 1_000);
-  const project = projects.data?.find((p) => p.id === projectId) ?? null;
+  const project = projectQ.data;
+  // A project marked sensitive: the worker confirms before the test shows any item (server/services/work.ts).
+  const [acceptSensitive, setAcceptSensitive] = useState(false);
   const [qualification, setQualification] = useState<Qualification | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [result, setResult] = useState<BatchResult | null>(null);
@@ -72,7 +76,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
   const startQualification = async () => {
     setBusy(true);
     try {
-      const r = await api<{ qualification: Qualification }>(`/api/work/projects/${projectId}/qualification`, { method: "POST" });
+      const r = await api<{ qualification: Qualification }>(`/api/work/projects/${projectId}/qualification`, { body: { acceptSensitive } });
       setQualification(r.qualification);
     } catch (e) {
       toast.error(errorText(e));
@@ -88,7 +92,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
         body: { answers: Object.fromEntries(answers.map((a) => [a.itemId, a.value])) },
       });
       setQualification((q) => (q ? { ...q, submitted: true, result: r.result } : q));
-      projects.reload();
+      projectQ.reload();
       if (r.result.passed) toast.success(`Qualified: ${r.result.correct}/${r.result.total}. Your payout channel is being set up.`);
     } catch (e) {
       toast.error(errorText(e));
@@ -120,7 +124,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
       setResult({ ...r.result, submittedAt: Date.now() });
       if (r.result.payout) kickInvoices();
       setBatch(null);
-      projects.reload();
+      projectQ.reload();
       earnings.reload();
     } catch (e) {
       toast.error(errorText(e));
@@ -129,7 +133,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
     }
   };
 
-  if (!projects.data) {
+  if (!projectQ.data && !projectQ.error) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
         <Spinner />
@@ -166,13 +170,20 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <Eyebrow>Qualification</Eyebrow>
         <Display className="text-4xl md:text-5xl">PROVE IT ONCE</Display>
         <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Ten items with known answers. Get at least 8 right to unlock paid batches. 9 or 10 makes you a high-trust worker: your
-          labels count on their own, with a 20% random audit.
+          {project.rules.qualificationItems} items with known answers. Get at least {project.rules.qualificationPass} right to unlock paid batches. 9 or 10
+          makes you a high-trust worker: your labels count on their own, with a 20% random audit.
         </p>
         <Panel label="Instructions">
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{project.instructions}</p>
         </Panel>
-        <Btn tone="primary" size="lg" onClick={() => void startQualification()} disabled={busy} chevron>
+        <ProjectAbout project={project} />
+        {project.details.sensitive && (
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-l-2 border-amber-400 bg-card/80 px-4 py-3 text-sm text-amber-100/90">
+            <input type="checkbox" checked={acceptSensitive} onChange={(e) => setAcceptSensitive(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-amber-400" />
+            The requester says this project may contain sensitive content. I want to see it.
+          </label>
+        )}
+        <Btn tone="primary" size="lg" onClick={() => void startQualification()} disabled={busy || (project.details.sensitive && !acceptSensitive)} chevron>
           Start qualification
         </Btn>
       </div>
@@ -220,6 +231,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <Btn tone="primary" size="lg" onClick={() => void nextBatch()} disabled={busy} chevron>
           {project.openBatchId ? "Continue your batch" : "Get a batch"}
         </Btn>
+        <ProjectAbout project={project} />
       </div>
     );
   else

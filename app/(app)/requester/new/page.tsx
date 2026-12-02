@@ -12,6 +12,8 @@ import { cn } from "~/lib/utils";
 import { DEFAULT_SETTINGS, minGoldItems } from "~/server/domain/config";
 import { estimateBudget, parseCkb } from "~/server/domain/money";
 import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
+import { EMPTY_DRAFT, draftToRequest, type FieldsDraft } from "~/components/requester/fields-draft";
+import { ProjectFields } from "~/components/requester/project-fields";
 
 const INSTRUCTIONS = {
   pairwise:
@@ -38,6 +40,8 @@ function NewProject() {
   const [source, setSource] = useState<string | null>(null);
   const [sample, setSample] = useState<{ name: string; items: number; gold: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState<FieldsDraft>(EMPTY_DRAFT);
+  const setField = (patch: Partial<FieldsDraft>) => setFields((f) => ({ ...f, ...patch }));
 
   const labelSet = taskType === "pairwise" ? ["A", "B"] : labels.split(",").map((l) => l.trim()).filter(Boolean);
   const gold = sample ? sample.gold : items.filter((i) => i.goldAnswer).length;
@@ -111,6 +115,7 @@ function NewProject() {
           labelSet: taskType === "image" ? labelSet : undefined,
           instructions,
           priceCkb: price,
+          ...draftToRequest(fields),
           ...(sample
             ? { sample: sample.name }
             : { items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer })) }),
@@ -229,6 +234,8 @@ function NewProject() {
             )}
           </div>
         </Panel>
+        {/* Optional groups after the required task and items. */}
+        <ProjectFields draft={fields} set={setField} />
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
