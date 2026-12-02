@@ -30,7 +30,10 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
 
 1. **The requester funds once over Fiber.** They upload items and gold items with known answers, see a budget estimate
    (items × 1.4 labels × price + ~10% gold overhead + 12% fee), and pay it from a Fiber node: the one in their browser,
-   or any node with a route.
+   or any node with a route. Like other work platforms, the form also takes a summary, category and tags, the
+   organisation, a guidelines link and a contact for workers, and rules the server enforces: pass mark, minimum
+   accuracy, time per batch, batches per worker, a close date (then the rest is refunded), sensitive-content consent
+   and unlisted projects.
 2. **The worker qualifies once** (8 of 10 gold items), then labels batches of 18 real items plus 2 hidden gold items,
    with keyboard shortcuts or on a phone.
 3. **Paid in about a second.** If both hidden items are right and the worker's rolling accuracy is at least 80%, the

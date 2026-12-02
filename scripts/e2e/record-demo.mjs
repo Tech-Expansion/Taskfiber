@@ -4,7 +4,7 @@
  * Captions are drawn on the page; the waits on the chain are cut; the parts are joined in story order with the ffmpeg
  * that Playwright installs.
  *
- *   GOLD_JSON=gold.json ADMIN_TOKEN=… OUT=<dir> node scripts/e2e/record-demo.mjs https://taskfiber.texlabs.org
+ *   ADMIN_TOKEN=… OUT=<dir> node scripts/e2e/record-demo.mjs [baseUrl]   (local app: gold answers from its database)
  *
  * The project is unlisted (it shows that field, and keeps the judges' task list clean) and is closed and refunded at
  * the end. GOLD_JSON: the test-only gold lookup, as for browser-worker-flow.mjs (docs/DEPLOY.md step 8).
@@ -12,12 +12,25 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { chromium } from "playwright-core";
 
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const out = process.env.OUT ?? "demo-video";
 mkdirSync(out, { recursive: true });
-const gold = JSON.parse(readFileSync(process.env.GOLD_JSON ?? "gold.json", "utf8"));
+/**
+ * The test-only gold lookup: the local app's database, read when an item is shown (the project is created during the
+ * recording), or GOLD_JSON for a hosted app (dump it after the project exists; docs/DEPLOY.md step 8).
+ */
+const goldOf = (() => {
+  if (process.env.GOLD_JSON) {
+    const map = JSON.parse(readFileSync(process.env.GOLD_JSON, "utf8"));
+    return (id) => map[id] ?? null;
+  }
+  const path = process.env.DATABASE_PATH ?? /^DATABASE_PATH=(.*)$/m.exec(readFileSync(".env.local", "utf8"))?.[1]?.trim();
+  const db = new Database(path, { readonly: true, fileMustExist: true });
+  return (id) => db.prepare("SELECT gold_answer FROM items WHERE id = ?").get(id)?.gold_answer ?? null;
+})();
 const SIZE = { width: 1280, height: 720 };
 const t0 = Date.now();
 const marks = []; // [part, kind ("keep" | "cut"), startMs, endMs]
@@ -137,7 +150,7 @@ try {
   const answerAll = async (submitName) => {
     for (let guard = 0; guard < 60; guard++) {
       const id = await wrk.page.locator("[data-item-id]").getAttribute("data-item-id");
-      await wrk.page.keyboard.press((gold[id] ?? "A").toLowerCase());
+      await wrk.page.keyboard.press((goldOf(id) ?? "A").toLowerCase());
       await wrk.page.waitForTimeout(450);
       const submit = wrk.page.getByRole("button", { name: submitName });
       if ((await submit.count()) > 0 && (await submit.isEnabled())) {

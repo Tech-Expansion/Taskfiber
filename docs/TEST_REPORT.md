@@ -150,6 +150,17 @@ The fiber-js console shows "Failed to accept channel: No channel with temp id" i
 node after the first accept attempt, which is retried by design (vendor/ckbolt `hub-accept.ts`); the channels became
 ready.
 
+### Project fields, CKB mark, minor fixes (2026-12-02, evening)
+
+| Run | Result |
+| --- | --- |
+| Unit tests | 116 pass: field validation (`domain/details.ts`), the form's mapping, and service tests for each enforced rule (unlisted projects out of the list but reachable by link, sensitive-content consent, the requester's pass mark, the batch cap, the close date and the engine closing the project), the CKB mark (official polygons, accessible name), clearer proxy errors. |
+| Requester flow with `--details` (Chrome, local testnet) | Summary, category, tags, organisation, contact, languages, 45-minute batches and a cap of 3 entered through the form; shown on the dashboard; funded 116.2 s. |
+| Worker flow on that project (iPhone profile, Chrome) | Paid 3.4 s and 1.3 s after submit; the project page shows the About panel and the rules. |
+| Requester flow (WebKit) | Funded 112.9 s, top-up 195.5 s, refund 202.3 s. |
+| `scene-check.mjs`, stricter contrast | Text and halo hidden, 95th percentile of the background over three shots, the text's real colour: landing h1 19.4–19.9:1, paragraph 14.3–15.9:1, the worker page's intro (small muted text) 10.3–10.6:1, in Chrome, Firefox, WebKit, iPhone and Pixel profiles. |
+| `phone-audit.mjs` (iPhone, Pixel) | All pages pass with the new form (selects, checkbox, radio cards, date input). |
+
 ## Edge cases
 
 | Case | How it was tested | Result |
