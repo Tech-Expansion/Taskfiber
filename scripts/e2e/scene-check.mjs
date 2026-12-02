@@ -87,6 +87,9 @@ async function linePixels(decoder, png, bright = false) {
  */
 async function textContrast(page, decoder, locator) {
   const el = locator.first();
+  // On a phone the element can be below the fold: bring it into view, so the clip is inside the screenshot.
+  if (!(await el.scrollIntoViewIfNeeded({ timeout: 15_000 }).then(() => true, () => false))) return null;
+  await page.waitForTimeout(300);
   const box = await el.boundingBox();
   if (!box) return null;
   const color = await el.evaluate((e) => getComputedStyle(e).color);
@@ -279,6 +282,12 @@ try {
   await readable("landing h1", nav.locator("h1"), 3);
   await readable("landing paragraph", nav.locator("#hero p.text-base"), 4.5);
   await nav.goto(`${base}/work`);
+  // The page shows the sign-in gate or, for a signed-in visitor, the intro: wait for whichever comes.
+  await nav.getByPlaceholder("Display name").or(nav.getByText(/Two of them are hidden check items/)).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+  if (await nav.getByPlaceholder("Display name").count()) {
+    await nav.getByPlaceholder("Display name").fill(`Contrast ${Date.now() % 10_000}`);
+    await nav.getByRole("button", { name: /continue/i }).click();
+  }
   await nav.waitForTimeout(2_000);
   await readable("worker page intro", nav.getByText(/Two of them are hidden check items/), 4.5);
   await nav.close();
