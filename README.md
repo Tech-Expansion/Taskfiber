@@ -67,3 +67,9 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 
 Secrets live in `.env.local`, `deploy/.env` and `deploy/app.env`, and node keys in `spikes/_nodes/`. Git ignores all of
 them.
+
+## Licence
+
+TaskFiber's own code is under the MIT licence (`LICENSE`). The vendored CKBolt files in `vendor/ckbolt/` keep
+their own licence, the Business Source License 1.1 (`vendor/ckbolt/LICENSE`, test networks only). Third-party
+libraries, fonts and images: docs/THIRD_PARTY.md.
