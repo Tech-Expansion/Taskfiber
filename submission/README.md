@@ -15,7 +15,7 @@ Trinh, Minh Le Dinh, Trung Pham). **CKB testnet.**
 | Demo requester | https://taskfiber.texlabs.org/api/demo/login opens the seeded, funded projects (shared by every visitor, so read-only). To fund, top up and close a project yourself, start fresh at `/requester`. |
 | Worker | https://taskfiber.texlabs.org/work: pick a name and a node password; a Fiber node starts in your browser. |
 | Video | _link_ |
-| Code | private repository, access given to the judges |
+| Code | https://github.com/Tech-Expansion/Taskfiber (private; access given to the judges) |
 
 ## The problem
 
