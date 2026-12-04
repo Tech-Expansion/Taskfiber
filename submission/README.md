@@ -14,6 +14,7 @@ Trinh, Minh Le Dinh, Trung Pham). **CKB testnet.**
 | Hosted demo | https://taskfiber.texlabs.org (CKB testnet; Chrome, Edge, Firefox 145+ or Safari 16.4+, desktop or phone) |
 | Demo requester | https://taskfiber.texlabs.org/api/demo/login opens the seeded, funded projects (shared by every visitor, so read-only). To fund, top up and close a project yourself, start fresh at `/requester`. |
 | Worker | https://taskfiber.texlabs.org/work: pick a name and a node password; a Fiber node starts in your browser. |
+| Developers | https://taskfiber.texlabs.org/developers: API keys, webhooks and the reference for requesters who work from code ([docs/API.md](../docs/API.md)). |
 | Video | _link_ |
 | Code | https://github.com/Tech-Expansion/Taskfiber (private; access given to the judges) |
 
@@ -47,6 +48,14 @@ The market research, with sources, is in [MARKET.md](MARKET.md).
 5. **Pay first, release after.** The requester's dashboard and CSV/JSON exports contain only items whose every label
    has been paid.
 6. **Refund.** Closing the project returns the unspent budget over Fiber.
+
+Three task types: pairwise rating of AI answers, image classification and text classification. A requester can send
+their **model's guess** with each item; workers then confirm or correct it, and the results say how often the model
+was right. Check items carry deliberately wrong guesses, so a worker who accepts every guess fails the test.
+
+**From code, too.** A requester's pipeline can do all of the above with an API key: create the project, pay the
+funding invoice from its own fnn node, get signed webhooks when results are released, download them, close the project
+and take the refund into the same node. Tested end to end on testnet in 20 seconds (docs/TEST_REPORT.md).
 
 ## Screenshots (CKB testnet)
 
@@ -96,6 +105,7 @@ flowchart LR
 | Requester funding from a new browser node | about 110 s; refund about 6 s |
 | 50 sequential payments (prep-week spike) | p50 137 ms, 0 failures |
 | Full demo flow (fund → worker paid → clicker blocked → results → refund) | 3 runs, see docs/TEST_REPORT.md |
+| The requester API from an fnn node (key → fund → 3 paid workers → results → refund, 8 signed webhooks) | 19.6 s, local testnet |
 
 ## Real vs mocked
 
@@ -103,7 +113,8 @@ flowchart LR
 | --- | --- |
 | Every payment shown: funding, payouts, refunds, channel opens, grants | The demo's bot workers are scripted (named "bot · …"); their payouts are real |
 | Browser Fiber nodes, the platform's fnn node | No mainnet funds, no fiat ramp; cash-out ends at a CKB address |
-| Verification rules, escrow, release-after-payment | The pairwise dataset was written for the demo; the images are public datasets |
+| Verification rules, escrow, release-after-payment | The pairwise and review datasets were written for the demo; the images are public datasets |
+| The requester API and webhooks, funding and refund from an fnn node | The reviews sample's "model" guesses are hand-written; any requester's own model can be used |
 
 [docs/REAL_VS_MOCKED.md](../docs/REAL_VS_MOCKED.md) is the full table.
 
@@ -128,8 +139,7 @@ flowchart LR
 - Mainnet with a stable asset.
 - LSP or Claim Cell onboarding.
 - Hold-invoice tranches, so the escrow becomes trust-minimized.
-- More task types.
-- A requester API.
+- More task types (transcription and translation checks, bounding boxes).
 - Worker cash-out to local currency through ecosystem partners (Twine, Dular).
 
 ## Built with

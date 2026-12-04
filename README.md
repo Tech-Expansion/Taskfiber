@@ -6,11 +6,12 @@ after the worker behind it has been paid.
 
 It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackathon", by TEX Labs. **CKB testnet only.**
 
-- **Workers** label AI data (pairwise response rating, image classification) in the browser. Their Fiber node runs in
-  the tab. A batch is 18 items plus 2 hidden check items. When it passes, it is paid within seconds, with a payment hash
+- **Workers** label AI data (pairwise response rating, image classification, text classification) in the browser,
+  or confirm and correct the requester's model's guesses. Their Fiber node runs in the tab. A batch is 18 items plus 2 hidden check items. When it passes, it is paid within seconds, with a payment hash
   and a preimage as the receipt.
 - **Requesters** fund a project once over Fiber, watch it fill up, and download only results that have been paid for.
-  They close the project to get the unspent budget refunded over Fiber.
+  They close the project to get the unspent budget refunded over Fiber. From the pages, or from code: API keys,
+  webhooks and their own fnn node ([docs/API.md](docs/API.md), `/developers`).
 - **Rules, not reviewers.** Qualification (8/10), hidden gold items, rolling accuracy ≥ 80%, trust tiers, a 20% audit,
   trust-weighted tiebreaks, needs-review. docs/PRD.md has the details.
 
@@ -18,6 +19,7 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 | --- | --- |
 | [docs/PRD.md](docs/PRD.md) | Product, users, the verification algorithm, business model |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data model, payment sequences, state machines, custody |
+| [docs/API.md](docs/API.md) | The requester API: keys, endpoints, webhooks, funding and refunds from your own fnn node |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | What ran on testnet and how it went |
 | [docs/REAL_VS_MOCKED.md](docs/REAL_VS_MOCKED.md) | What is real and what is simulated |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying on a VPS with Docker Compose and Cloudflare Tunnel |
@@ -52,6 +54,7 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 | Typecheck, vendor check, tests | `npm run check` |
 | Integration test on testnet (moves testnet CKB) | `npm run test:testnet` |
 | Real-browser end-to-end runs (system Chrome) | `node scripts/e2e/browser-worker-flow.mjs`, `node scripts/e2e/browser-requester-flow.mjs`, `node scripts/e2e/full-demo.mjs` |
+| The requester API from code, with webhooks (no browser; app started with `WEBHOOKS_ALLOW_PRIVATE=1`) | `node scripts/e2e/api-requester-flow.mjs` |
 
 ## How it is built
 

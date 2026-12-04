@@ -53,6 +53,7 @@ reimplemented in `server/services/nodes.ts` and `server/engine/jobs.ts`.
 | Dataset | Licence | Used as |
 | --- | --- | --- |
 | Pairwise sample (`scripts/build-samples.mjs` → `data/samples/pairwise.json`) | TaskFiber's own: written for the demo | 42 gold and 70 real items |
+| Reviews sample (`data/samples/reviews.json`) | TaskFiber's own: 100 short product reviews written for the demo; the "model" suggestions on it are hand-written too | 40 gold and 60 real items |
 | Oxford-IIIT Pet Dataset, O. M. Parkhi, A. Vedaldi, A. Zisserman, C. V. Jawahar, https://www.robots.ox.ac.uk/~vgg/data/pets/ | CC BY-SA 4.0 (image copyright remains with the original owners) | 100 images (cat, dog), resized to 384 px |
 | Caltech-101, L. Fei-Fei, R. Fergus, P. Perona, https://data.caltech.edu/records/mzrjq-6wc02 | CC BY 4.0 | 50 images (other), resized to 384 px |
 

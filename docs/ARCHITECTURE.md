@@ -51,6 +51,11 @@ flowchart LR
   - It is the only place where a worker's money lives. The platform never holds worker funds.
 - **Bring-your-own node.** A worker may register any fnn node instead of a browser node, by giving its node id and P2P
   address. The simulated workers do this with the spike `worker` node, so the seed and the tests use real payments.
+- **Requester API and webhooks (docs/API.md).** The same route handlers serve scripts: an API key (`tfk_…`) is a
+  Bearer token that `accountForToken` resolves like a session. The engine's `webhooks` job turns event-log rows about a
+  requester's projects into signed deliveries (`server/services/webhooks.ts`) and posts them in the background, so a
+  slow endpoint never holds up payouts. Every webhook connection goes through `server/net/safe-post.ts`, which refuses
+  private addresses inside the socket's DNS lookup.
 
 ### Why this stack
 
@@ -131,8 +136,8 @@ erDiagram
 | `nodes` | account_id, node_id, kind (`browser`/`external`), funding_lock (JSON), address, p2p_address | The node that receives payouts and pays funding invoices. |
 | `grants` | node_id, amount, tx_hash, status (`sent`/`confirmed`/`failed`) | One per node and purpose. Testnet CKB from the grant wallet. |
 | `channel_opens` | node_id, temporary_channel_id, channel_id, platform_amount, peer_amount, status (`requested`/`ready`/`failed`) | The platform's open_channel to the node, accepted by the node. |
-| `projects` | id, requester_id, title, task_type (`pairwise`/`image`), label_set (JSON), instructions, price (shannons), fee_bps, status (`draft`/`funding`/`active`/`paused`/`closed`), settings (JSON) | Thresholds are copied from the config at creation and stay fixed for the project. |
-| `items` | id, project_id, payload (JSON), is_gold, gold_answer, state (`open`/`final`/`needs_review`), labels_needed, final_label, agreement, confidence, finalized_at | `labels_needed` tells the assigner how many more labels the item wants. |
+| `projects` | id, requester_id, title, task_type (`pairwise`/`image`/`text`), label_set (JSON), instructions, price (shannons), fee_bps, status (`draft`/`funding`/`active`/`paused`/`closed`), settings (JSON) | Thresholds are copied from the config at creation and stay fixed for the project. |
+| `items` | id, project_id, payload (JSON), is_gold, gold_answer, suggestion, state (`open`/`final`/`needs_review`), labels_needed, final_label, agreement, confidence, finalized_at | `labels_needed` tells the assigner how many more labels the item wants. `suggestion` is the requester's model's guess (real items) or the server's guess, wrong on half (check items). |
 | `qualifications` | account_id, project_id, item_ids, answers, correct, passed, started_at, submitted_at | One attempt per worker and project. |
 | `worker_projects` | account_id, project_id, status (`qualifying`/`active`/`blocked`), accuracy, tier | A cache of the rolling window; the source of truth is `trust_events`. |
 | `trust_events` | account_id, project_id, kind (`gold`/`audit_miss`), correct, ref, created_at | The rolling window is the last N rows. |
@@ -142,6 +147,10 @@ erDiagram
 | `payouts` | id, batch_id, account_id, amount, status (`awaiting_invoice`/`ready`/`sending`/`paid`/`failed`), invoice, payment_hash, preimage, fee, attempts, last_error, paid_at | One per passed batch. |
 | `fundings` | id, project_id, amount, invoice, payment_hash, status (`open`/`paid`/`expired`), paid_at | The platform's own invoice. |
 | `refunds` | id, project_id, amount, status (as payouts), invoice, payment_hash, preimage | Paid to an invoice from the requester's node. |
+| `api_keys` | id, account_id, name, prefix, token_hash, created_at, last_used_at, revoked_at | Only the SHA-256 of a key is stored. At most 5 active per account. |
+| `webhooks` | account_id, url, secret, since_event_id | One per account. Events after `since_event_id` are sent. |
+| `webhook_deliveries` | id, account_id, dedupe (unique), type, project_id, payload, status (`pending`/`delivered`/`failed`), attempts, next_attempt_at, last_status, last_error | Made from the event log; `dedupe` keeps an event from being queued twice. |
+| `webhook_cursor` | last_event_id | How far the event log has been turned into deliveries, so a restart neither re-sends nor skips. |
 | `ledger` | id, project_id, kind (`funding`/`reserve`/`release`/`reward`/`fee`/`refund`), amount (signed shannons), ref, created_at | The project escrow. Its balance is the sum of the rows, in one transaction with each state change. |
 
 **Escrow rules.** All amounts are in shannons, as BigInt-safe integers stored as TEXT.
@@ -331,6 +340,11 @@ stateDiagram-v2
   - A random 32-byte token in an httpOnly, SameSite=Lax cookie; only its SHA-256 is stored.
   - Admin pages need `ADMIN_TOKEN`.
   - POST routes check the `Origin` header against the app's own origin.
+- **API keys.** Stored as SHA-256 only, shown once, revocable. A key cannot manage keys or the webhook (403), so a
+  leaked key cannot lock its owner out or redirect the events.
+- **Webhooks.** https only, signed with HMAC-SHA256 over `<time>.<body>` (the receiver refuses old times). Every
+  address the host resolves to must be public, checked at connection time, so DNS rebinding cannot reach the platform's
+  own network (fnn RPC, the Docker network, cloud metadata). Redirects are not followed.
 - **Grant abuse.** One grant per node and purpose, only after qualification (worker) or project creation (requester),
   with a per-IP rate limit and a daily cap. On mainnet this would be replaced by the worker funding their own reserve,
   or by a Fiber LSP once one exists (PRIOR_ART.md).

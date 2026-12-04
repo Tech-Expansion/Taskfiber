@@ -163,6 +163,17 @@ ready.
 | Hosted, code b8fe506 (re-checked 2026-12-02 night) | `scene-check.mjs` all pass in Chrome, Firefox, WebKit, iPhone and Pixel profiles; `phone-audit.mjs` 11 of 11 on iPhone and Pixel. Two test faults found on the way, not product faults: the scene check ran its page in the background in headless Chrome, and this machine's IPv6 route timed out. |
 | Reference video (`scripts/e2e/record-demo.mjs`, local testnet) | Requester funds an unlisted project from a browser node, a worker qualifies and is paid "PAID 4 CKB" with hash and preimage, the requester closes the project and gets the refund, then the operator view: 2:05 with captions, waits cut. |
 
+### Requester API, webhooks, model suggestions, text classification (2026-12-04)
+
+| Run | Result |
+| --- | --- |
+| Unit tests | 144 pass. New: the migration from schema 2 keeps every row and foreign key and accepts text projects; text items and their file columns; suggestions (refused when not a label or on only some items; check items get the server's guesses, wrong on half; **a worker who accepts every guess fails the qualification**; agreement counted on released results); API keys (only the hash stored, revoked and sixth keys refused, another account cannot revoke, last use recorded at most once a minute); webhooks (signature against a hand-computed HMAC; private, loopback, link-local, CGNAT, multicast and IPv4-mapped addresses refused, and `localhost` never connected to; event mapping and one `results.released` per run; nothing from before the webhook, nothing twice; retries after 30 s, 2 min, 10 min, 1 h, 6 h then failed; a removed webhook's queue never goes to a URL set later). |
+| API flow, local testnet (`scripts/e2e/api-requester-flow.mjs`) | **Passed in 19.6 s.** A session made a key (the key itself got 403 on keys and the webhook); webhook test event arrived signed. The key created a text project with model suggestions (100 reviews, budget 20.6976 CKB at 0.2 CKB a label); another account's key got 403 on it and its results. The key registered the spike requester fnn node; the node paid the funding invoice; `project.funded` arrived 0.2 s later. Three simulated workers passed the qualification (9, 10, 9 of 10) and were each paid 4 CKB; three `results.released` events (13, 26, 40 released). 40 results downloaded with the model's guess; CSV with `suggestion,agrees_with_suggestion`; the model agreed on 31 of 40. Closed: `refund.invoice_requested` (7.2576 CKB) 0.8 s later; the node's invoice attached; `refund.paid` and `project.closed` 1.6 s later, the node's invoice Paid. The revoked key got 401. 8 webhooks, all signatures valid, no delivery twice. |
+| The signature snippet on `/developers` | Run as shown: true for a good signature, false for a changed body, a 10-minute-old time and a missing `v1`. |
+| `phone-audit.mjs` (iPhone, Pixel) | 13 of 13 each, with `/developers` signed out, with a key and a webhook, and as the demo requester. Before the fix: the two panels were cut off at the screen edge (a CSS grid item's default minimum width let the new key widen the column), the "Reveal" button was 37 px wide, and the new "API" header link pushed "Exit" off a Pixel held sideways (the link now shows from 1024 px; the requester page and the landing footer link to the page on every screen). |
+| `scene-check.mjs` (Chrome) | All pass, `/developers` added to the "does not scroll sideways at 390 px" list. |
+| Production build | `next build` passes. |
+
 ## Edge cases
 
 | Case | How it was tested | Result |
