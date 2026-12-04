@@ -281,4 +281,18 @@ ALTER TABLE projects_new RENAME TO projects;
 `,
   // 2026-12-04: a model's guess per item (real items: the requester's; check items: the server's, half of them wrong).
   `ALTER TABLE items ADD COLUMN suggestion TEXT;`,
+  // 2026-12-04: API keys (server/services/api-keys.ts). Only the SHA-256 of a key is stored.
+  `
+CREATE TABLE api_keys (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  name TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  revoked_at INTEGER
+);
+CREATE INDEX api_keys_account ON api_keys(account_id);
+`,
 ];

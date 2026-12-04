@@ -3,6 +3,7 @@ import type { LockScript } from "../chain/chain";
 import type { AppContext } from "../context";
 import { one, run, tx } from "../db/db";
 import { badRequest, logEvent, newId, sha256Hex } from "../util";
+import { accountIdForApiKey, isApiKey } from "./api-keys";
 
 /**
  * Auth-light accounts (docs/PRD.md R1/W1): a display name, no email, no password. The session is a random 32-byte token
@@ -48,8 +49,13 @@ export function newSession(ctx: AppContext, accountId: string): string {
   return token;
 }
 
+/** The account behind a session token or an API key (`tfk_…`, sent as a Bearer token). */
 export function accountForToken(ctx: AppContext, token: string | undefined | null): Account | null {
   if (!token) return null;
+  if (isApiKey(token)) {
+    const id = accountIdForApiKey(ctx, token);
+    return id ? getAccount(ctx, id) : null;
+  }
   const row = one<{ id: string; name: string; is_bot: number; created_at: number; expires_at: number }>(
     ctx.db,
     "SELECT a.id, a.name, a.is_bot, a.created_at, s.expires_at FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?",

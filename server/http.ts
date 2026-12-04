@@ -5,6 +5,7 @@ import type { ZodType } from "zod";
 import { getApp, type AppContext } from "./context";
 import { demoRequesterId } from "./demo";
 import { accountForToken, type Account } from "./services/accounts";
+import { isApiKey } from "./services/api-keys";
 import { AppError, bigintJson, logEvent } from "./util";
 
 /** Route handler helpers: errors as JSON, bigints as strings, the session cookie, same-origin POSTs, the admin token. */
@@ -106,6 +107,16 @@ export async function requireAccount(app: AppContext, req?: NextRequest): Promis
   const account = await currentAccount(app, req);
   if (!account) throw new AppError(401, "no_session", "Start a session first.");
   return account;
+}
+
+/**
+ * The account of a session (cookie, or the session token as Bearer), never of an API key: keys and the webhook are
+ * managed by a person, so a leaked key cannot mint more keys or move the webhook.
+ */
+export async function requireSessionAccount(app: AppContext, req?: NextRequest): Promise<Account> {
+  const token = await sessionToken(req);
+  if (token && isApiKey(token)) throw new AppError(403, "session_only", "Manage API keys and webhooks from the developer page, signed in, not with an API key.");
+  return requireAccount(app, req);
 }
 
 export function sessionCookie(token: string, maxAgeMs: number) {
