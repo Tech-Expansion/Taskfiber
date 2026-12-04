@@ -1,7 +1,8 @@
 import { createHmac, randomBytes } from "node:crypto";
+import net from "node:net";
 import type { AppContext } from "../context";
 import { all, one, run } from "../db/db";
-import { safePost } from "../net/safe-post";
+import { isPublicAddress, safePost } from "../net/safe-post";
 import { releaseCounts } from "./results";
 import { badRequest, logEvent, newId } from "../util";
 
@@ -63,6 +64,12 @@ function checkUrl(ctx: AppContext, raw: string): string {
   }
   if (u.protocol !== "https:" && !(ctx.env.webhooksAllowPrivate && u.protocol === "http:")) throw badRequest("Webhooks need an https:// URL.");
   if (u.username || u.password) throw badRequest("Put no user name or password in the URL; check the signature instead.");
+  // Names that resolve to private addresses are refused when sending (safe-post.ts); these are known at once.
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const literal = net.isIP(host) !== 0;
+  if (!ctx.env.webhooksAllowPrivate && ((literal && !isPublicAddress(host)) || host === "localhost" || host.endsWith(".localhost"))) {
+    throw badRequest("That address is on a private network, which TaskFiber cannot reach. Use a public https:// URL.");
+  }
   if (u.href.length > URL_MAX) throw badRequest(`The URL is longer than ${URL_MAX} characters.`);
   return u.href;
 }

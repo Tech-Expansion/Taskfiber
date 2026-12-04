@@ -53,6 +53,9 @@ describe("webhook addresses", () => {
     expect(() => setWebhook(w.ctx, account.id, "http://hooks.example.com/x")).toThrow(/https/);
     expect(() => setWebhook(w.ctx, account.id, "https://user:pw@hooks.example.com/x")).toThrow(/user name or password/);
     expect(() => setWebhook(w.ctx, account.id, "not a url")).toThrow(/full https/);
+    for (const url of ["https://127.0.0.1/hook", "https://10.0.0.5/hook", "https://[::1]/hook", "https://169.254.169.254/latest", "https://localhost/hook", "https://api.localhost/hook"]) {
+      expect(() => setWebhook(w.ctx, account.id, url), url).toThrow(/private network/);
+    }
     w.ctx.env = { ...w.ctx.env, webhooksAllowPrivate: true };
     expect(setWebhook(w.ctx, account.id, "http://127.0.0.1:4100/hook").url).toBe("http://127.0.0.1:4100/hook");
   });
