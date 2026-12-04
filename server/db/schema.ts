@@ -256,4 +256,27 @@ CREATE INDEX events_project ON events(project_id, id);
   // 2026-12-02: what a requester tells workers beyond title and instructions (server/domain/details.ts). NULL on older
   // projects, read as defaults.
   `ALTER TABLE projects ADD COLUMN details TEXT;`,
+  // 2026-12-04: the text classification task type. SQLite cannot change a CHECK constraint, so the table is rebuilt the
+  // documented way (foreign keys are off around the migration transaction: db.ts).
+  `
+CREATE TABLE projects_new (
+  id TEXT PRIMARY KEY,
+  requester_id TEXT NOT NULL REFERENCES accounts(id),
+  title TEXT NOT NULL,
+  task_type TEXT NOT NULL CHECK (task_type IN ('pairwise', 'image', 'text')),
+  label_set TEXT NOT NULL,
+  instructions TEXT NOT NULL,
+  price TEXT NOT NULL,
+  settings TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('funding', 'active', 'closing', 'closed')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  details TEXT
+);
+INSERT INTO projects_new (id, requester_id, title, task_type, label_set, instructions, price, settings, status, created_at, updated_at, closed_at, details)
+  SELECT id, requester_id, title, task_type, label_set, instructions, price, settings, status, created_at, updated_at, closed_at, details FROM projects;
+DROP TABLE projects;
+ALTER TABLE projects_new RENAME TO projects;
+`,
 ];

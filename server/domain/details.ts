@@ -120,7 +120,10 @@ export function validDetails(input: Partial<ProjectDetails>, now: number): Proje
 /** Details from stored JSON, with defaults for anything missing (a project made before the field existed). */
 export function readDetails(json: string | null | undefined): ProjectDetails {
   if (!json) return { ...EMPTY_DETAILS };
-  return { ...EMPTY_DETAILS, ...(JSON.parse(json) as Partial<ProjectDetails>) };
+  const d = { ...EMPTY_DETAILS, ...(JSON.parse(json) as Partial<ProjectDetails>) };
+  // A category that is no longer offered (2026-12-04: "data-collection") reads as not set.
+  if (d.category !== null && !CATEGORIES.includes(d.category)) d.category = null;
+  return d;
 }
 
 /** What workers see: everything but the internal note. */

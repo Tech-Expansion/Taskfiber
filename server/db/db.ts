@@ -26,10 +26,22 @@ function migrate(db: Db): void {
   if (current > MIGRATIONS.length) throw new Error(`database schema ${current} is newer than this app (${MIGRATIONS.length})`);
   const apply = db.transaction(() => {
     for (let v = current; v < MIGRATIONS.length; v++) db.exec(MIGRATIONS[v]!);
+    // A rebuilt table must leave every reference valid, or nothing is applied.
+    const broken = db.prepare("PRAGMA foreign_key_check").all();
+    if (broken.length) throw new Error(`migration left ${broken.length} broken foreign keys: ${JSON.stringify(broken.slice(0, 3))}`);
     db.prepare("DELETE FROM schema_version").run();
     db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(MIGRATIONS.length);
   });
-  if (current < MIGRATIONS.length) apply();
+  if (current >= MIGRATIONS.length) return;
+  // Table rebuilds (migration 3) drop a referenced table: foreign keys must be off, which SQLite only allows outside a
+  // transaction (https://sqlite.org/lang_altertable.html#otheralter).
+  const fk = db.pragma("foreign_keys", { simple: true });
+  db.pragma("foreign_keys = OFF");
+  try {
+    apply();
+  } finally {
+    if (fk) db.pragma("foreign_keys = ON");
+  }
 }
 
 /** Runs `fn` in one transaction (BEGIN IMMEDIATE, so two writers never interleave); nested calls join it. */

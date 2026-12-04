@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Bar, Btn, Eyebrow } from "~/components/app/kit";
 import { cn } from "~/lib/utils";
+import type { TaskType } from "~/server/domain/categories";
 
 export interface ShownItem {
   id: string;
-  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string };
+  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string; text?: string; context?: string };
+  /** The requester's model's guess, when the project has suggestions (on check items it is the server's, sometimes wrong). */
+  suggestion?: string;
 }
 
 export interface Answer {
@@ -19,7 +22,7 @@ export interface Answer {
 
 /**
  * Labels a list of items one at a time. Keyboard: pairwise A/B (or 1/2), E toggles "contains a factual error";
- * images 1–9 for the labels; ← → move; Enter goes on. Large tap targets on mobile. Time per item is measured for the
+ * images and texts 1–9 for the labels; S accepts the model's guess; ← → move; Enter goes on. Large tap targets on mobile. Time per item is measured for the
  * too-fast signal (never shown to the worker as a rule).
  */
 export function Labeler({
@@ -33,7 +36,7 @@ export function Labeler({
   onSubmit,
 }: {
   items: ShownItem[];
-  taskType: "pairwise" | "image";
+  taskType: TaskType;
   labelSet: string[];
   instructions: string;
   heading: string;
@@ -104,18 +107,28 @@ export function Labeler({
       } else if (taskType === "pairwise" && (k === "a" || k === "1")) choose("A");
       else if (taskType === "pairwise" && (k === "b" || k === "2")) choose("B");
       else if (taskType === "pairwise" && k === "e") toggleError();
-      else if (taskType === "image" && /^[1-9]$/.test(k) && labelSet[Number(k) - 1]) choose(labelSet[Number(k) - 1]!);
+      else if (taskType !== "pairwise" && /^[1-9]$/.test(k) && labelSet[Number(k) - 1]) choose(labelSet[Number(k) - 1]!);
+      else if (k === "s" && item.suggestion) choose(item.suggestion);
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, index, done, submit, taskType, choose, toggleError, labelSet]);
+  }, [go, index, done, submit, taskType, choose, toggleError, labelSet, item.suggestion]);
 
   const current = answers[item.id];
+  const assisted = items.some((i) => i.suggestion);
   const shortcuts = useMemo(
-    () => (taskType === "pairwise" ? "A / B choose · E factual error · ← → move · Enter next" : `${labelSet.map((l, i) => `${i + 1} ${l}`).join(" · ")} · ← → move`),
-    [taskType, labelSet],
+    () =>
+      (taskType === "pairwise" ? "A / B choose · E factual error · ← → move · Enter next" : `${labelSet.map((l, i) => `${i + 1} ${l}`).join(" · ")} · ← → move`) +
+      (assisted ? " · S accept the guess" : ""),
+    [taskType, labelSet, assisted],
+  );
+  // Sits on the option's top border, so it takes no width from the label (long labels on a phone).
+  const guessTag = (
+    <span className="absolute -top-2.5 right-3 rounded-md border border-dashed border-sky-300/70 bg-background px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider text-sky-200">
+      Model&apos;s guess
+    </span>
   );
 
   return (
@@ -130,6 +143,16 @@ export function Labeler({
         <div className="max-w-md text-xs leading-relaxed text-muted-foreground">{instructions}</div>
       </div>
       <Bar value={answered} max={items.length} />
+      {item.suggestion && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-sky-300/50 bg-sky-400/5 px-4 py-3" data-suggestion={item.suggestion}>
+          <span className="text-sm">
+            The requester&apos;s model guesses <strong className="font-display uppercase tracking-wide">{taskType === "pairwise" ? `Response ${item.suggestion}` : item.suggestion}</strong>. Check it: some guesses are wrong.
+          </span>
+          <Btn size="sm" onClick={() => choose(item.suggestion!)} aria-keyshortcuts="S">
+            Accept <span className="ml-1 rounded border border-white/30 px-1 text-[10px]">S</span>
+          </Btn>
+        </div>
+      )}
 
       {taskType === "pairwise" ? (
         <div className="space-y-4">
@@ -147,10 +170,11 @@ export function Labeler({
                   type="button"
                   onClick={() => choose(side)}
                   className={cn(
-                    "group flex flex-col rounded-2xl border bg-card/85 p-5 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
+                    "group relative flex flex-col rounded-2xl border bg-card/85 p-5 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
                     picked ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
+                  {item.suggestion === side && guessTag}
                   <span className="flex items-center justify-between">
                     <span className={cn("font-display text-2xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
                     <span className="border border-white/15 px-2 py-0.5 text-xs text-muted-foreground rounded-lg">{side}</span>
@@ -172,12 +196,21 @@ export function Labeler({
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="glass rounded-2xl flex justify-center p-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {/* Shorter on phones, so the answers fit on the same screen as the picture. */}
-            <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[36vh] w-auto object-contain sm:max-h-[52vh]" />
-          </div>
-          {item.payload.caption && <p className="text-xs text-muted-foreground">{item.payload.caption}</p>}
+          {taskType === "text" ? (
+            <div className="glass rounded-2xl p-5">
+              {item.payload.context && <Eyebrow tone="muted">{item.payload.context}</Eyebrow>}
+              <p className={cn("whitespace-pre-wrap text-lg leading-relaxed", item.payload.context && "mt-3")}>{item.payload.text}</p>
+            </div>
+          ) : (
+            <>
+              <div className="glass rounded-2xl flex justify-center p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* Shorter on phones, so the answers fit on the same screen as the picture. */}
+                <img src={item.payload.image} alt={item.payload.caption ?? "Item to classify"} className="max-h-[36vh] w-auto object-contain sm:max-h-[52vh]" />
+              </div>
+              {item.payload.caption && <p className="text-xs text-muted-foreground">{item.payload.caption}</p>}
+            </>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {labelSet.map((label, i) => {
               const picked = current?.value === label;
@@ -187,11 +220,12 @@ export function Labeler({
                   type="button"
                   onClick={() => choose(label)}
                   className={cn(
-                    "flex min-h-14 items-center justify-between rounded-xl border bg-card/85 px-4 py-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
+                    "relative flex min-h-14 items-center justify-between gap-2 rounded-xl border bg-card/85 px-4 py-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]",
                     picked ? "border-red-400 bg-red-500/10 text-red-300 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
-                  <span className="font-display text-xl uppercase">{label}</span>
+                  {item.suggestion === label && guessTag}
+                  <span className="min-w-0 break-words font-display text-lg uppercase sm:text-xl">{label}</span>
                   {i < 9 && <span className="text-xs text-muted-foreground">{i + 1}</span>}
                 </button>
               );

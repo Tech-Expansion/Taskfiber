@@ -14,11 +14,20 @@ import { estimateBudget, parseCkb } from "~/server/domain/money";
 import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
 import { EMPTY_DRAFT, draftToRequest, type FieldsDraft } from "~/components/requester/fields-draft";
 import { ProjectFields } from "~/components/requester/project-fields";
+import { TASK_NAMES, TASK_TYPES, type TaskType } from "~/server/domain/categories";
 
 const INSTRUCTIONS = {
   pairwise:
     "Read the prompt and both responses. Choose the response that is more correct, helpful and honest. If both are similar, prefer the one with no factual errors. Optionally mark whether the response you did not choose contains a factual error.",
   image: "Look at the image and choose the label that best describes its main subject. Choose \"other\" when it is neither a cat nor a dog.",
+  text: "Read the text and choose the label that fits it best.",
+};
+
+const DEFAULT_LABELS: Record<TaskType, string> = { pairwise: "A, B", image: "cat, dog, other", text: "positive, negative, neutral" };
+const TASK_BLURBS: Record<TaskType, string> = {
+  pairwise: "Which response is better, A or B?",
+  image: "One label per image from a fixed set.",
+  text: "One label per text: sentiment, intent, moderation.",
 };
 
 export default function NewProjectPage() {
@@ -31,7 +40,7 @@ export default function NewProjectPage() {
 
 function NewProject() {
   const router = useRouter();
-  const [taskType, setTaskType] = useState<"pairwise" | "image">("pairwise");
+  const [taskType, setTaskType] = useState<TaskType>("pairwise");
   const [title, setTitle] = useState("");
   const [instructions, setInstructions] = useState(INSTRUCTIONS.pairwise);
   const [labels, setLabels] = useState("cat, dog, other");
@@ -50,9 +59,10 @@ function NewProject() {
   const estimate = useMemo(() => (priceShannons && real > 0 ? estimateBudget(real, priceShannons, DEFAULT_SETTINGS) : null), [priceShannons, real]);
   const need = minGoldItems(DEFAULT_SETTINGS);
 
-  const switchType = (t: "pairwise" | "image") => {
+  const switchType = (t: TaskType) => {
     setTaskType(t);
     setInstructions(INSTRUCTIONS[t]);
+    setLabels(DEFAULT_LABELS[t]);
     setItems([]);
     setSample(null);
     setSource(null);
@@ -94,7 +104,7 @@ function NewProject() {
       const data = (await res.json()) as { files?: { original: string; path: string }[]; error?: { message: string } };
       if (!res.ok || !data.files) throw new Error(data.error?.message ?? "Upload failed");
       setSample(null);
-      setItems((cur) => [...cur, ...data.files!.map((f) => ({ payload: { image: f.path, caption: "" }, goldAnswer: null }))]);
+      setItems((cur) => [...cur, ...data.files!.map((f) => ({ payload: { image: f.path, caption: "" }, goldAnswer: null, suggestion: null }))]);
       setSource(`${data.files.length} images uploaded`);
     } catch (e) {
       toast.error(errorText(e));
@@ -112,13 +122,13 @@ function NewProject() {
         body: {
           title,
           taskType,
-          labelSet: taskType === "image" ? labelSet : undefined,
+          labelSet: taskType !== "pairwise" ? labelSet : undefined,
           instructions,
           priceCkb: price,
           ...draftToRequest(fields),
           ...(sample
             ? { sample: sample.name }
-            : { items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer })) }),
+            : { items: items.map((i) => ({ payload: Object.fromEntries(Object.entries(i.payload).filter(([, v]) => v)), goldAnswer: i.goldAnswer, suggestion: i.suggestion })) }),
         },
       });
       router.push(`/requester/${r.project.id}`);
@@ -137,17 +147,17 @@ function NewProject() {
         </div>
         <Panel label="Task">
           <div className="grid gap-5">
-            {/* One column on phones: "classification" is wider than half a phone in Audiowide. */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(["pairwise", "image"] as const).map((t) => (
+            {/* One column on phones: "classification" is wider than half a phone in Audiowide; three only when they fit. */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {TASK_TYPES.map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => switchType(t)}
                   className={cn("rounded-2xl border bg-card/85 p-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]", taskType === t ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60")}
                 >
-                  <div className={cn("font-display text-xl", taskType === t && "text-accent")}>{t === "pairwise" ? "Pairwise AI rating" : "Image classification"}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">{t === "pairwise" ? "Which response is better, A or B?" : "One label per image from a fixed set."}</div>
+                  <div className={cn("font-display text-xl", taskType === t && "text-accent")}>{TASK_NAMES[t]}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">{TASK_BLURBS[t]}</div>
                 </button>
               ))}
             </div>
@@ -157,7 +167,7 @@ function NewProject() {
             <Field label="Instructions for workers">
               <TextArea value={instructions} onChange={(e) => setInstructions(e.target.value)} />
             </Field>
-            {taskType === "image" && (
+            {taskType !== "pairwise" && (
               <Field label="Labels" hint="Comma-separated. Workers press 1–9 for them.">
                 <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
               </Field>
@@ -188,7 +198,10 @@ function NewProject() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               {taskType === "pairwise"
                 ? "CSV or JSON with prompt, response_a, response_b and an optional gold column (A or B). Rows with a gold answer are hidden check items."
-                : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}
+                : taskType === "text"
+                  ? "CSV or JSON with text, an optional context (a product, a conversation) and an optional gold column (one of the labels). Rows with a gold answer are hidden check items."
+                  : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}{" "}
+              An optional suggestion column (your model&apos;s guess) lets workers confirm instead of labelling from scratch: give it on every real item.
             </p>
             {items.length > 0 && (
               <div className="max-h-[420px] overflow-auto border border-white/10">
@@ -196,7 +209,7 @@ function NewProject() {
                   <thead className="sticky top-0 bg-card text-left text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2">#</th>
-                      <th className="px-3 py-2">{taskType === "pairwise" ? "Prompt" : "Image"}</th>
+                      <th className="px-3 py-2">{taskType === "pairwise" ? "Prompt" : taskType === "text" ? "Text" : "Image"}</th>
                       <th className="px-3 py-2">Gold</th>
                     </tr>
                   </thead>
@@ -207,6 +220,8 @@ function NewProject() {
                         <td className="max-w-md truncate px-3 py-1.5">
                           {taskType === "pairwise" ? (
                             it.payload.prompt
+                          ) : taskType === "text" ? (
+                            it.payload.text
                           ) : (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={it.payload.image} alt="" className="h-10 w-auto" />

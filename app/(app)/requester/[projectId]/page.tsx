@@ -13,12 +13,13 @@ import { api, errorText } from "~/lib/api";
 import { ago, ckb, pct, plural, short } from "~/lib/format";
 import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
 import { DetailsPanel, type RequesterDetails, type RequesterRules } from "~/components/requester/details-panel";
+import { TASK_NAMES, type TaskType } from "~/server/domain/categories";
 
 interface Dashboard {
   project: {
     id: string;
     title: string;
-    taskType: "pairwise" | "image";
+    taskType: TaskType;
     labelSet: string[];
     status: "funding" | "active" | "closing" | "closed";
     price: string;
@@ -91,7 +92,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
           <div>
-            <Eyebrow>{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"} · <CkbAmount value={ckb(p.price, 4)} /> per label</Eyebrow>
+            <Eyebrow>{TASK_NAMES[p.taskType]} · <CkbAmount value={ckb(p.price, 4)} /> per label</Eyebrow>
             <Display className="mt-2 text-4xl md:text-5xl">{p.title}</Display>
           </div>
           <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>

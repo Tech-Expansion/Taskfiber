@@ -24,6 +24,7 @@ interface SampleFile {
 export const SAMPLES: Record<string, { file: string; taskType: TaskType }> = {
   pairwise: { file: "pairwise.json", taskType: "pairwise" },
   pets: { file: "pets.json", taskType: "image" },
+  reviews: { file: "reviews.json", taskType: "text" },
 };
 
 const dir = () => join(process.cwd(), "data", "samples");
@@ -37,8 +38,9 @@ export function loadSample(name: string): SampleFile & { taskType: TaskType } {
   return { ...data, taskType: entry.taskType };
 }
 
-/** Items for createProject: payload and gold answer only. */
-export const sampleItems = (name: string): ItemInput[] => loadSample(name).items.map((i) => ({ payload: i.payload, goldAnswer: i.goldAnswer ?? null }));
+/** Items for createProject: payload, gold answer and the model's suggestion (if the sample has one). */
+export const sampleItems = (name: string): ItemInput[] =>
+  loadSample(name).items.map((i) => ({ payload: i.payload, goldAnswer: i.goldAnswer ?? null, ...(i.suggestion ? { suggestion: i.suggestion } : {}) }));
 
 export interface SampleSummary {
   name: string;

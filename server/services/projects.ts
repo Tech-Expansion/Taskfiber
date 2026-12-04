@@ -5,12 +5,15 @@ import { escrowOf, estimateBudget, type BudgetEstimate, type Escrow, type Ledger
 import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound } from "../util";
 import { readDetails, validDetails, type ProjectDetails } from "../domain/details";
 
-export type TaskType = "pairwise" | "image";
+import { TASK_TYPES, type TaskType } from "../domain/categories";
+
+export type { TaskType } from "../domain/categories";
 export type ProjectStatus = "funding" | "active" | "closing" | "closed";
 
 /** Pairwise rating: which response is better. The optional "contains a factual error?" answer rides along in `extra`. */
 export const PAIRWISE_LABELS = ["A", "B"] as const;
 export const DEFAULT_IMAGE_LABELS = ["cat", "dog", "other"] as const;
+export const DEFAULT_TEXT_LABELS = ["positive", "negative", "neutral"] as const;
 
 export interface PairwisePayload {
   prompt: string;
@@ -22,12 +25,19 @@ export interface ImagePayload {
   image: string;
   caption?: string;
 }
-export type ItemPayload = PairwisePayload | ImagePayload;
+/** Text classification: sentiment, intent, moderation. `context` is optional (a product name, the conversation so far). */
+export interface TextPayload {
+  text: string;
+  context?: string;
+}
+export type ItemPayload = PairwisePayload | ImagePayload | TextPayload;
 
 export interface ItemInput {
   payload: ItemPayload;
   /** The known answer of a gold item; absent for a real item. */
   goldAnswer?: string | null;
+  /** A model's guess (one of the labels) that workers confirm or correct; check items get the server's own. */
+  suggestion?: string | null;
 }
 
 export interface Project {
@@ -104,6 +114,10 @@ function validPayload(taskType: TaskType, payload: unknown): ItemPayload {
     return v;
   };
   if (taskType === "pairwise") return { prompt: text("prompt"), responseA: text("responseA"), responseB: text("responseB") };
+  if (taskType === "text") {
+    const context = text("context", false);
+    return context ? { text: text("text"), context } : { text: text("text") };
+  }
   const image = text("image");
   if (!image.startsWith("/") || image.startsWith("//")) throw badRequest('An image item\'s "image" must be a path on this site (upload the files).');
   const caption = text("caption", false);
@@ -126,12 +140,12 @@ export interface CreateProjectInput {
 export function createProject(ctx: AppContext, requesterId: string, input: CreateProjectInput): Project {
   const title = input.title.trim().slice(0, 120);
   if (!title) throw badRequest("Give the project a title.");
-  if (input.taskType !== "pairwise" && input.taskType !== "image") throw badRequest("Unknown task type.");
+  if (!TASK_TYPES.includes(input.taskType)) throw badRequest("Unknown task type.");
   if (input.price <= 0n) throw badRequest("The price per label must be more than 0 CKB.");
   const labelSet =
     input.taskType === "pairwise"
       ? [...PAIRWISE_LABELS]
-      : [...new Set((input.labelSet?.length ? input.labelSet : [...DEFAULT_IMAGE_LABELS]).map((l) => l.trim()).filter(Boolean))];
+      : [...new Set((input.labelSet?.length ? input.labelSet : input.taskType === "text" ? [...DEFAULT_TEXT_LABELS] : [...DEFAULT_IMAGE_LABELS]).map((l) => l.trim()).filter(Boolean))];
   if (labelSet.length < 2 || labelSet.some((l) => l.length > LABEL_MAX)) throw badRequest(`Give at least 2 labels of at most ${LABEL_MAX} characters.`);
   const settings: QcSettings = { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) };
   if (input.items.length === 0 || input.items.length > ITEMS_MAX) throw badRequest(`A project has 1 to ${ITEMS_MAX} items.`);

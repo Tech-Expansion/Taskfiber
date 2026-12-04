@@ -71,7 +71,7 @@ const csvCell = (v: unknown): string => {
 };
 
 export function resultsCsv(project: Project, rows: readonly ResultRow[]): string {
-  const payloadKeys = project.taskType === "pairwise" ? ["prompt", "responseA", "responseB"] : ["image", "caption"];
+  const payloadKeys = project.taskType === "pairwise" ? ["prompt", "responseA", "responseB"] : project.taskType === "text" ? ["text", "context"] : ["image", "caption"];
   const header = ["item", ...payloadKeys, "final_label", "agreement", "confidence", ...(project.taskType === "pairwise" ? ["factual_error"] : []), "raw_labels"];
   const lines = rows.map((r) => {
     const p = r.payload as unknown as Record<string, unknown>;

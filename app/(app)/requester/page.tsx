@@ -6,11 +6,12 @@ import { useAccount } from "~/components/app/account-provider";
 import { Bar, BtnLink, Display, Eyebrow, Tag, usePoll, type DotTone } from "~/components/app/kit";
 import { api } from "~/lib/api";
 import { ckb } from "~/lib/format";
+import { TASK_NAMES, type TaskType } from "~/server/domain/categories";
 
 interface ProjectRow {
   id: string;
   title: string;
-  taskType: "pairwise" | "image";
+  taskType: TaskType;
   status: "funding" | "active" | "closing" | "closed";
   price: string;
   createdAt: number;
@@ -64,7 +65,7 @@ function RequesterHome() {
           const funded = BigInt(p.escrow.funded);
           return (
             <Link key={p.id} href={`/requester/${p.id}`} className="glass rounded-2xl group p-6 transition-all hover:-translate-y-0.5 hover:border-red-400/60 hover:glow-red">
-              <Eyebrow tone="muted">{p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"}</Eyebrow>
+              <Eyebrow tone="muted">{TASK_NAMES[p.taskType]}</Eyebrow>
               <div className="mt-2 font-display text-2xl group-hover:text-accent">{p.title}</div>
               <div className="mt-3">
                 <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>

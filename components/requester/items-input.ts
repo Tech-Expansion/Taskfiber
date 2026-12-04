@@ -1,12 +1,13 @@
 /**
- * Reads a requester's item file (JSON or CSV) into items: pairwise {prompt, responseA, responseB, gold?} or image
- * {image, caption?, gold?}. Column names are matched loosely (response_a, responseA, "response a"…). An empty gold cell
- * means a real item.
+ * Reads a requester's item file (JSON or CSV) into items: pairwise {prompt, responseA, responseB, gold?}, image
+ * {image, caption?, gold?} or text {text, context?, gold?}; any of them may carry a suggestion (the requester's model's
+ * guess). Column names are matched loosely (response_a, responseA, "response a"…). An empty gold cell means a real item.
  */
 
 export interface DraftItem {
   payload: Record<string, string>;
   goldAnswer: string | null;
+  suggestion: string | null;
 }
 
 const norm = (k: string) => k.toLowerCase().replace(/[^a-z]/g, "");
@@ -26,6 +27,22 @@ const ALIASES: Record<string, string> = {
   file: "image",
   filename: "image",
   caption: "caption",
+  text: "text",
+  review: "text",
+  message: "text",
+  comment: "text",
+  content: "text",
+  body: "text",
+  context: "context",
+  product: "context",
+  subject: "context",
+  suggestion: "suggestion",
+  suggested: "suggestion",
+  suggestedlabel: "suggestion",
+  prediction: "suggestion",
+  predicted: "suggestion",
+  modellabel: "suggestion",
+  guess: "suggestion",
   gold: "gold",
   goldanswer: "gold",
   answer: "gold",
@@ -35,14 +52,16 @@ const ALIASES: Record<string, string> = {
 function toItem(row: Record<string, unknown>): DraftItem {
   const payload: Record<string, string> = {};
   let gold: string | null = null;
+  let suggestion: string | null = null;
   for (const [k, v] of Object.entries(row)) {
     const key = ALIASES[norm(k)];
     if (!key || v === null || v === undefined) continue;
     const text = String(v).trim();
     if (key === "gold") gold = text || null;
+    else if (key === "suggestion") suggestion = text || null;
     else if (text) payload[key] = text;
   }
-  return { payload, goldAnswer: gold };
+  return { payload, goldAnswer: gold, suggestion };
 }
 
 /** RFC 4180-ish CSV: quoted fields, doubled quotes, CRLF or LF. */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { body, json, requireAccount, route } from "~/server/http";
 import { CATEGORIES, validSettings } from "~/server/domain/details";
+import { TASK_TYPES } from "~/server/domain/categories";
 import { parseCkb } from "~/server/domain/money";
 import { budgetEstimate, createProject, escrow, listProjects, type ItemPayload } from "~/server/services/projects";
 import { sampleItems } from "~/server/services/samples";
@@ -15,7 +16,7 @@ export const GET = route(async (req, { app }) => {
   return json({ projects });
 });
 
-const item = z.object({ payload: z.record(z.string(), z.unknown()), goldAnswer: z.string().max(80).nullable().optional() });
+const item = z.object({ payload: z.record(z.string(), z.unknown()), goldAnswer: z.string().max(80).nullable().optional(), suggestion: z.string().max(80).nullable().optional() });
 
 export const POST = route(async (req, { app }) => {
   const account = await requireAccount(app, req);
@@ -23,7 +24,7 @@ export const POST = route(async (req, { app }) => {
     req,
     z.object({
       title: z.string().min(1).max(200),
-      taskType: z.enum(["pairwise", "image"]),
+      taskType: z.enum(TASK_TYPES),
       labelSet: z.array(z.string().max(40)).max(20).optional(),
       instructions: z.string().max(20_000),
       priceCkb: z.string().max(30),
@@ -55,7 +56,7 @@ export const POST = route(async (req, { app }) => {
   if (price === null) throw badRequest("The price per label must be a positive CKB amount (up to 8 decimals).");
   const items = input.sample
     ? sampleItems(input.sample)
-    : input.items?.map((i) => ({ payload: i.payload as unknown as ItemPayload, goldAnswer: i.goldAnswer }));
+    : input.items?.map((i) => ({ payload: i.payload as unknown as ItemPayload, goldAnswer: i.goldAnswer, suggestion: i.suggestion }));
   if (!items) throw badRequest("Add items, or start from a sample dataset.");
   const project = createProject(app, account.id, { ...input, price, items, settings: validSettings(input.quality ?? {}) });
   return json({ project, estimate: budgetEstimate(app, project) });

@@ -5,7 +5,7 @@ import { CopyValue, Dot, Eyebrow, Notice, Panel, Spinner, Stat, type DotTone } f
 import { useFiberNode, type SetupStep } from "~/components/node/node-provider";
 import { ago, ckb, plural, short } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
-import type { Category } from "~/server/domain/categories";
+import type { Category, TaskType } from "~/server/domain/categories";
 
 export interface TransferRow {
   id: string;
@@ -130,7 +130,7 @@ export function HistoryPanel({ data, limit = 10 }: { data: EarningsData | null; 
 export interface WorkerProject {
   id: string;
   title: string;
-  taskType: "pairwise" | "image";
+  taskType: TaskType;
   labelSet: string[];
   instructions: string;
   price: string;

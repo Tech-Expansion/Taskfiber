@@ -1,0 +1,772 @@
+{
+ "title": "Product review sentiment",
+ "source": "100 short product reviews written for TaskFiber (original text). The suggestions on real items stand in for a requester's own model, right on 52 of 60.",
+ "labelSet": [
+  "positive",
+  "negative",
+  "neutral"
+ ],
+ "instructions": "Read the review (the product is shown above it). Is the customer's opinion positive, negative or neutral? Neutral means facts with no opinion, or an opinion that is clearly mixed. A suggestion from the requester's model is shown: accept it with S if it is right, otherwise pick the right label.",
+ "items": [
+  {
+   "payload": {
+    "text": "Boils in two minutes and switches off on its own. Exactly what I wanted.",
+    "context": "Kettle"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "The lid broke the second week and the handle gets hot. Returning it.",
+    "context": "Kettle"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Arrived on Tuesday. The box held the kettle, a base and a manual.",
+    "context": "Kettle"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Great sound for the price and the battery lasts all week.",
+    "context": "Headphones"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Left ear stopped working after a month. Very disappointed.",
+    "context": "Headphones"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "They are black and fold flat. The cable is 1.2 metres long.",
+    "context": "Headphones"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Bright, steady light and the arm stays where I put it. Love it.",
+    "context": "Desk lamp"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Flickers constantly and the switch feels cheap. Would not buy again.",
+    "context": "Desk lamp"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Takes a standard E27 bulb, which is not included.",
+    "context": "Desk lamp"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Comfortable even when full, and the laptop pocket is well padded.",
+    "context": "Backpack"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "A zip tore on the first trip and the straps dig into my shoulders.",
+    "context": "Backpack"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "It has two side pockets and one main compartment.",
+    "context": "Backpack"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Light, grippy and my knees feel better after long runs.",
+    "context": "Running shoes"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Fell apart at the sole after 100 km. Waste of money.",
+    "context": "Running shoes"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "I ordered size 42. They come with spare laces.",
+    "context": "Running shoes"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Fits perfectly and survived two drops onto concrete. Recommended.",
+    "context": "Phone case"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Yellowed within weeks and the buttons are hard to press.",
+    "context": "Phone case"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Clear plastic, made for the 6.1 inch model.",
+    "context": "Phone case"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Even grind every time and much quieter than my old one.",
+    "context": "Coffee grinder"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "The motor burned out in ten days. Customer service never replied.",
+    "context": "Coffee grinder"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "The hopper holds about 250 grams of beans.",
+    "context": "Coffee grinder"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Makes smooth soups in seconds. Easy to clean too. Five stars.",
+    "context": "Blender"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Leaks from the base every time I use it. Terrible.",
+    "context": "Blender"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "It has three speeds and a pulse button.",
+    "context": "Blender"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "My back pain is gone and it looks great in the office.",
+    "context": "Office chair"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "The gas lift failed and now it sinks every few minutes. Avoid.",
+    "context": "Office chair"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Assembly took me about 30 minutes with the included tools.",
+    "context": "Office chair"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Keeps water cold all day and never leaks in my bag. Love it.",
+    "context": "Water bottle"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "The paint chipped off right away and it smells of plastic.",
+    "context": "Water bottle"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Holds 750 ml. The cap screws on.",
+    "context": "Water bottle"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Keys feel fantastic and the backlight is lovely at night.",
+    "context": "Keyboard"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Several keys double-type and the software crashes. Sent it back.",
+    "context": "Keyboard"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "It connects by USB-C or Bluetooth.",
+    "context": "Keyboard"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Survived a real storm without turning inside out. Brilliant.",
+    "context": "Umbrella"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Two spokes snapped in light wind on the first day.",
+    "context": "Umbrella"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "It is dark blue and folds to 30 cm.",
+    "context": "Umbrella"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Toasts evenly on both sides and the crumb tray is handy. Very happy.",
+    "context": "Toaster"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Burns one side and leaves the other raw. Useless.",
+    "context": "Toaster"
+   },
+   "goldAnswer": "negative"
+  },
+  {
+   "payload": {
+    "text": "Two slots, six browning settings, a defrost button.",
+    "context": "Toaster"
+   },
+   "goldAnswer": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Thick paper, no ink bleed, and it lies flat. Perfect for journaling.",
+    "context": "Notebook"
+   },
+   "goldAnswer": "positive"
+  },
+  {
+   "payload": {
+    "text": "Does the job. Nothing special but no complaints either.",
+    "context": "Kettle"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Absolutely love the colour and it is so quick!",
+    "context": "Kettle"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Started leaking from the seam after a month of daily use.",
+    "context": "Kettle"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Bit noisy, but it boils fast and looks smart on the counter.",
+    "context": "Kettle"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "The water tastes of plastic no matter how often I rinse it.",
+    "context": "Kettle"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Noise cancelling is decent on the train. Comfortable for hours.",
+    "context": "Headphones"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Bluetooth keeps dropping when my phone is in my pocket.",
+    "context": "Headphones"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Came in a small box with a USB cable.",
+    "context": "Headphones"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Not bad, not great. The bass is a little weak for me.",
+    "context": "Headphones"
+   },
+   "simTruth": "neutral",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Best purchase this year. I wear them every day.",
+    "context": "Headphones"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "The warm light setting is cosy for reading at night.",
+    "context": "Desk lamp"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Base is too light, so the lamp tips over if you move the arm.",
+    "context": "Desk lamp"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "I use it on my desk at work.",
+    "context": "Desk lamp"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Gave it to my son for his room and he says it is fine.",
+    "context": "Desk lamp"
+   },
+   "simTruth": "neutral",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Rain soaked straight through to my laptop. Not waterproof at all.",
+    "context": "Backpack"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Holds everything for a weekend trip and still looks new.",
+    "context": "Backpack"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Colour is a bit darker than in the photos.",
+    "context": "Backpack"
+   },
+   "simTruth": "neutral",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "The hidden pocket on the back is genius for my passport.",
+    "context": "Backpack"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Run small, so order half a size up.",
+    "context": "Running shoes"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Blisters on both heels after one run. Never again.",
+    "context": "Running shoes"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "So comfortable I bought a second pair.",
+    "context": "Running shoes"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Arrived a day early. Box was a bit crushed but shoes were fine.",
+    "context": "Running shoes"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Feels cheap and the edges are already peeling.",
+    "context": "Phone case"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Slim, grippy and the camera bump is protected.",
+    "context": "Phone case"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Ordered the green one.",
+    "context": "Phone case"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Wireless charging still works with it on, which is great.",
+    "context": "Phone case"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "A bit messy with static, but the coffee tastes so much better.",
+    "context": "Coffee grinder"
+   },
+   "simTruth": "positive",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Way too loud for early mornings. My family hates it.",
+    "context": "Coffee grinder"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "It comes with a small cleaning brush.",
+    "context": "Coffee grinder"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Burrs are already dull after three months.",
+    "context": "Coffee grinder"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Crushes ice easily and the jug feels sturdy.",
+    "context": "Blender"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "The lid does not lock properly and smoothie went everywhere.",
+    "context": "Blender"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Mine is the 1.5 litre version.",
+    "context": "Blender"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "I expected more power for this price, honestly.",
+    "context": "Blender"
+   },
+   "simTruth": "negative",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Armrests wobble and one screw was missing.",
+    "context": "Office chair"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Sat in it for a ten-hour day and felt fine.",
+    "context": "Office chair"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "The fabric is grey mesh.",
+    "context": "Office chair"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Worth every penny. My posture has improved.",
+    "context": "Office chair"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Lid is hard to clean and started to smell after a week.",
+    "context": "Water bottle"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Tough, light and fits my bike's bottle cage.",
+    "context": "Water bottle"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "I take it to the gym.",
+    "context": "Water bottle"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Dented the first time I dropped it, but still works.",
+    "context": "Water bottle"
+   },
+   "simTruth": "neutral",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Typing on it is a joy. Quiet enough for the office.",
+    "context": "Keyboard"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Battery dies after two days even with the light off.",
+    "context": "Keyboard"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "The layout is UK English.",
+    "context": "Keyboard"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Took a while to get used to, but now I prefer it.",
+    "context": "Keyboard"
+   },
+   "simTruth": "positive",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Opens with one button and is light enough to carry daily.",
+    "context": "Umbrella"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Handle came off in my hand. Rubbish quality.",
+    "context": "Umbrella"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Bought it at the station shop.",
+    "context": "Umbrella"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Big enough for two people. Great on rainy commutes.",
+    "context": "Umbrella"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Slots are too narrow for thick bread.",
+    "context": "Toaster"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Makes perfect toast and looks nice in our kitchen.",
+    "context": "Toaster"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "The cable is about one metre long.",
+    "context": "Toaster"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Stopped popping up after three weeks; now I have to watch it.",
+    "context": "Toaster"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "Lovely paper, my fountain pen glides across it.",
+    "context": "Notebook"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Pages started falling out within a week.",
+    "context": "Notebook"
+   },
+   "simTruth": "negative",
+   "suggestion": "negative"
+  },
+  {
+   "payload": {
+    "text": "It has 192 dotted pages.",
+    "context": "Notebook"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  },
+  {
+   "payload": {
+    "text": "Cover scratches easily, but the paper is good.",
+    "context": "Notebook"
+   },
+   "simTruth": "neutral",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Gift for a friend; she was thrilled.",
+    "context": "Notebook"
+   },
+   "simTruth": "positive",
+   "suggestion": "positive"
+  },
+  {
+   "payload": {
+    "text": "Arrived wrapped in brown paper with a thank-you card.",
+    "context": "Notebook"
+   },
+   "simTruth": "neutral",
+   "suggestion": "neutral"
+  }
+ ]
+}

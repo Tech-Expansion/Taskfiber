@@ -10,6 +10,7 @@ import { api } from "~/lib/api";
 import { ckb, pct, plural } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { ProjectChips } from "~/components/work/project-facts";
+import { TASK_NAMES } from "~/server/domain/categories";
 
 export default function WorkPage() {
   return (
@@ -48,7 +49,7 @@ function WorkHome() {
               >
                 <div>
                   <Eyebrow tone="muted">
-                    {String(i + 1).padStart(2, "0")} / {p.taskType === "pairwise" ? "Pairwise AI rating" : "Image classification"}
+                    {String(i + 1).padStart(2, "0")} / {TASK_NAMES[p.taskType]}
                   </Eyebrow>
                   <div className="mt-2 font-display text-2xl transition-colors group-hover:text-accent md:text-3xl">{p.title}</div>
                   {p.details.summary && <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85">{p.details.summary}</p>}
