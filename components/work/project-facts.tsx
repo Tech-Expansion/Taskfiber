@@ -76,6 +76,11 @@ export function ProjectAbout({ project }: { project: WorkerProject }) {
           <li>Keep accuracy at {Math.round(r.minAccuracy * 100)}% or more</li>
           <li>{r.batchMinutes} minutes for each batch</li>
           <li>{d.maxBatchesPerWorker === null ? "No limit on batches" : `Up to ${d.maxBatchesPerWorker} batch${d.maxBatchesPerWorker === 1 ? "" : "es"} per worker`}</li>
+          {r.suggestions && (
+            <li className="sm:col-span-2">
+              Each item shows the requester&apos;s model&apos;s guess. Some guesses on the hidden check items are wrong on purpose: check before you accept.
+            </li>
+          )}
         </ul>
       </div>
     </Panel>

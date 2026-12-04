@@ -2,7 +2,7 @@ import type { AppContext } from "../context";
 import { all, one } from "../db/db";
 import { publicDetails, type PublicDetails } from "../domain/details";
 import { notFound } from "../util";
-import { escrow, getProject, listProjects, type Project } from "./projects";
+import { escrow, getProject, isAssisted, listProjects, type Project } from "./projects";
 import { standing, type WorkerStanding } from "./work";
 
 /** Read models for the pages: the worker's project list, the admin overview, the landing page's live numbers. */
@@ -23,7 +23,8 @@ export interface WorkerProjectCard {
   requester: { name: string; fundedProjects: number; paidToWorkers: bigint; payouts: number };
   /** What the requester tells workers (no internal note), and the rules they set. */
   details: PublicDetails;
-  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number };
+  /** `suggestions`: items show the requester's model's guess, and some guesses on check items are wrong on purpose. */
+  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number; suggestions: boolean };
 }
 
 function requesterStats(ctx: AppContext, requesterId: string): WorkerProjectCard["requester"] {
@@ -78,6 +79,7 @@ function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard
       qualificationItems: p.settings.qualificationItems,
       minAccuracy: p.settings.minAccuracy,
       batchMinutes: Math.round(p.settings.batchTtlMs / 60_000),
+      suggestions: isAssisted(ctx, p.id),
     },
   };
 }

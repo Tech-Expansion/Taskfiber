@@ -2,7 +2,7 @@ import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
 import { DEFAULT_SETTINGS, minGoldItems, readSettings, type QcSettings } from "../domain/config";
 import { escrowOf, estimateBudget, type BudgetEstimate, type Escrow, type LedgerKind } from "../domain/money";
-import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound } from "../util";
+import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound, sha256Hex } from "../util";
 import { readDetails, validDetails, type ProjectDetails } from "../domain/details";
 
 import { TASK_TYPES, type TaskType } from "../domain/categories";
@@ -136,6 +136,22 @@ export interface CreateProjectInput {
   details?: Partial<ProjectDetails>;
 }
 
+/**
+ * The server's suggestions on check items of an assisted project: wrong on half of them (every other item in the order
+ * of a hash of its id), right on the rest, so a worker who accepts every guess fails. The requester's own guesses on
+ * check items are ignored.
+ */
+export function goldSuggestions(gold: readonly { id: string; answer: string }[], labelSet: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const ordered = [...gold].sort((a, b) => (sha256Hex(a.id) < sha256Hex(b.id) ? -1 : 1));
+  ordered.forEach((g, k) => {
+    if (k % 2 === 1) return void out.set(g.id, g.answer);
+    const others = labelSet.filter((l) => l !== g.answer);
+    out.set(g.id, others[Number.parseInt(sha256Hex(`${g.id}:wrong`).slice(0, 8), 16) % others.length]!);
+  });
+  return out;
+}
+
 /** Creates a project in `funding` with its items; it needs at least minGoldItems gold items and one real item. */
 export function createProject(ctx: AppContext, requesterId: string, input: CreateProjectInput): Project {
   const title = input.title.trim().slice(0, 120);
@@ -150,14 +166,27 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
   const settings: QcSettings = { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) };
   if (input.items.length === 0 || input.items.length > ITEMS_MAX) throw badRequest(`A project has 1 to ${ITEMS_MAX} items.`);
 
+  const label = (v: string) => labelSet.find((l) => l.toLowerCase() === v.toLowerCase());
   const items = input.items.map((item, i) => {
     const payload = validPayload(input.taskType, item.payload);
     const gold = item.goldAnswer?.trim() || null;
-    if (gold !== null && !labelSet.some((l) => l.toLowerCase() === gold.toLowerCase())) {
+    if (gold !== null && !label(gold)) {
       throw badRequest(`Item ${i + 1}: gold answer "${gold}" is not one of the labels (${labelSet.join(", ")}).`);
     }
-    return { payload, gold: gold === null ? null : labelSet.find((l) => l.toLowerCase() === gold.toLowerCase())! };
+    const suggestion = item.suggestion?.trim() || null;
+    if (suggestion !== null && !label(suggestion)) {
+      throw badRequest(`Item ${i + 1}: suggestion "${suggestion}" is not one of the labels (${labelSet.join(", ")}).`);
+    }
+    return { id: newId("itm"), payload, gold: gold === null ? null : label(gold)!, suggestion: suggestion === null ? null : label(suggestion)! };
   });
+  // Suggestions on every real item or on none: otherwise their presence would tell real items from check items.
+  const realItems = items.filter((i) => i.gold === null);
+  const assisted = realItems.some((i) => i.suggestion !== null);
+  if (assisted && realItems.some((i) => i.suggestion === null)) {
+    throw badRequest("Give a suggestion (your model's guess) on every real item, or on none.");
+  }
+  const serverGuesses = assisted ? goldSuggestions(items.filter((i) => i.gold !== null).map((i) => ({ id: i.id, answer: i.gold! })), labelSet) : new Map<string, string>();
+  for (const i of items) i.suggestion = !assisted ? null : i.gold === null ? i.suggestion : serverGuesses.get(i.id)!;
   const goldCount = items.filter((i) => i.gold !== null).length;
   if (goldCount < minGoldItems(settings)) {
     throw badRequest(`Mark at least ${minGoldItems(settings)} gold items: ${settings.qualificationItems} for the qualification test and ${settings.batchGold} per batch. This project has ${goldCount}.`);
@@ -197,14 +226,14 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
       now,
     );
     const insert = ctx.db.prepare(
-      "INSERT INTO items (id, project_id, seq, payload, is_gold, gold_answer, state, next_slot, labels_needed) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
+      "INSERT INTO items (id, project_id, seq, payload, is_gold, gold_answer, state, next_slot, labels_needed, suggestion) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)",
     );
     items.forEach((item, seq) => {
       const isGold = item.gold !== null;
-      insert.run(newId("itm"), project.id, seq, JSON.stringify(item.payload), isGold ? 1 : 0, item.gold, isGold ? null : "first", isGold ? 0 : 1);
+      insert.run(item.id, project.id, seq, JSON.stringify(item.payload), isGold ? 1 : 0, item.gold, isGold ? null : "first", isGold ? 0 : 1, item.suggestion);
     });
   });
-  logEvent(ctx, "info", "project.created", { projectId: project.id, accountId: requesterId, data: { items: items.length, gold: goldCount } });
+  logEvent(ctx, "info", "project.created", { projectId: project.id, accountId: requesterId, data: { items: items.length, gold: goldCount, assisted } });
   return project;
 }
 
@@ -218,6 +247,11 @@ export function escrow(ctx: AppContext, projectId: string): Escrow {
 /** Writes one ledger row; a second write with the same kind and ref is ignored (idempotent). */
 export function ledgerWrite(ctx: AppContext, projectId: string, kind: LedgerKind, amount: bigint, ref: string): void {
   run(ctx.db, "INSERT OR IGNORE INTO ledger (project_id, kind, amount, ref, created_at) VALUES (?, ?, ?, ?, ?)", projectId, kind, amount.toString(), ref, ctx.now());
+}
+
+/** Whether the project's items carry a model's suggestion (the requester sent one on every real item). */
+export function isAssisted(ctx: AppContext, projectId: string): boolean {
+  return one(ctx.db, "SELECT 1 FROM items WHERE project_id = ? AND suggestion IS NOT NULL LIMIT 1", projectId) !== undefined;
 }
 
 export function realItemCount(ctx: AppContext, projectId: string): number {

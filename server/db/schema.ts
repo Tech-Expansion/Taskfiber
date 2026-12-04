@@ -279,4 +279,6 @@ INSERT INTO projects_new (id, requester_id, title, task_type, label_set, instruc
 DROP TABLE projects;
 ALTER TABLE projects_new RENAME TO projects;
 `,
+  // 2026-12-04: a model's guess per item (real items: the requester's; check items: the server's, half of them wrong).
+  `ALTER TABLE items ADD COLUMN suggestion TEXT;`,
 ];

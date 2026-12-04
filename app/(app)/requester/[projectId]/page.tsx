@@ -34,6 +34,7 @@ interface Dashboard {
   batches: { open: number; passed: number; failed: number; expired: number };
   fundings: { id: string; invoice: string; amount: string; expiresAt: number; status: "open" | "paid" | "expired" }[];
   payouts: { paid: number; pending: number };
+  model: { agreed: number; compared: number } | null;
 }
 
 interface ResultRow {
@@ -105,6 +106,13 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         <Panel label="Results released">
           <Stat label="Paid & verified" value={`${d.counts.released}/${d.counts.items}`} accent sub={`${d.counts.final} final · ${d.counts.needsReview} need review`} />
           <Bar className="mt-4" value={d.counts.released} max={d.counts.items} />
+          {d.model && (
+            <p className="mt-3 text-xs text-muted-foreground" data-model-agreement>
+              {d.model.compared === 0
+                ? "Your model's guesses are compared once results are released."
+                : `Your model agreed on ${d.model.agreed} of ${d.model.compared} (${Math.round((d.model.agreed / d.model.compared) * 100)}%).`}
+            </p>
+          )}
         </Panel>
         <Panel label="Labels">
           <Stat label="Paid to workers" value={d.counts.labelsPaid} sub={`${plural(d.payouts.paid, "payout")} · ${d.payouts.pending} on the way`} />

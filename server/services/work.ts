@@ -1,6 +1,7 @@
 import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
-import { composeBatch, pickQualificationItems, type Slot } from "../domain/assign";
+import { composeBatch, pickQualificationItems, shuffle, type Slot } from "../domain/assign";
+import type { QcSettings } from "../domain/config";
 import { decideItem, type Vote } from "../domain/finalize";
 import { affordableItems, feeOf, labelsCost } from "../domain/money";
 import { auditMissChecks, evaluateBatch, rollingAccuracy, scoreQualification, trustTier, type BatchFailure, type TrustCheck, type TrustTier } from "../domain/qc";
@@ -44,9 +45,12 @@ function addChecks(ctx: AppContext, accountId: string, projectId: string, kind: 
 export interface ShownItem {
   id: string;
   payload: ItemPayload;
+  /** The model's guess, in an assisted project (check items: the server's, half of them wrong). */
+  suggestion?: string;
 }
 
-const shown = (rows: { id: string; payload: string }[]): ShownItem[] => rows.map((r) => ({ id: r.id, payload: JSON.parse(r.payload) as ItemPayload }));
+const shown = (rows: { id: string; payload: string; suggestion: string | null }[]): ShownItem[] =>
+  rows.map((r) => ({ id: r.id, payload: JSON.parse(r.payload) as ItemPayload, ...(r.suggestion ? { suggestion: r.suggestion } : {}) }));
 
 /* ------------------------------------------------------------------------------------------------ Qualification */
 
@@ -73,13 +77,13 @@ export function startQualification(ctx: AppContext, accountId: string, projectId
     throw conflict("sensitive_consent", "This project may contain sensitive content. Confirm that you want to see it before the test starts.");
   }
   return tx(ctx.db, () => {
-    const unseen = all<{ id: string }>(
+    const unseen = all<{ id: string; wrong_guess: number }>(
       ctx.db,
-      "SELECT id FROM items i WHERE project_id = ? AND is_gold = 1 AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.account_id = ? AND e.item_id = i.id) ORDER BY seq",
+      "SELECT id, (suggestion IS NOT NULL AND suggestion != gold_answer) wrong_guess FROM items i WHERE project_id = ? AND is_gold = 1 AND NOT EXISTS (SELECT 1 FROM exposures e WHERE e.account_id = ? AND e.item_id = i.id) ORDER BY seq",
       projectId,
       accountId,
-    ).map((r) => r.id);
-    const ids = pickQualificationItems(unseen, project.settings, ctx.random);
+    );
+    const ids = pickBalanced(unseen, project.settings, ctx.random);
     if (!ids) throw conflict("no_gold", "This project does not have enough gold items for a qualification test.");
     const id = newId("qal");
     const now = ctx.now();
@@ -99,6 +103,21 @@ export function startQualification(ctx: AppContext, accountId: string, projectId
   });
 }
 
+/**
+ * The test's items. In an assisted project half of them carry a wrong guess (as many as there are), so a worker who
+ * accepts every guess cannot pass; otherwise any unseen check items.
+ */
+function pickBalanced(unseen: readonly { id: string; wrong_guess: number }[], s: QcSettings, random: () => number): string[] | null {
+  const wrong = unseen.filter((u) => u.wrong_guess === 1).map((u) => u.id);
+  if (wrong.length === 0) return pickQualificationItems(unseen.map((u) => u.id), s, random);
+  if (unseen.length < s.qualificationItems) return null;
+  const right = unseen.filter((u) => u.wrong_guess !== 1).map((u) => u.id);
+  const fromWrong = shuffle([...wrong], random).slice(0, Math.ceil(s.qualificationItems / 2));
+  const fromRight = shuffle([...right], random).slice(0, s.qualificationItems - fromWrong.length);
+  const rest = shuffle(unseen.map((u) => u.id).filter((id) => !fromWrong.includes(id) && !fromRight.includes(id)), random);
+  return shuffle([...fromWrong, ...fromRight, ...rest].slice(0, s.qualificationItems), random);
+}
+
 export function qualificationOf(ctx: AppContext, accountId: string, projectId: string): QualificationView | null {
   const q = one<{ id: string; item_ids: string; submitted_at: number | null; passed: number | null; correct: number | null }>(
     ctx.db,
@@ -108,7 +127,7 @@ export function qualificationOf(ctx: AppContext, accountId: string, projectId: s
   );
   if (!q) return null;
   const ids = JSON.parse(q.item_ids) as string[];
-  const rows = all<{ id: string; payload: string }>(ctx.db, `SELECT id, payload FROM items WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
+  const rows = all<{ id: string; payload: string; suggestion: string | null }>(ctx.db, `SELECT id, payload, suggestion FROM items WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
   return {
     id: q.id,
@@ -254,9 +273,9 @@ export function requestBatch(ctx: AppContext, accountId: string, projectId: stri
 export function batchView(ctx: AppContext, batchId: string): BatchView {
   const b = one<{ id: string; project_id: string; status: BatchView["status"]; expires_at: number }>(ctx.db, "SELECT * FROM batches WHERE id = ?", batchId);
   if (!b) throw notFound("Batch");
-  const rows = all<{ id: string; payload: string }>(
+  const rows = all<{ id: string; payload: string; suggestion: string | null }>(
     ctx.db,
-    "SELECT i.id, i.payload FROM batch_items bi JOIN items i ON i.id = bi.item_id WHERE bi.batch_id = ? ORDER BY bi.position",
+    "SELECT i.id, i.payload, i.suggestion FROM batch_items bi JOIN items i ON i.id = bi.item_id WHERE bi.batch_id = ? ORDER BY bi.position",
     batchId,
   );
   return { id: b.id, projectId: b.project_id, status: b.status, expiresAt: b.expires_at, items: shown(rows) };

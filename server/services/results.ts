@@ -27,13 +27,15 @@ export interface ResultRow {
   confidence: number | null;
   /** Majority of the optional "contains a factual error?" answers (pairwise), when any were given. */
   factualError: string | null;
+  /** The requester's model's guess, in an assisted project. */
+  suggestion: string | null;
   labels?: { worker: string; value: string; extra: Record<string, string> | null }[];
 }
 
 export function releasedResults(ctx: AppContext, projectId: string, opts: { full?: boolean } = {}): ResultRow[] {
-  const items = all<{ id: string; seq: number; payload: string; state: "final" | "needs_review"; final_label: string | null; agreement: string | null; confidence: number | null }>(
+  const items = all<{ id: string; seq: number; payload: string; state: "final" | "needs_review"; final_label: string | null; agreement: string | null; confidence: number | null; suggestion: string | null }>(
     ctx.db,
-    `SELECT i.id, i.seq, i.payload, i.state, i.final_label, i.agreement, i.confidence FROM items i WHERE i.project_id = ? AND ${RELEASED} ORDER BY i.seq`,
+    `SELECT i.id, i.seq, i.payload, i.state, i.final_label, i.agreement, i.confidence, i.suggestion FROM items i WHERE i.project_id = ? AND ${RELEASED} ORDER BY i.seq`,
     projectId,
   );
   const workerNames = new Map<string, string>();
@@ -59,6 +61,7 @@ export function releasedResults(ctx: AppContext, projectId: string, opts: { full
       agreement: i.agreement,
       confidence: i.confidence,
       factualError,
+      suggestion: i.suggestion,
     };
     if (opts.full) row.labels = labels.map((l) => ({ worker: anon(l.account_id), value: l.value, extra: l.extra ? (JSON.parse(l.extra) as Record<string, string>) : null }));
     return row;
@@ -70,9 +73,33 @@ const csvCell = (v: unknown): string => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/**
+ * How often the released, final labels agree with the requester's model (an assisted project), or null when the project
+ * has no suggestions. Tells the requester how good their model is on this data.
+ */
+export function modelAgreement(ctx: AppContext, projectId: string): { agreed: number; compared: number } | null {
+  if (!one(ctx.db, "SELECT 1 FROM items WHERE project_id = ? AND suggestion IS NOT NULL LIMIT 1", projectId)) return null;
+  const r = one<{ compared: number; agreed: number | null }>(
+    ctx.db,
+    `SELECT COUNT(*) compared, SUM(i.final_label = i.suggestion) agreed FROM items i WHERE i.project_id = ? AND i.state = 'final' AND ${RELEASED}`,
+    projectId,
+  )!;
+  return { agreed: r.agreed ?? 0, compared: r.compared };
+}
+
 export function resultsCsv(project: Project, rows: readonly ResultRow[]): string {
   const payloadKeys = project.taskType === "pairwise" ? ["prompt", "responseA", "responseB"] : project.taskType === "text" ? ["text", "context"] : ["image", "caption"];
-  const header = ["item", ...payloadKeys, "final_label", "agreement", "confidence", ...(project.taskType === "pairwise" ? ["factual_error"] : []), "raw_labels"];
+  const assisted = rows.some((r) => r.suggestion !== null);
+  const header = [
+    "item",
+    ...payloadKeys,
+    "final_label",
+    "agreement",
+    "confidence",
+    ...(project.taskType === "pairwise" ? ["factual_error"] : []),
+    ...(assisted ? ["suggestion", "agrees_with_suggestion"] : []),
+    "raw_labels",
+  ];
   const lines = rows.map((r) => {
     const p = r.payload as unknown as Record<string, unknown>;
     return [
@@ -82,6 +109,7 @@ export function resultsCsv(project: Project, rows: readonly ResultRow[]): string
       r.agreement ?? "",
       r.confidence ?? "",
       ...(project.taskType === "pairwise" ? [r.factualError ?? ""] : []),
+      ...(assisted ? [r.suggestion ?? "", r.finalLabel === null ? "" : r.finalLabel === r.suggestion ? "yes" : "no"] : []),
       r.labels ? r.labels.map((l) => `${l.worker}:${l.value}`).join(" ") : "",
     ]
       .map(csvCell)
@@ -101,6 +129,8 @@ export interface ProjectDashboard {
   batches: { open: number; passed: number; failed: number; expired: number };
   fundings: ReturnType<typeof fundingsOf>;
   payouts: { paid: number; pending: number };
+  /** Released final labels that agree with the requester's model (assisted projects), else null. */
+  model: { agreed: number; compared: number } | null;
 }
 
 export function dashboard(ctx: AppContext, projectId: string): ProjectDashboard {
@@ -131,6 +161,7 @@ export function dashboard(ctx: AppContext, projectId: string): ProjectDashboard 
       paid: count("SELECT COUNT(*) n FROM transfers WHERE project_id = ? AND kind = 'payout' AND status = 'paid'"),
       pending: count("SELECT COUNT(*) n FROM transfers WHERE project_id = ? AND kind = 'payout' AND status NOT IN ('paid', 'failed')"),
     },
+    model: modelAgreement(ctx, projectId),
   };
 }
 

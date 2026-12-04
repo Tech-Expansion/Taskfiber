@@ -140,7 +140,7 @@ export interface WorkerProject {
   batchSize: number;
   requester: { name: string; fundedProjects: number; paidToWorkers: string; payouts: number };
   details: ProjectDetailsView;
-  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number };
+  rules: { qualificationPass: number; qualificationItems: number; minAccuracy: number; batchMinutes: number; suggestions: boolean };
 }
 
 /** What the requester tells workers (server/domain/details.ts PublicDetails, as JSON). */
