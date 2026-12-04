@@ -124,7 +124,8 @@ export function Labeler({
       (assisted ? " · S accept the guess" : ""),
     [taskType, labelSet, assisted],
   );
-  // Sits on the option's top border, so it takes no width from the label (long labels on a phone).
+  // Sits on the option's top border, so it takes no width from the label (long labels on a phone). Last in the button,
+  // so the button's accessible name starts with the label ("neutral 3 Model's guess").
   const guessTag = (
     <span className="absolute -top-2.5 right-3 rounded-md border border-dashed border-sky-300/70 bg-background px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider text-sky-200">
       Model&apos;s guess
@@ -174,12 +175,12 @@ export function Labeler({
                     picked ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
-                  {item.suggestion === side && guessTag}
                   <span className="flex items-center justify-between">
                     <span className={cn("font-display text-2xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
                     <span className="border border-white/15 px-2 py-0.5 text-xs text-muted-foreground rounded-lg">{side}</span>
                   </span>
                   <span className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{text}</span>
+                  {item.suggestion === side && guessTag}
                 </button>
               );
             })}
@@ -224,9 +225,9 @@ export function Labeler({
                     picked ? "border-red-400 bg-red-500/10 text-red-300 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
-                  {item.suggestion === label && guessTag}
                   <span className="min-w-0 break-words font-display text-lg uppercase sm:text-xl">{label}</span>
                   {i < 9 && <span className="text-xs text-muted-foreground">{i + 1}</span>}
+                  {item.suggestion === label && guessTag}
                 </button>
               );
             })}
