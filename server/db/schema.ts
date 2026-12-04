@@ -295,4 +295,37 @@ CREATE TABLE api_keys (
 );
 CREATE INDEX api_keys_account ON api_keys(account_id);
 `,
+  // 2026-12-04: webhooks (server/services/webhooks.ts). One endpoint per account; deliveries are made from the events
+  // log after a cursor, deduplicated by `dedupe`.
+  `
+CREATE TABLE webhooks (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  since_event_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE webhook_deliveries (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  dedupe TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL,
+  project_id TEXT,
+  payload TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'delivered', 'failed')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER NOT NULL,
+  last_status INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  delivered_at INTEGER
+);
+CREATE INDEX webhook_deliveries_due ON webhook_deliveries(status, next_attempt_at);
+CREATE INDEX webhook_deliveries_account ON webhook_deliveries(account_id);
+CREATE TABLE webhook_cursor (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_event_id INTEGER NOT NULL
+);
+`,
 ];

@@ -17,6 +17,12 @@ const RELEASED = `
     WHERE l.item_id = i.id AND l.valid = 1 AND (t.status IS NULL OR t.status != 'paid')
   )`;
 
+/** Real items, released items and items that need review: what a `results.released` webhook carries. */
+export function releaseCounts(ctx: AppContext, projectId: string): { items: number; released: number; needsReview: number } {
+  const count = (where: string) => one<{ n: number }>(ctx.db, `SELECT COUNT(*) n FROM items i WHERE i.project_id = ? AND ${where}`, projectId)!.n;
+  return { items: count("i.is_gold = 0"), released: count(RELEASED), needsReview: count("i.is_gold = 0 AND i.state = 'needs_review'") };
+}
+
 export interface ResultRow {
   itemId: string;
   seq: number;

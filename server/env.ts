@@ -24,6 +24,8 @@ export interface Env {
   adminToken: string | undefined;
   engineEnabled: boolean;
   engineIntervalMs: number;
+  /** Local tests only: lets webhooks use http:// and private addresses (server/net/safe-post.ts). Never set in production. */
+  webhooksAllowPrivate: boolean;
 }
 
 const num = (raw: string | undefined, fallback: number): number => {
@@ -56,5 +58,6 @@ export function readEnv(e: Record<string, string | undefined> = process.env): En
     adminToken: e.ADMIN_TOKEN || undefined,
     engineEnabled: e.ENGINE_ENABLED !== "false",
     engineIntervalMs: num(e.ENGINE_INTERVAL_MS, 2_000),
+    webhooksAllowPrivate: e.WEBHOOKS_ALLOW_PRIVATE === "1",
   };
 }

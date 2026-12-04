@@ -5,6 +5,7 @@ import { nodeOf } from "../services/accounts";
 import { ACCEPT_TIMEOUT_MS, liquidity, openChannelRequests } from "../services/nodes";
 import { closeExpired, escrow, getProject, ledgerWrite } from "../services/projects";
 import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
+import { webhookJob } from "../services/webhooks";
 import { applyFinalization, expireBatch } from "../services/work";
 import { logEvent, newId } from "../util";
 import type { OutgoingPayment } from "../payments/port";
@@ -364,6 +365,7 @@ export async function tick(ctx: AppContext): Promise<void> {
     ["grants", () => sendGrants(ctx)],
     ["channels", () => watchChannels(ctx)],
     ["transfers", () => sendTransfers(ctx)],
+    ["webhooks", () => webhookJob(ctx)],
   ];
   for (const [name, job] of jobs) {
     try {
