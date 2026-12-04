@@ -179,6 +179,17 @@ ready.
 | Hosted worker on the text project, real browser (`browser-worker-flow.mjs --project …`) | Chrome: qualified 26 s, channel ready 155 s, batch **paid 1.9 s after submit**. iPhone profile: **failed first** (it taps answers by name, and the guess tag inside the button made its name start with "Model's guess"; screen readers heard the same). Fixed (the tag is last in the button) and deployed: qualified 33 s, channel 160 s, **paid 4.5 s after submit**. |
 | Hosted `phone-audit.mjs` (iPhone, Pixel), `scene-check.mjs` (Chrome, WebKit) | All pass, `/developers` included. |
 
+### Independent review of the API work, one fix pass (2026-12-04, commit 4a934d6)
+
+| Run | Result |
+| --- | --- |
+| New tests, each watched failing first | IPv6: `::7f00:1`, `::127.0.0.1`, `::ffff:0:7f00:1` (SIIT), `64:ff9b::a9fe:a9fe` and `64:ff9b::10.0.0.1` (NAT64), `2002:7f00:1::` and `2002:a00:1::1` (6to4), `fec0::1`, `100::1`, `2001::1`, `2001:db8::1`, `3fff::1` refused; `64:ff9b::808:808`, `2002:808:808::1` and a Google IPv6 address accepted. `localhost` refused without naming 127.0.0.1 or ::1. A raw server that sends a status line, then one byte every 100 ms: given up at the 400 ms deadline (before: never). Secret absent from the webhook read, `secretHint` its last 4 characters, not answered on a URL change, new on rotation. A second test event refused while the first is untried; one that failed and waits to retry is replaced. 12 queued events for one account and a test event for another: the other account's event is sent in the same pass, at most 2 of the 12. A webhook removed and set again while its delivery is in flight: the delivery stays failed. An API key cannot swap the registered node (a first node and the same node are fine; a session can change it); an invoice attached with a key must name its payee. |
+| Unit tests | **153 pass**; `tsc --noEmit` clean. |
+| API flow, local testnet (`api-requester-flow.mjs`) | **Passed again in 24.9 s** with the fixes: the key registered the spike requester node (its first), the fnn refund invoice (it names its payee) was accepted from the key and paid; 8 webhooks, all signed, none twice; model agreed on 38 of 47. |
+| `phone-audit.mjs` local and hosted (iPhone, Pixel) | 13 of 13 each, including the "copy it now" secret box after saving a webhook on the page (screenshot checked at 390 px). |
+| Hosted deploy (vps229, code 4a934d6) | Database backed up first (`/root/taskfiber-backups/backup-2026-12-04-pre-review.db`). Schema 6, 8 projects and 948 items, `foreign_key_check` empty. |
+| Hosted API check, extended (`api-hosted-check.mjs`) | **24 of 24 pass**, adding: the key registers the first node, is refused (403) swapping it, the node unchanged, a session can change it; a new webhook answers its secret and a read gives only the last 4 characters; the nip.io refusal now reads "refused: 10.0.0.1.nip.io resolves to a private address" (no address in brackets); a new test event replaces the failed one. |
+
 ## Edge cases
 
 | Case | How it was tested | Result |
