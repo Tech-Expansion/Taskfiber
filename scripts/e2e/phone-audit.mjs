@@ -105,6 +105,8 @@ async function audit(label) {
 try {
   await page.goto(base);
   await audit("landing");
+  await page.goto(`${base}/developers`);
+  await audit("developers, signed out");
   await page.goto(`${base}/work`);
   await audit("work, sign-in");
   await page.getByPlaceholder("Display name").fill(`Phone ${Date.now() % 10_000}`);
@@ -117,6 +119,15 @@ try {
     await page.waitForURL(/\/work\/.+/, { timeout: 15_000 }).catch(() => undefined);
     await audit("work, project");
   }
+  // The developer page with data: a key just made (shown once) and a webhook (its secret, buttons and deliveries).
+  await page.goto(`${base}/developers`);
+  await page.getByLabel("Key name").fill("phone audit");
+  await page.getByRole("button", { name: "Create key" }).click();
+  await page.getByText(/shown only once/).waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await page.getByPlaceholder("https://example.com/hooks/taskfiber").fill("https://example.com/taskfiber-phone-audit");
+  await page.getByRole("button", { name: "Save webhook" }).click();
+  await page.getByRole("button", { name: "Send test event" }).waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await audit("developers, keys and webhook");
   await page.goto(`${base}/requester/new`);
   await audit("requester, new project");
   // An uploaded file shows a table of its items, each with a select for its gold answer.
@@ -130,6 +141,9 @@ try {
   await page.goto(`${base}/api/demo/login`);
   await page.waitForURL(/\/requester/, { timeout: 20_000 }).catch(() => undefined);
   await audit("requester, projects");
+  await page.goto(`${base}/developers`);
+  await audit("developers, demo requester");
+  await page.goto(`${base}/requester`);
   const mine = page.locator('a[href^="/requester/"]:not([href="/requester/new"])').first();
   if (await mine.count()) {
     await mine.click();

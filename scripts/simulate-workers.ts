@@ -50,12 +50,13 @@ async function main(): Promise<void> {
   const appRunning = await fetch(`${appUrl}/api/platform`).then((r) => r.ok, () => false);
   console.log(appRunning ? `app at ${appUrl}: its engine pays` : "app not running: this script runs the engine");
 
-  // The authors' answers on real items, by prompt or image (simulation only).
+  // The authors' answers on real items, by prompt, image or text (simulation only).
   const truth = new Map<string, string>();
   for (const name of Object.keys(SAMPLES)) {
     try {
       for (const item of loadSample(name).items) {
-        const key = (item.payload as { prompt?: string; image?: string }).prompt ?? (item.payload as { image?: string }).image!;
+        const p = item.payload as { prompt?: string; image?: string; text?: string };
+        const key = p.prompt ?? p.image ?? p.text!;
         const t = item.goldAnswer ?? item.simTruth;
         if (t) truth.set(key, t);
       }
@@ -71,8 +72,8 @@ async function main(): Promise<void> {
 
   function answerFor(kind: Kind, phase: "qualification" | "batch", itemId: string, labelSet: string[], index = 0): string {
     const item = one<{ payload: string; gold_answer: string | null }>(ctx.db, "SELECT payload, gold_answer FROM items WHERE id = ?", itemId)!;
-    const payload = JSON.parse(item.payload) as { prompt?: string; image?: string };
-    const right = item.gold_answer ?? truth.get(payload.prompt ?? payload.image ?? "") ?? pick(labelSet);
+    const payload = JSON.parse(item.payload) as { prompt?: string; image?: string; text?: string };
+    const right = item.gold_answer ?? truth.get(payload.prompt ?? payload.image ?? payload.text ?? "") ?? pick(labelSet);
     const wrong = () => pick(labelSet.filter((l) => l !== right));
     if (kind === "clicker") return phase === "qualification" ? (index < 8 ? right : wrong()) : pick(labelSet);
     const p = item.gold_answer ? 0.97 : 0.9;

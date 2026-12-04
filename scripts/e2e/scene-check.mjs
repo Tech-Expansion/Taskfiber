@@ -314,7 +314,7 @@ try {
   // Phone width (390 px, or the profile's own): nothing scrolls sideways.
   const phone = isPhone ? context : await newContext({ viewport: { width: 390, height: 844 }, ...(name === "firefox" ? {} : { isMobile: true, hasTouch: true }) });
   const phonePage = await phone.newPage();
-  for (const path of ["/", "/work", "/requester", "/admin"]) {
+  for (const path of ["/", "/work", "/requester", "/developers", "/admin"]) {
     await phonePage.goto(`${base}${path}`);
     await phonePage.waitForTimeout(1_500);
     const [width, inner] = await phonePage.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

@@ -8,11 +8,13 @@ import { NodeStateShape } from "~/components/app/node-state-shape";
 import { useFiberNode } from "~/components/node/node-provider";
 import { cn } from "~/lib/utils";
 
-// The operator view is a desktop tool: its link is hidden on phones, where the header has no room for it.
+// The operator link needs a wider screen than a phone's, the API link a laptop's (a phone on its side has no room for
+// it); the requester page and the landing footer link to the API page on every screen.
 const NAV = [
-  { href: "/work", label: "Work", phone: true },
-  { href: "/requester", label: "Request", phone: true },
-  { href: "/admin", label: "Admin", phone: false },
+  { href: "/work", label: "Work", show: "inline-flex" },
+  { href: "/requester", label: "Request", show: "inline-flex" },
+  { href: "/developers", label: "API", show: "hidden lg:inline-flex" },
+  { href: "/admin", label: "Admin", show: "hidden sm:inline-flex" },
 ];
 
 export function nodeTone(phase: string, connected: boolean): DotTone {
@@ -45,7 +47,7 @@ export function AppHeader() {
               className={cn(
                 navLinkClass,
                 "min-h-11 min-w-11 items-center justify-center px-1 text-[11px] sm:text-xs",
-                n.phone ? "inline-flex" : "hidden sm:inline-flex",
+                n.show,
                 pathname.startsWith(n.href) ? "text-red-400 glow-red-text" : "text-white",
               )}
             >

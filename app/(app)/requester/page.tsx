@@ -47,6 +47,9 @@ function RequesterHome() {
             Fund once over Fiber. Workers are paid per batch that passes hidden checks; you see each result only after its worker
             is paid, and get back what you did not spend.
           </p>
+          <Link href="/developers" className="mt-2 inline-flex min-h-11 items-center text-sm text-white/80 underline decoration-white/30 underline-offset-4 hover:text-red-300">
+            Working from code? Use the API and webhooks
+          </Link>
         </div>
         {demo ? (
           <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">

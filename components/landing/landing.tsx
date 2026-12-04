@@ -284,6 +284,9 @@ function Colophon() {
           <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/requester">
             Request
           </Link>
+          <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/developers">
+            API
+          </Link>
           <Link className={cn(navLinkClass, "flex min-h-11 items-center text-white/85")} href="/admin">
             Operator
           </Link>

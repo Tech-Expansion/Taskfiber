@@ -1,0 +1,170 @@
+# The requester API
+
+Everything the requester pages do, from code: create a project, fund it from your own Fiber node, hear about results
+by webhook, download them, then close the project and take the unspent budget back. The same page, with key and
+webhook management, is at `/developers` on the app.
+
+**CKB testnet only.** Every amount below is testnet CKB.
+
+Tested end to end on 2026-12-04 by `scripts/e2e/api-requester-flow.mjs` (docs/TEST_REPORT.md): a key, a webhook, a
+text project with model suggestions, funding from an fnn v0.10.1 node, three simulated workers paid over Fiber,
+results downloaded, the project closed and the refund paid into the same fnn node, all in about 20 seconds.
+
+## Conventions
+
+- JSON over HTTPS. Send `content-type: application/json` with a body.
+- **Authentication:** `Authorization: Bearer <api key>`. A key acts as the account that made it.
+- **Amounts** are strings of shannons (1 CKB = 100,000,000 shannons), except the `priceCkb` and `amountCkb` inputs,
+  which are decimal CKB strings ("0.5").
+- **Errors:** `{ "error": { "code": "bad_request", "message": "…" } }` with the HTTP status (400 bad input, 401 no or
+  revoked key, 403 not yours / session only, 404 not found, 409 wrong state, 503 TaskFiber's Fiber node is down).
+- Ids have a prefix: `prj_` project, `itm_` item, `fnd_` funding, `pay_` payout, `rfd_` refund, `whd_` webhook delivery.
+
+## API keys
+
+Make keys on `/developers`, signed in (a requester account starts with one field, a display name).
+
+- A key looks like `tfk_` + 43 characters. It is shown once; TaskFiber stores only its SHA-256.
+- At most 5 active keys per account. A revoked key stops working at once (401).
+- Keys cannot list, make or revoke keys, and cannot change the webhook (403 `session_only`): a leaked key cannot lock
+  its owner out or redirect the events.
+- The shared demo requester is read-only and cannot make keys.
+
+## Endpoints
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/projects` | Your projects, with their escrow and budget estimate |
+| POST | `/api/projects` | Create a project (below) |
+| GET | `/api/projects/{id}` | Its dashboard: counts, escrow, workers, model agreement, recent events, refunds |
+| POST | `/api/projects/{id}/funding` | An invoice for the budget; `{ "amountCkb": "20" }` for a top-up. Send `{}` for the budget |
+| GET | `/api/projects/{id}/results` | Released results (JSON). `?format=csv` for CSV, `?full=1` for every worker's label |
+| POST | `/api/items/{id}/review` | `{ "label": "…" }`: pick the label of an item whose labels all differ |
+| POST | `/api/projects/{id}/close` | Stop new batches; the unspent budget is refunded once open batches are done |
+| GET | `/api/node` | Your registered Fiber node |
+| POST | `/api/node` | `{ "nodeId": "<node_info pubkey>", "kind": "external" }` |
+| GET | `/api/invoice-requests` | Refunds (and payouts, for workers) waiting for an invoice from your node |
+| POST | `/api/transfers/{id}/invoice` | `{ "invoice": "fibt…" }`: attach your node's invoice |
+| POST | `/api/uploads` | Multipart `files`: images for an image project (JPEG, PNG, WebP, GIF, 3 MB each). Answers their paths |
+| GET | `/api/platform` | TaskFiber's node id, network and version. No key needed |
+
+Session only (the `/developers` page uses them; a key gets 403):
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET, POST | `/api/me/api-keys` | List keys; make one (`{ "name": "…" }`), returned once in `key` |
+| DELETE | `/api/me/api-keys/{id}` | Revoke |
+| GET, PUT, DELETE | `/api/me/webhook` | The webhook and its 20 latest deliveries; set the URL (`{ "url": "https://…" }`); remove |
+| POST | `/api/me/webhook/rotate` | A new signing secret; the old one stops at once |
+| POST | `/api/me/webhook/test` | Queue a `webhook.test` event |
+
+## Create a project
+
+```json
+POST /api/projects
+{
+  "title": "Review sentiment",
+  "taskType": "text",
+  "labelSet": ["positive", "negative", "neutral"],
+  "instructions": "Pick the sentiment of the review.",
+  "priceCkb": "0.5",
+  "items": [
+    { "payload": { "text": "Arrived broken.", "context": "Kettle" }, "goldAnswer": "negative" },
+    { "payload": { "text": "Does the job, nothing more." }, "suggestion": "neutral" }
+  ],
+  "details": { "visibility": "unlisted", "category": "text-labelling" }
+}
+```
+
+- `taskType` and its item `payload`:
+  - `text`: `{ "text", "context"? }`, default labels positive, negative, neutral;
+  - `pairwise`: `{ "prompt", "responseA", "responseB" }`, labels always A and B (`labelSet` is ignored);
+  - `image`: `{ "image": "/api/files/…", "caption"? }`, default labels cat, dog, other (upload the files first; the
+    pages are cross-origin isolated, so images must come from this site).
+- **Gold items** (`goldAnswer`) are the hidden checks: the qualification test and 2 per batch. At least 12 with the
+  default settings, and at least one item that is not gold.
+- **Suggestions** (your model's guess, one of the labels): on every real item or on none. With them, workers confirm
+  or correct the guess, and check items carry deliberately wrong guesses (half of them), so a worker who accepts every
+  guess fails. The results then say whether the workers agreed with your model.
+- Optional `details` (what workers see and your limits): `summary`, `category` (`ai-evaluation`, `image-labelling`,
+  `text-labelling`, `content-moderation`, `other`), `tags`, `organization`, `website`, `guidelinesUrl`, `contact`,
+  `languages`, `sensitive`, `visibility` (`public` or `unlisted`), `closesAt` (ms), `maxBatchesPerWorker`. Optional
+  `quality`: `qualificationPass` (of 10), `minAccuracy` (0–1), `batchMinutes`.
+- Up to 5,000 items. The answer has `project` (with its `id`) and `estimate.total`, the budget in shannons.
+
+## Funding, results, refund: the Fiber side
+
+Register the fnn node you pay from and take refunds into. It needs a channel it can send through to TaskFiber's node
+(`/api/platform` gives the node id). The local test used an fnn v0.10.1 node with a ready channel to the platform node;
+an fnn node elsewhere on the internet that reaches TaskFiber only over its public WebSocket address is not tested.
+
+1. `POST /api/projects/{id}/funding` with `{}` answers `{ "funding": { "invoice", "amount", "expiresAt" } }`.
+2. Pay it from your node: fnn RPC `send_payment` with `{ "invoice": "…" }`. Within a few seconds the project is
+   `active` and a `project.funded` webhook arrives.
+3. Workers qualify and label. Each paid payout releases the labels behind it: `results.released` arrives, and
+   `GET /api/projects/{id}/results` has them. A result is released only when every worker behind it is paid.
+4. `POST /api/projects/{id}/close`. When the open batches are settled, `refund.invoice_requested` arrives with
+   `transferId` and `amount`. Make an invoice on your node (fnn `new_invoice`, `currency: "Fibt"`, exactly that
+   amount, valid at least 5 minutes) and `POST /api/transfers/{transferId}/invoice`. TaskFiber pays it;
+   `refund.paid`, then `project.closed`, arrive.
+
+### Results
+
+JSON rows: `itemId`, `seq`, `payload`, `state` (`final` or `needs_review`), `finalLabel`, `agreement`, `confidence`,
+`factualError` (pairwise), `suggestion` (assisted projects), and with `?full=1`, `labels` (anonymous `worker-1`…).
+CSV columns: `item`, the payload fields, `final_label`, `agreement`, `confidence`, `factual_error` (pairwise),
+`suggestion` and `agrees_with_suggestion` (assisted), `raw_labels`.
+
+## Webhooks
+
+One endpoint per account, set on `/developers`. Only events that happen after it is set are sent.
+
+```http
+POST /your/endpoint
+content-type: application/json
+TaskFiber-Event: results.released
+TaskFiber-Delivery: whd_…
+TaskFiber-Signature: t=1796380800,v1=5f1c…
+
+{ "id": "whd_…", "type": "results.released", "createdAt": "2026-12-04T10:00:00.000Z",
+  "projectId": "prj_…", "data": { "released": 18, "items": 60, "needsReview": 1 } }
+```
+
+| Event | When | `data` |
+| --- | --- | --- |
+| `project.funded` | A funding or top-up payment arrived | `amount`, `paymentHash` |
+| `results.released` | A worker's payout was paid, so their labels are released (one per project per engine pass) | `released`, `items`, `needsReview` |
+| `item.needs_review` | An item's labels all differ: pick one | `itemId` |
+| `refund.invoice_requested` | Closing: the unspent budget waits for an invoice from your node | `transferId`, `amount` |
+| `refund.paid` | The refund reached your node | `transferId`, `amount`, `paymentHash` |
+| `project.closed` | Everything is settled | — |
+| `webhook.test` | "Send test event" on `/developers` | `message` |
+
+- **Answer** with any 2xx within 5 seconds. Otherwise TaskFiber retries after 30 s, 2 min, 10 min, 1 h and 6 h, then
+  marks the delivery failed. Redirects are not followed.
+- **At least once:** a delivery can arrive twice (a crash between sending and recording it). Skip a
+  `TaskFiber-Delivery` id you have seen.
+- **Signature:** `v1` is the hex HMAC-SHA256 of `<t>.<raw body>`, keyed with the webhook's signing secret (`whsec_…`).
+  Compute it on the raw body and refuse old `t`:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verify(body, header, secret) {
+  const sig = Object.fromEntries(header.split(",").map((p) => p.split("=")));
+  const age = Math.abs(Date.now() / 1000 - Number(sig.t));
+  if (!sig.v1 || age > 300) return false;
+  const want = createHmac("sha256", secret).update(`${sig.t}.${body}`).digest("hex");
+  return sig.v1.length === want.length && timingSafeEqual(Buffer.from(sig.v1), Buffer.from(want));
+}
+```
+
+- **Only https, only public addresses.** TaskFiber resolves the host and refuses to connect if any address is
+  private, loopback, link-local, CGNAT, multicast or reserved (IPv4 and IPv6, IPv4-mapped included), checked at
+  connection time. For local development of TaskFiber itself, `WEBHOOKS_ALLOW_PRIVATE=1` lifts this; never set it on a
+  public server.
+- Removing the webhook drops the deliveries still waiting. A new URL keeps the secret; "New secret" makes a new one.
+
+## Limits
+
+5 active keys and one webhook per account; up to 5,000 items per project; webhook URLs up to 500 characters.
