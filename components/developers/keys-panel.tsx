@@ -17,7 +17,7 @@ interface KeyRow {
 
 /** The account's API keys: make one (shown once), see when each was last used, revoke. */
 export function KeysPanel({ readOnly }: { readOnly: boolean }) {
-  const { data, reload } = usePoll(() => api<{ keys: KeyRow[] }>("/api/me/api-keys").then((r) => r.keys), 30_000);
+  const { data, error, reload } = usePoll(() => api<{ keys: KeyRow[] }>("/api/me/api-keys").then((r) => r.keys), 30_000);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<{ key: string; name: string } | null>(null);
@@ -53,8 +53,13 @@ export function KeysPanel({ readOnly }: { readOnly: boolean }) {
     <Panel className="min-w-0" label="API keys" right={<span className="text-xs text-muted-foreground tabular">{active.length} of 5</span>}>
       <p className="text-sm leading-relaxed text-muted-foreground">
         A key acts as your account: send it as <code className="font-mono text-white/85">Authorization: Bearer tfk_…</code>. Keys cannot make
-        other keys or change the webhook.
+        other keys, change the webhook, or swap your Fiber node for another.
       </p>
+      {error && (
+        <Notice tone="error" className="mt-4">
+          Could not load your keys: {error}. Trying again every 30 seconds.
+        </Notice>
+      )}
       {fresh && (
         <Notice tone="ok" title={`Key "${fresh.name}" created`} className="mt-4">
           <span className="block">Copy it now. It is shown only once; we keep only its hash.</span>
@@ -89,7 +94,7 @@ export function KeysPanel({ readOnly }: { readOnly: boolean }) {
               <Tag tone="idle">Revoked</Tag>
             ) : (
               !readOnly && (
-                <Btn tone="danger" size="sm" onClick={() => void revoke(k)}>
+                <Btn tone="danger" size="sm" aria-label={`Revoke ${k.name}`} onClick={() => void revoke(k)}>
                   Revoke
                 </Btn>
               )

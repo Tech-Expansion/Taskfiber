@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import net from "node:net";
 import { describe, expect, it } from "vitest";
 import { isPublicAddress, safePost } from "~/server/net/safe-post";
 import { createAccount } from "~/server/services/accounts";
@@ -11,7 +12,9 @@ import {
   recentDeliveries,
   setWebhook,
   signature,
+  rotateSecret,
   webhookOf,
+  webhookView,
   type PostFn,
 } from "~/server/services/webhooks";
 import { logEvent } from "~/server/util";
@@ -21,8 +24,8 @@ const ok: PostFn = async () => ({ status: 200 });
 
 function withWebhook(w: TestWorld) {
   const { requester: account, project } = requesterWithProject(w);
-  const hook = setWebhook(w.ctx, account.id, "https://hooks.example.com/taskfiber");
-  return { account, project, hook };
+  const made = setWebhook(w.ctx, account.id, "https://hooks.example.com/taskfiber");
+  return { account, project, hook: { ...made, secret: made.secret! } }; // a new webhook always answers its secret
 }
 
 const types = (w: TestWorld, accountId: string) => recentDeliveries(w.ctx, accountId).map((d) => d.type).reverse();
@@ -43,9 +46,38 @@ describe("webhook addresses", () => {
     for (const ip of ["8.8.8.8", "104.21.94.14", "172.32.0.1", "100.128.0.1", "2606:4700:3033::6815:5e0e", "::ffff:8.8.8.8"]) expect(isPublicAddress(ip), ip).toBe(true);
   });
 
-  it("never connects to a host that resolves to a private address", async () => {
-    await expect(safePost("https://localhost:9/hook", "{}", {}, { allowPrivate: false, timeoutMs: 2_000 })).rejects.toThrow(/private address/);
+  it("decodes IPv4 inside IPv6 (compatible, SIIT, NAT64, 6to4) and takes only global unicast IPv6", () => {
+    for (const ip of ["::7f00:1", "::127.0.0.1", "::ffff:0:7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b::10.0.0.1", "2002:7f00:1::", "2002:a00:1::1", "fec0::1", "100::1", "2001::1", "2001:db8::1", "3fff::1", "::ffff:7f00:1"]) {
+      expect(isPublicAddress(ip), ip).toBe(false);
+    }
+    for (const ip of ["64:ff9b::808:808", "2002:808:808::1", "2a00:1450:4001:80b::200e"]) expect(isPublicAddress(ip), ip).toBe(true);
   });
+
+  it("never connects to a host that resolves to a private address, and does not say which", async () => {
+    const attempt = safePost("https://localhost:9/hook", "{}", {}, { allowPrivate: false, timeoutMs: 2_000 });
+    await expect(attempt).rejects.toThrow(/private address/);
+    await expect(attempt).rejects.not.toThrow(/127\.0\.0\.1|::1/);
+  });
+
+  it("gives up on an endpoint that drips its answer, at the deadline", async () => {
+    // Sends a status line, then a header byte every 100 ms, forever: no idle timeout ever fires.
+    const timers: NodeJS.Timeout[] = [];
+    const server = net.createServer((socket) => {
+      socket.on("error", () => undefined);
+      socket.write("HTTP/1.1 200 OK\r\n");
+      timers.push(setInterval(() => socket.write("x"), 100));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as net.AddressInfo).port;
+    const started = Date.now();
+    try {
+      await expect(safePost(`http://127.0.0.1:${port}/`, "{}", {}, { allowPrivate: true, timeoutMs: 400 })).rejects.toThrow(/timed out/);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      timers.forEach(clearInterval);
+      server.close();
+    }
+  }, 10_000);
 
   it("takes https only, unless private addresses are allowed for local tests", () => {
     const w = world();
@@ -58,6 +90,21 @@ describe("webhook addresses", () => {
     }
     w.ctx.env = { ...w.ctx.env, webhooksAllowPrivate: true };
     expect(setWebhook(w.ctx, account.id, "http://127.0.0.1:4100/hook").url).toBe("http://127.0.0.1:4100/hook");
+  });
+});
+
+describe("webhook secret", () => {
+  it("is shown when the webhook is made and when it is rotated, not when it is read", () => {
+    const w = world();
+    const { account, hook } = withWebhook(w);
+    expect(hook.secret).toMatch(/^whsec_/);
+    const view = webhookView(w.ctx, account.id)!;
+    expect(JSON.stringify(view)).not.toContain(hook.secret);
+    expect(view).toMatchObject({ url: "https://hooks.example.com/taskfiber", secretHint: hook.secret.slice(-4) });
+    expect(setWebhook(w.ctx, account.id, "https://hooks.example.com/moved").secret).toBeUndefined();
+    const rotated = rotateSecret(w.ctx, account.id);
+    expect(rotated.secret).toMatch(/^whsec_/);
+    expect(rotated.secret).not.toBe(hook.secret);
   });
 });
 
@@ -154,6 +201,58 @@ describe("webhook delivery", () => {
     expect(webhookOf(w.ctx, account.id)).toBeNull();
     expect(recentDeliveries(w.ctx, account.id)[0]).toMatchObject({ status: "failed", lastError: "webhook removed" });
     await deliverWebhooks(w.ctx, ok);
+  });
+
+  it("keeps one test event at a time per account", async () => {
+    const w = world();
+    const { account } = withWebhook(w);
+    queueTestEvent(w.ctx, account.id);
+    expect(() => queueTestEvent(w.ctx, account.id)).toThrow(/already on its way/);
+    await deliverWebhooks(w.ctx, ok);
+    expect(() => queueTestEvent(w.ctx, account.id)).not.toThrow();
+  });
+
+  it("replaces a test event that failed and waits to retry, so a fixed endpoint can be tested at once", async () => {
+    const w = world();
+    const { account } = withWebhook(w);
+    queueTestEvent(w.ctx, account.id);
+    await deliverWebhooks(w.ctx, async () => ({ status: 500 }));
+    expect(() => queueTestEvent(w.ctx, account.id)).not.toThrow();
+    const [fresh, old] = recentDeliveries(w.ctx, account.id);
+    expect(fresh).toMatchObject({ type: "webhook.test", status: "pending", attempts: 0 });
+    expect(old).toMatchObject({ type: "webhook.test", status: "failed", lastError: "replaced by a new test event" });
+  });
+
+  it("serves every account in a pass, however long one account's queue is", async () => {
+    const w = world();
+    const busy = withWebhook(w);
+    for (let i = 0; i < 12; i++) logEvent(w.ctx, "info", "item.needs_review", { projectId: busy.project.id, ref: `itm_${i}` });
+    collectWebhookEvents(w.ctx);
+    w.advance(1_000);
+    const quiet = withWebhook(w);
+    queueTestEvent(w.ctx, quiet.account.id);
+    const urls: string[] = [];
+    const seen: string[] = [];
+    await deliverWebhooks(w.ctx, async (url, _body, headers) => {
+      urls.push(url);
+      seen.push(headers["TaskFiber-Event"]!);
+      return { status: 200 };
+    });
+    expect(seen).toContain("webhook.test");
+    expect(seen.filter((t) => t === "item.needs_review").length).toBeLessThanOrEqual(2);
+  });
+
+  it("does not bring a removed webhook's delivery back when its attempt ends later", async () => {
+    const w = world();
+    const { account } = withWebhook(w);
+    queueTestEvent(w.ctx, account.id);
+    await deliverWebhooks(w.ctx, async () => {
+      // While the attempt is in flight, the owner removes the webhook and sets a new one.
+      deleteWebhook(w.ctx, account.id);
+      setWebhook(w.ctx, account.id, "https://hooks.example.com/new");
+      return { status: 500 };
+    });
+    expect(recentDeliveries(w.ctx, account.id)[0]).toMatchObject({ status: "failed", lastError: "webhook removed" });
   });
 
   it("sends nothing queued for a removed webhook to the URL set after it", async () => {

@@ -123,8 +123,11 @@ export const MIN_INVOICE_VALIDITY_MS = 5 * 60_000;
 /**
  * Attaches the payee's invoice to a transfer after checking it with the platform node (parse_invoice): CKB, testnet,
  * exactly the amount, payee = the account's registered node when the invoice names one, valid long enough.
+ *
+ * With an API key (`viaApiKey`) the invoice must name its payee (fnn invoices do by default): a leaked key must not be
+ * able to send a refund or payout to an invoice from another node.
  */
-export async function attachInvoice(ctx: AppContext, accountId: string, transferId: string, invoice: string): Promise<Transfer> {
+export async function attachInvoice(ctx: AppContext, accountId: string, transferId: string, invoice: string, opts: { viaApiKey?: boolean } = {}): Promise<Transfer> {
   const t = getTransfer(ctx, transferId);
   if (t.accountId !== accountId) throw forbidden("This payment is not yours.");
   if (t.status !== "awaiting_invoice") {
@@ -143,6 +146,7 @@ export async function attachInvoice(ctx: AppContext, accountId: string, transfer
   if (!info.isCkb) throw badRequest("The invoice must be in CKB.");
   if (info.network !== "testnet") throw badRequest("The invoice must be for CKB testnet.");
   if (info.amount !== t.amount) throw badRequest(`The invoice must be for exactly ${t.amount} shannons.`);
+  if (opts.viaApiKey && !info.payee) throw badRequest("With an API key, the invoice must name its payee (your registered node). fnn invoices do by default.");
   if (info.payee && info.payee !== node.nodeId) throw badRequest("The invoice was made by a different node than the one you registered.");
   if (info.expiresAt !== null && info.expiresAt < ctx.now() + MIN_INVOICE_VALIDITY_MS) throw badRequest("The invoice expires too soon. Make a new one.");
   const changed = tx(ctx.db, () => {

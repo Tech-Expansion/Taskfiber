@@ -1,10 +1,10 @@
 import { createHmac, randomBytes } from "node:crypto";
 import net from "node:net";
 import type { AppContext } from "../context";
-import { all, one, run } from "../db/db";
+import { all, one, run, tx } from "../db/db";
 import { isPublicAddress, safePost } from "../net/safe-post";
 import { releaseCounts } from "./results";
-import { badRequest, logEvent, newId } from "../util";
+import { badRequest, conflict, logEvent, newId } from "../util";
 
 /**
  * Webhooks (docs/API.md): one endpoint per account. The engine turns event-log rows about the account's projects into
@@ -16,6 +16,8 @@ export const RETRY_AFTER_MS = [30_000, 120_000, 600_000, 3_600_000, 21_600_000] 
 const TIMEOUT_MS = 5_000;
 const URL_MAX = 500;
 const BATCH = 10;
+/** At most this many deliveries per account in one pass, so one account's long queue never starves the others. */
+const PER_ACCOUNT = 2;
 const USER_AGENT = "TaskFiber-Webhooks/1 (+https://taskfiber.texlabs.org/developers)";
 
 export type WebhookEventType =
@@ -31,6 +33,13 @@ export interface Webhook {
   url: string;
   secret: string;
   createdAt: number;
+}
+
+/** What the page shows of a webhook: the secret only by its last 4 characters (it is shown in full once). */
+export interface WebhookView {
+  url: string;
+  createdAt: number;
+  secretHint: string;
 }
 
 export interface Delivery {
@@ -74,14 +83,17 @@ function checkUrl(ctx: AppContext, raw: string): string {
   return u.href;
 }
 
-/** Sets (or changes) the account's webhook URL. A new webhook gets a secret and starts after the latest event. */
-export function setWebhook(ctx: AppContext, accountId: string, url: string): Webhook {
+/**
+ * Sets (or changes) the account's webhook URL. A new webhook gets a secret, answered here once, and starts after the
+ * latest event; a changed URL keeps its secret, which is not answered again.
+ */
+export function setWebhook(ctx: AppContext, accountId: string, url: string): Omit<Webhook, "secret"> & { secret?: string } {
   const href = checkUrl(ctx, url);
   const existing = webhookOf(ctx, accountId);
   if (existing) {
     run(ctx.db, "UPDATE webhooks SET url = ?, updated_at = ? WHERE account_id = ?", href, ctx.now(), accountId);
     logEvent(ctx, "info", "webhook.updated", { accountId });
-    return { ...existing, url: href };
+    return { url: href, createdAt: existing.createdAt };
   }
   const hook: Webhook = { url: href, secret: newSecret(), createdAt: ctx.now() };
   const latest = one<{ id: number | null }>(ctx.db, "SELECT MAX(id) id FROM events")!.id ?? 0;
@@ -102,6 +114,11 @@ export function setWebhook(ctx: AppContext, accountId: string, url: string): Web
 export function webhookOf(ctx: AppContext, accountId: string): Webhook | null {
   const r = one<{ url: string; secret: string; created_at: number }>(ctx.db, "SELECT url, secret, created_at FROM webhooks WHERE account_id = ?", accountId);
   return r ? { url: r.url, secret: r.secret, createdAt: r.created_at } : null;
+}
+
+export function webhookView(ctx: AppContext, accountId: string): WebhookView | null {
+  const hook = webhookOf(ctx, accountId);
+  return hook ? { url: hook.url, createdAt: hook.createdAt, secretHint: hook.secret.slice(-4) } : null;
 }
 
 export function rotateSecret(ctx: AppContext, accountId: string): Webhook {
@@ -139,7 +156,19 @@ function queue(ctx: AppContext, accountId: string, dedupe: string, type: Webhook
 
 export function queueTestEvent(ctx: AppContext, accountId: string): void {
   if (!webhookOf(ctx, accountId)) throw badRequest("Set a webhook URL first.");
-  queue(ctx, accountId, `test:${newId("tst")}`, "webhook.test", null, { message: "TaskFiber can reach your endpoint." });
+  // One test at a time: refused while one is not yet tried; one that failed and waits to retry is replaced, so an
+  // endpoint just fixed can be tested at once.
+  tx(ctx.db, () => {
+    if (one(ctx.db, "SELECT 1 FROM webhook_deliveries WHERE account_id = ? AND type = 'webhook.test' AND status = 'pending' AND attempts = 0", accountId)) {
+      throw conflict("test_pending", "A test event is already on its way. Wait for it before sending another.");
+    }
+    run(
+      ctx.db,
+      "UPDATE webhook_deliveries SET status = 'failed', last_error = 'replaced by a new test event' WHERE account_id = ? AND type = 'webhook.test' AND status = 'pending'",
+      accountId,
+    );
+    queue(ctx, accountId, `test:${newId("tst")}`, "webhook.test", null, { message: "TaskFiber can reach your endpoint." });
+  });
 }
 
 /** Event-log kinds that become webhook events, and the data each carries (event data, the ref). */
@@ -154,7 +183,12 @@ const MAPPED: Record<string, (ref: string | null, data: Record<string, unknown>)
 const RELEASING = "payout.paid";
 const WINDOW = 1_000;
 
+/** One transaction: the deliveries and the cursor move together, so a crash between them cannot skip or repeat events. */
 export function collectWebhookEvents(ctx: AppContext): void {
+  tx(ctx.db, () => collect(ctx));
+}
+
+function collect(ctx: AppContext): void {
   const cursor = one<{ last_event_id: number }>(ctx.db, "SELECT last_event_id FROM webhook_cursor WHERE id = 1")?.last_event_id ?? 0;
   const upTo = one<{ id: number | null }>(ctx.db, "SELECT MAX(id) id FROM (SELECT id FROM events WHERE id > ? ORDER BY id LIMIT ?)", cursor, WINDOW)!.id;
   if (upTo === null) return;
@@ -215,14 +249,26 @@ export function recentDeliveries(ctx: AppContext, accountId: string, limit = 20)
 
 const defaultPost = (ctx: AppContext): PostFn => (url, body, headers) => safePost(url, body, headers, { allowPrivate: ctx.env.webhooksAllowPrivate, timeoutMs: TIMEOUT_MS });
 
-/** Sends the deliveries that are due (at most 10 at a time, in parallel), and schedules retries. */
+/**
+ * Sends the deliveries that are due (at most 10 at a time, 2 per account, in parallel), and schedules retries. A
+ * delivery's row changes only while it is still pending: one removed with its webhook mid-attempt stays failed.
+ */
 export async function deliverWebhooks(ctx: AppContext, post: PostFn = defaultPost(ctx)): Promise<void> {
-  const due = all<DeliveryRow>(ctx.db, "SELECT * FROM webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?", ctx.now(), BATCH);
-  await Promise.all(
+  const due = all<DeliveryRow>(
+    ctx.db,
+    `SELECT * FROM (
+       SELECT d.*, ROW_NUMBER() OVER (PARTITION BY account_id ORDER BY next_attempt_at, rowid) AS nth
+       FROM webhook_deliveries d WHERE status = 'pending' AND next_attempt_at <= ?
+     ) WHERE nth <= ? ORDER BY next_attempt_at LIMIT ?`,
+    ctx.now(),
+    PER_ACCOUNT,
+    BATCH,
+  );
+  await Promise.allSettled(
     due.map(async (d) => {
       const hook = webhookOf(ctx, d.account_id);
       if (!hook) {
-        run(ctx.db, "UPDATE webhook_deliveries SET status = 'failed', last_error = 'webhook removed' WHERE id = ?", d.id);
+        run(ctx.db, "UPDATE webhook_deliveries SET status = 'failed', last_error = 'webhook removed' WHERE id = ? AND status = 'pending'", d.id);
         return;
       }
       const t = Math.floor(ctx.now() / 1000);
@@ -243,13 +289,20 @@ export async function deliverWebhooks(ctx: AppContext, post: PostFn = defaultPos
       }
       const attempts = d.attempts + 1;
       if (!error) {
-        run(ctx.db, "UPDATE webhook_deliveries SET status = 'delivered', attempts = ?, last_status = ?, last_error = NULL, delivered_at = ? WHERE id = ?", attempts, status, ctx.now(), d.id);
+        run(
+          ctx.db,
+          "UPDATE webhook_deliveries SET status = 'delivered', attempts = ?, last_status = ?, last_error = NULL, delivered_at = ? WHERE id = ? AND status = 'pending'",
+          attempts,
+          status,
+          ctx.now(),
+          d.id,
+        );
         return;
       }
       const giveUp = attempts > RETRY_AFTER_MS.length;
-      run(
+      const changed = run(
         ctx.db,
-        "UPDATE webhook_deliveries SET status = ?, attempts = ?, last_status = ?, last_error = ?, next_attempt_at = ? WHERE id = ?",
+        "UPDATE webhook_deliveries SET status = ?, attempts = ?, last_status = ?, last_error = ?, next_attempt_at = ? WHERE id = ? AND status = 'pending'",
         giveUp ? "failed" : "pending",
         attempts,
         status,
@@ -257,7 +310,7 @@ export async function deliverWebhooks(ctx: AppContext, post: PostFn = defaultPos
         giveUp ? ctx.now() : ctx.now() + RETRY_AFTER_MS[attempts - 1]!,
         d.id,
       );
-      if (giveUp) logEvent(ctx, "warn", "webhook.failed", { accountId: d.account_id, ref: d.id, data: { type: d.type, error } });
+      if (giveUp && changed) logEvent(ctx, "warn", "webhook.failed", { accountId: d.account_id, ref: d.id, data: { type: d.type, error } });
     }),
   );
 }

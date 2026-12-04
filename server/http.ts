@@ -119,6 +119,11 @@ export async function requireSessionAccount(app: AppContext, req?: NextRequest):
   return requireAccount(app, req);
 }
 
+/** True when the request is made with an API key rather than a session (for the checks a key gets on money routes). */
+export async function viaApiKey(req?: NextRequest): Promise<boolean> {
+  return isApiKey((await sessionToken(req)) ?? "");
+}
+
 export function sessionCookie(token: string, maxAgeMs: number) {
   return {
     name: SESSION_COOKIE,

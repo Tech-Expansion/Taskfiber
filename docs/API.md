@@ -28,6 +28,9 @@ Make keys on `/developers`, signed in (a requester account starts with one field
 - At most 5 active keys per account. A revoked key stops working at once (401).
 - Keys cannot list, make or revoke keys, and cannot change the webhook (403 `session_only`): a leaked key cannot lock
   its owner out or redirect the events.
+- A key cannot send money elsewhere either: it can register the account's first Fiber node, but not replace it with a
+  different one (403; change it signed in), and an invoice it attaches must name its payee, which must be the registered
+  node (fnn invoices name it by default).
 - The shared demo requester is read-only and cannot make keys.
 
 ## Endpoints
@@ -42,9 +45,9 @@ Make keys on `/developers`, signed in (a requester account starts with one field
 | POST | `/api/items/{id}/review` | `{ "label": "…" }`: pick the label of an item whose labels all differ |
 | POST | `/api/projects/{id}/close` | Stop new batches; the unspent budget is refunded once open batches are done |
 | GET | `/api/node` | Your registered Fiber node |
-| POST | `/api/node` | `{ "nodeId": "<node_info pubkey>", "kind": "external" }` |
+| POST | `/api/node` | `{ "nodeId": "<node_info pubkey>", "kind": "external" }`. With a key: the first node only, or the same one again |
 | GET | `/api/invoice-requests` | Refunds (and payouts, for workers) waiting for an invoice from your node |
-| POST | `/api/transfers/{id}/invoice` | `{ "invoice": "fibt…" }`: attach your node's invoice |
+| POST | `/api/transfers/{id}/invoice` | `{ "invoice": "fibt…" }`: attach your node's invoice. With a key, it must name your node as payee |
 | POST | `/api/uploads` | Multipart `files`: images for an image project (JPEG, PNG, WebP, GIF, 3 MB each). Answers their paths |
 | GET | `/api/platform` | TaskFiber's node id, network and version. No key needed |
 
@@ -54,9 +57,9 @@ Session only (the `/developers` page uses them; a key gets 403):
 | --- | --- | --- |
 | GET, POST | `/api/me/api-keys` | List keys; make one (`{ "name": "…" }`), returned once in `key` |
 | DELETE | `/api/me/api-keys/{id}` | Revoke |
-| GET, PUT, DELETE | `/api/me/webhook` | The webhook and its 20 latest deliveries; set the URL (`{ "url": "https://…" }`); remove |
-| POST | `/api/me/webhook/rotate` | A new signing secret; the old one stops at once |
-| POST | `/api/me/webhook/test` | Queue a `webhook.test` event |
+| GET, PUT, DELETE | `/api/me/webhook` | The webhook (the secret's last 4 characters as `secretHint`) and its 20 latest deliveries; set the URL (`{ "url": "https://…" }`: a new webhook answers its `secret`, once); remove |
+| POST | `/api/me/webhook/rotate` | A new signing secret, answered once; the old one stops at once |
+| POST | `/api/me/webhook/test` | Queue a `webhook.test` event (one at a time: 409 while one is not yet tried; one that failed and waits to retry is replaced) |
 
 ## Create a project
 
@@ -140,8 +143,10 @@ TaskFiber-Signature: t=1796380800,v1=5f1c…
 | `project.closed` | Everything is settled | — |
 | `webhook.test` | "Send test event" on `/developers` | `message` |
 
-- **Answer** with any 2xx within 5 seconds. Otherwise TaskFiber retries after 30 s, 2 min, 10 min, 1 h and 6 h, then
-  marks the delivery failed. Redirects are not followed.
+- **Answer** with any 2xx within 5 seconds (the whole request, connection included; the body of your answer is not
+  read). Otherwise TaskFiber retries after 30 s, 2 min, 10 min, 1 h and 6 h, then marks the delivery failed. Redirects
+  are not followed. Each engine pass (every 2 seconds) sends at most 2 deliveries per account, so when many events
+  wait, an account gets about one a second and no account's backlog delays another's.
 - **At least once:** a delivery can arrive twice (a crash between sending and recording it). Skip a
   `TaskFiber-Delivery` id you have seen.
 - **Signature:** `v1` is the hex HMAC-SHA256 of `<t>.<raw body>`, keyed with the webhook's signing secret (`whsec_…`).
@@ -160,10 +165,13 @@ export function verify(body, header, secret) {
 ```
 
 - **Only https, only public addresses.** TaskFiber resolves the host and refuses to connect if any address is
-  private, loopback, link-local, CGNAT, multicast or reserved (IPv4 and IPv6, IPv4-mapped included), checked at
-  connection time. For local development of TaskFiber itself, `WEBHOOKS_ALLOW_PRIVATE=1` lifts this; never set it on a
-  public server.
-- Removing the webhook drops the deliveries still waiting. A new URL keeps the secret; "New secret" makes a new one.
+  private, loopback, link-local, CGNAT, multicast or reserved, checked at connection time. IPv6 must be global unicast
+  (2000::/3, less the documentation and protocol ranges), and the IPv4 address inside IPv4-in-IPv6 forms (mapped,
+  compatible, NAT64, 6to4) is checked as IPv4. The error does not say which address was refused. For local development
+  of TaskFiber itself, `WEBHOOKS_ALLOW_PRIVATE=1` lifts this; never set it on a public server.
+- **The signing secret is shown once**, when the webhook is made and when you make a new one; afterwards only its last 4
+  characters. A new URL keeps the secret. Lost it? "New secret".
+- Removing the webhook drops the deliveries still waiting, including one being sent at that moment.
 
 ## Limits
 

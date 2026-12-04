@@ -12,7 +12,7 @@ export class FakePayments implements PaymentsPort {
   /** Invoices of the platform node, by payment hash. */
   readonly platformInvoices = new Map<string, { amount: bigint; state: IncomingState; expiresAt: number }>();
   /** Invoices of other nodes (payees), by invoice string. */
-  private readonly payeeInvoices = new Map<string, { hash: string; preimage: string; amount: bigint; payee: string; expiresAt: number }>();
+  private readonly payeeInvoices = new Map<string, { hash: string; preimage: string; amount: bigint; payee: string; expiresAt: number; namesPayee: boolean }>();
   readonly payments = new Map<string, OutgoingPayment>();
   readonly channelList: PlatformChannel[] = [];
   /** The next N payments fail with this error (a test's way to make a payment fail mid-batch). */
@@ -46,19 +46,19 @@ export class FakePayments implements PaymentsPort {
     inv.state = "Paid";
   }
 
-  /** Test helper: an invoice made by `payee`'s node. */
-  payeeInvoice(payee: string, amount: bigint, expiresInMs = 3_600_000): string {
+  /** Test helper: an invoice made by `payee`'s node (`namesPayee: false`: one without the payee attribute). */
+  payeeInvoice(payee: string, amount: bigint, expiresInMs = 3_600_000, namesPayee = true): string {
     const preimage = randomBytes(32).toString("hex");
     const hash = sha256Hex(preimage);
     const invoice = `fibt-fake-${hash}`;
-    this.payeeInvoices.set(invoice, { hash, preimage, amount, payee, expiresAt: this.now() + expiresInMs });
+    this.payeeInvoices.set(invoice, { hash, preimage, amount, payee, expiresAt: this.now() + expiresInMs, namesPayee });
     return invoice;
   }
 
   async parseInvoice(invoice: string): Promise<InvoiceInfo> {
     const inv = this.payeeInvoices.get(invoice);
     if (!inv) throw new Error("This is not a valid Fiber invoice.");
-    return { paymentHash: inv.hash, amount: inv.amount, network: "testnet", payee: inv.payee, expiresAt: inv.expiresAt, isCkb: true };
+    return { paymentHash: inv.hash, amount: inv.amount, network: "testnet", payee: inv.namesPayee ? inv.payee : null, expiresAt: inv.expiresAt, isCkb: true };
   }
 
   async pay(args: { invoice: string; maxFee: bigint; tlcExpiryLimitMs: number }): Promise<OutgoingPayment> {

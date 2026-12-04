@@ -6,9 +6,10 @@ import { Btn, CopyValue, Field, Input, Notice, Panel, Tag, usePoll, type DotTone
 import { api, errorText } from "~/lib/api";
 import { ago } from "~/lib/format";
 
+/** The secret comes in full only from saving a new webhook or making a new secret; after that, its last 4 characters. */
 interface Webhook {
   url: string;
-  secret: string;
+  secretHint: string;
   createdAt: number;
 }
 
@@ -31,12 +32,12 @@ const STATUS: Record<Delivery["status"], { text: string; tone: DotTone }> = {
 
 /** The account's webhook: its URL, signing secret, a test event, and what was sent lately. */
 export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
-  const { data, reload } = usePoll(() => api<{ webhook: Webhook | null; deliveries: Delivery[] }>("/api/me/webhook"), 5_000);
+  const { data, error, reload } = usePoll(() => api<{ webhook: Webhook | null; deliveries: Delivery[] }>("/api/me/webhook"), 5_000);
   const hook = data?.webhook ?? null;
   const [url, setUrl] = useState("");
   const [edited, setEdited] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showSecret, setShowSecret] = useState(false);
+  const [freshSecret, setFreshSecret] = useState<string | null>(null);
   useEffect(() => {
     if (!edited) setUrl(hook?.url ?? "");
   }, [hook?.url, edited]);
@@ -44,7 +45,8 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
-      await fn();
+      const r = (await fn()) as { webhook?: { secret?: string } | null } | undefined;
+      if (r?.webhook?.secret) setFreshSecret(r.webhook.secret);
       toast.success(done);
       setEdited(false);
       reload();
@@ -59,11 +61,11 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
   const test = () => act(() => api("/api/me/webhook/test", { method: "POST", body: {} }), "Test event queued: it is sent within a few seconds");
   const rotate = () => {
     if (!confirm("Make a new signing secret? The current one stops working at once: update your endpoint right after.")) return;
-    setShowSecret(true);
     void act(() => api("/api/me/webhook/rotate", { method: "POST", body: {} }), "New secret made");
   };
   const remove = () => {
     if (!confirm("Remove the webhook? Nothing more is sent, and events still waiting are dropped.")) return;
+    setFreshSecret(null);
     void act(() => api("/api/me/webhook", { method: "DELETE" }), "Webhook removed");
   };
 
@@ -73,6 +75,11 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
         We POST signed JSON to your URL when a project is funded, results are released, an item needs your review, and the refund is
         on its way. Only events from the moment you set it are sent.
       </p>
+      {error && (
+        <Notice tone="error" className="mt-4">
+          Could not load the webhook: {error}. Trying again every 5 seconds.
+        </Notice>
+      )}
       {!readOnly && (
         <form
           className="mt-5 space-y-3"
@@ -103,12 +110,19 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
         <div className="mt-6 space-y-4 border-t border-white/10 pt-5">
           <div>
             <div className="font-display text-[11px] uppercase tracking-wider text-white">Signing secret</div>
-            <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
-              {showSecret ? <CopyValue value={hook.secret} /> : <span className="font-mono text-xs text-white/70">whsec_{"•".repeat(16)}</span>}
-              <button type="button" onClick={() => setShowSecret((s) => !s)} className="min-h-11 min-w-11 text-xs text-white/70 underline-offset-4 hover:text-red-300 hover:underline">
-                {showSecret ? "Hide" : "Reveal"}
-              </button>
-            </div>
+            {freshSecret ? (
+              <Notice tone="ok" className="mt-2">
+                <span className="block">Copy it now and keep it with your endpoint. It is shown only once.</span>
+                <CopyValue value={freshSecret} className="mt-2" />
+              </Notice>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                <span className="font-mono text-xs text-white/70" data-secret-hint>
+                  whsec_…{hook.secretHint}
+                </span>
+                <span className="block mt-1">Shown once when made. Lost it? Make a new secret.</span>
+              </p>
+            )}
           </div>
           {!readOnly && (
             <div className="flex flex-wrap gap-3">

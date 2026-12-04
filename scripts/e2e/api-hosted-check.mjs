@@ -2,8 +2,10 @@
 /**
  * The requester API on a hosted app, with no fnn node and no webhook receiver of our own (both are covered locally by
  * api-requester-flow.mjs): keys and their limits, a text project with model suggestions created by a key, another
- * account's key refused, a funding invoice, the webhook address guard (a private IP refused when saved; a name that
- * resolves to a private address refused when sending), closing, and the revoked key refused.
+ * account's key refused, a funding invoice, a key that may register the first node but not swap it, the webhook secret
+ * shown only on creation, the webhook address guard (a private IP refused when saved; a name that resolves to a private
+ * address refused when sending, without naming the address), a new test event replacing a failed one, closing, and the
+ * revoked key refused.
  *
  *   node scripts/e2e/api-hosted-check.mjs [baseUrl]     (default https://taskfiber.texlabs.org)
  *
@@ -76,11 +78,22 @@ try {
   const { funding } = await ok("POST", `/api/projects/${id}/funding`, { token: key, body: {} });
   check(/^fibt/.test(funding.invoice) && funding.amount === created.estimate.total, "the key gets the funding invoice for the budget");
 
+  // A key may register the first node, never swap it for another (refunds go to it); a session may.
+  const [nodeA, nodeB] = ["02" + "11".repeat(32), "03" + "22".repeat(32)];
+  check((await call("POST", "/api/node", { token: key, body: { nodeId: nodeA, kind: "external" } })).status === 200, "the key registers the first node");
+  const swap = await call("POST", "/api/node", { token: key, body: { nodeId: nodeB, kind: "external" } });
+  check(swap.status === 403 && /signed-in session/.test(swap.text), "the key cannot swap the node for another (403)");
+  check((await ok("GET", "/api/node", { token: key })).node.nodeId === nodeA, "the node is unchanged");
+  check((await call("POST", "/api/node", { token: session, body: { nodeId: nodeB, kind: "external" } })).status === 200, "a session can change it");
+
   const literal = await call("PUT", "/api/me/webhook", { token: session, body: { url: "https://127.0.0.1/hook" } });
   check(literal.status === 400 && /private network/.test(literal.text), "a private IP is refused when saved (400)");
   check((await call("PUT", "/api/me/webhook", { token: session, body: { url: "http://example.com/hook" } })).status === 400, "http:// is refused (400)");
   // A public name whose DNS answer is a private address: accepted when saved, refused at connection time.
-  await ok("PUT", "/api/me/webhook", { token: session, body: { url: "https://10.0.0.1.nip.io/taskfiber" } });
+  const made = await ok("PUT", "/api/me/webhook", { token: session, body: { url: "https://10.0.0.1.nip.io/taskfiber" } });
+  check(/^whsec_/.test(made.webhook.secret ?? ""), "a new webhook answers its secret");
+  const read = await ok("GET", "/api/me/webhook", { token: session });
+  check(read.webhook.secret === undefined && read.webhook.secretHint === made.webhook.secret.slice(-4), "reading it gives only the last 4 characters");
   await ok("POST", "/api/me/webhook/test", { token: session, body: {} });
   let delivery = null;
   for (let i = 0; i < 40 && !delivery?.lastError; i++) {
@@ -88,6 +101,11 @@ try {
     delivery = (await ok("GET", "/api/me/webhook", { token: session })).deliveries[0];
   }
   check(!!delivery && delivery.status !== "delivered" && /private address/.test(delivery.lastError ?? ""), `a name resolving to a private address is never contacted: "${delivery?.lastError}"`);
+  check(!/\b10\.0\.0\.1\b(?!\.nip)/.test(delivery?.lastError ?? ""), "the error does not name the private address");
+  // The failed test waits to retry; a new one replaces it, so a fixed endpoint can be tested at once.
+  await ok("POST", "/api/me/webhook/test", { token: session, body: {} });
+  const tests = (await ok("GET", "/api/me/webhook", { token: session })).deliveries.filter((d) => d.type === "webhook.test");
+  check(tests[0]?.status === "pending" && tests[1]?.lastError === "replaced by a new test event", "a new test event replaces the failed one");
   await ok("DELETE", "/api/me/webhook", { token: session });
   const after = await ok("GET", "/api/me/webhook", { token: session });
   check(after.webhook === null && after.deliveries.every((d) => d.status !== "pending"), "removed; nothing left pending");

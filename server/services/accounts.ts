@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { LockScript } from "../chain/chain";
 import type { AppContext } from "../context";
 import { one, run, tx } from "../db/db";
-import { badRequest, logEvent, newId, sha256Hex } from "../util";
+import { badRequest, forbidden, logEvent, newId, sha256Hex } from "../util";
 import { accountIdForApiKey, isApiKey } from "./api-keys";
 
 /**
@@ -83,14 +83,20 @@ export const normalizeNodeId = (id: string): string => id.trim().replace(/^0x/i,
 /**
  * Registers (or replaces) the account's Fiber node. A browser node sends its funding lock (node_info
  * default_funding_lock_script), from which the platform derives the CKB address it sends grants to.
+ *
+ * With an API key (`viaApiKey`), only a first node or the same node: refunds and payouts go to the registered node, so
+ * a leaked key must not be able to point them at another one.
  */
 export async function registerNode(
   ctx: AppContext,
   accountId: string,
   input: { nodeId: string; kind: "browser" | "external"; fundingLock?: LockScript | null },
+  opts: { viaApiKey?: boolean } = {},
 ): Promise<NodeRecord> {
   if (!NODE_ID.test(input.nodeId.trim())) throw badRequest("That is not a Fiber node id (a compressed public key).");
   const nodeId = normalizeNodeId(input.nodeId);
+  const current = opts.viaApiKey ? nodeOf(ctx, accountId) : null;
+  if (current && current.nodeId !== nodeId) throw forbidden("Change your Fiber node from a signed-in session, not with an API key.");
   let fundingLock: LockScript | null = null;
   let address: string | null = null;
   if (input.fundingLock) {

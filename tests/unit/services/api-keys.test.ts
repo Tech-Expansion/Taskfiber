@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { accountForToken, createAccount } from "~/server/services/accounts";
+import { accountForToken, createAccount, nodeOf, registerNode } from "~/server/services/accounts";
 import { API_KEYS_MAX, createApiKey, listApiKeys, revokeApiKey } from "~/server/services/api-keys";
 import { sha256Hex } from "~/server/util";
-import { world } from "./helpers";
+import { attachInvoice, invoiceRequests } from "~/server/services/transfers";
+import { requestBatch, startQualification, submitBatch, submitQualification } from "~/server/services/work";
+import { connectedWorker, goldOf, requesterWithProject, world } from "./helpers";
 
 describe("API keys", () => {
   it("authenticates as its account, and only its hash is stored", () => {
@@ -54,5 +56,33 @@ describe("API keys", () => {
     w.advance(31_000);
     accountForToken(w.ctx, key);
     expect(used()).toBe(w.ctx.now());
+  });
+
+  it("cannot move the account's Fiber node elsewhere once one is set (a session can)", async () => {
+    const w = world();
+    const { account, nodeId } = await connectedWorker(w, "Ann");
+    const other = "03" + "ab".repeat(32);
+    await expect(registerNode(w.ctx, account.id, { nodeId: other, kind: "external" }, { viaApiKey: true })).rejects.toThrow(/signed-in session/);
+    expect(nodeOf(w.ctx, account.id)?.nodeId).toBe(nodeId);
+    await expect(registerNode(w.ctx, account.id, { nodeId, kind: "external" }, { viaApiKey: true })).resolves.toMatchObject({ nodeId });
+    const { account: fresh } = createAccount(w.ctx, "New");
+    await expect(registerNode(w.ctx, fresh.id, { nodeId: other, kind: "external" }, { viaApiKey: true })).resolves.toMatchObject({ nodeId: other });
+    await expect(registerNode(w.ctx, account.id, { nodeId: other, kind: "external" })).resolves.toMatchObject({ nodeId: other });
+  });
+
+  it("attaches only an invoice that names the registered node as its payee", async () => {
+    const w = world();
+    const { project } = requesterWithProject(w);
+    w.ctx.db.prepare("UPDATE projects SET status = 'active' WHERE id = ?").run(project.id);
+    w.ctx.db.prepare("INSERT INTO ledger (project_id, kind, amount, ref, created_at) VALUES (?, 'funding', ?, 'f', 0)").run(project.id, (1000n * 100_000_000n).toString());
+    const { account, nodeId } = await connectedWorker(w, "Ann");
+    const q = startQualification(w.ctx, account.id, project.id);
+    submitQualification(w.ctx, account.id, project.id, Object.fromEntries(q.items.map((i) => [i.id, goldOf(w, i.id)!])));
+    const batch = requestBatch(w.ctx, account.id, project.id);
+    submitBatch(w.ctx, account.id, batch.id, batch.items.map((i) => ({ itemId: i.id, value: goldOf(w, i.id) ?? "A", ms: 4_000 })));
+    const [r] = invoiceRequests(w.ctx, account.id);
+    const unnamed = w.payments.payeeInvoice(nodeId, r!.amount, 3_600_000, false);
+    await expect(attachInvoice(w.ctx, account.id, r!.transferId, unnamed, { viaApiKey: true })).rejects.toThrow(/name its payee/);
+    await expect(attachInvoice(w.ctx, account.id, r!.transferId, w.payments.payeeInvoice(nodeId, r!.amount), { viaApiKey: true })).resolves.toMatchObject({ status: "ready" });
   });
 });
