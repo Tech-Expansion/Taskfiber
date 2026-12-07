@@ -78,13 +78,38 @@ async function assertNotDemo(app: AppContext, req: NextRequest): Promise<void> {
     throw new AppError(403, "demo_read_only", "The demo requester is shared by every visitor, so it is read-only. Exit (top right), then start your own project.");
 }
 
-export async function body<T>(req: NextRequest, schema: ZodType<T>): Promise<T> {
-  let raw: unknown;
+/**
+ * The largest JSON body the API reads: a project of 5,000 text items fits. Larger bodies are refused while they arrive,
+ * before any parsing, so a huge request cannot exhaust memory (zod 3 validates whole arrays before their max length).
+ */
+export const MAX_JSON_BYTES = 16 * 1024 * 1024;
+
+export async function readJson(req: Request, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
+  const limit = maxBytes >= 1024 * 1024 ? `${maxBytes / 1024 / 1024} MB` : `${maxBytes} bytes`;
+  const tooLarge = () => new AppError(413, "too_large", `The request body is larger than ${limit}.`);
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  for (;;) {
+    const next = reader ? await reader.read() : { done: true as const, value: undefined };
+    if (next.done) break;
+    size += next.value.byteLength;
+    if (size > maxBytes) {
+      await reader!.cancel();
+      throw tooLarge();
+    }
+    chunks.push(next.value);
+  }
   try {
-    raw = await req.json();
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     throw new AppError(400, "bad_request", "The request body must be JSON.");
   }
+}
+
+export async function body<T>(req: NextRequest, schema: ZodType<T>): Promise<T> {
+  const raw = await readJson(req);
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

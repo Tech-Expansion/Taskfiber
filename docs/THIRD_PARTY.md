@@ -7,7 +7,7 @@ dependency. No code is copied from other hackathon projects.
 
 | Name | Version | Licence | Used for |
 | --- | --- | --- | --- |
-| fnn (nervosnetwork/fiber) | v0.10.1 | MIT | The platform's Fiber node (a binary, run separately); the spike nodes |
+| fnn (nervosnetwork/fiber) | v0.10.1 | MIT | The platform's Fiber node (a binary, run separately). Locally, `scripts/local-nodes.mjs` downloads the release for the computer from GitHub and checks its SHA-256; it is not in the repository |
 | @nervosnetwork/fiber-js | 0.10.1 | MIT | The browser Fiber node (WASM), through the vendored CKBolt library |
 | @ckb-ccc/core | 1.23.0 | MIT | Addresses, balances and the grant wallet's transfers |
 | next | 16.4.6 | MIT | Web app and API |
@@ -23,6 +23,7 @@ dependency. No code is copied from other hackathon projects.
 | Saira, weight 500, digits 0–9 only (`app/fonts/saira-digits.woff2`, subset by the Google Fonts API; Copyright 2020 The Saira Project Authors) | — | SIL Open Font License 1.1, no reserved font name (`app/fonts/Saira-OFL.txt`) | The digits of display type, because Audiowide's slashed zero reads as "⊘" (2026-12-02) |
 | sonner | 2.0.8 | MIT | Toasts |
 | qrcode | 1.5.4 | MIT | Invoice QR codes, drawn locally |
+| Ollama, gemma3:4b, qwen3.5:2b (not installed by npm, not shipped) | 0.40.21 | MIT (Ollama); Gemma Terms of Use (gemma3); Apache-2.0 (qwen3.5) | Only the AI worker test scripts (`scripts/e2e/ai-worker*.mjs`) call them, on the tester's machine |
 | vitest, tsx, typescript, playwright-core | dev | MIT, MIT, Apache-2.0, Apache-2.0 | Tests and scripts; playwright-core drives the system Chrome in the browser tests |
 
 ## Vendored code from TEX Labs's own product (allowed by the organiser, 2026-11-30)

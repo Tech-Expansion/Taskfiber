@@ -190,6 +190,106 @@ ready.
 | Hosted deploy (vps229, code 4a934d6) | Database backed up first (`/root/taskfiber-backups/backup-2026-12-04-pre-review.db`). Schema 6, 8 projects and 948 items, `foreign_key_check` empty. |
 | Hosted API check, extended (`api-hosted-check.mjs`) | **24 of 24 pass**, adding: the key registers the first node, is refused (403) swapping it, the node unchanged, a session can change it; a new webhook answers its secret and a read gives only the last 4 characters; the nip.io refusal now reads "refused: 10.0.0.1.nip.io resolves to a private address" (no address in brackets); a new test event replaces the failed one. |
 
+### Navigation: the node keeps running, one header (2026-12-04, commits 8608e34 and 203f5b9)
+
+Found by hand: the node locked itself after moving to another page, and clicking Work swapped the landing page's
+header for another one.
+
+| Run | Result |
+| --- | --- |
+| Reproduction, hosted (Chrome) | Node started on /work; Request, API, Work and Back kept it online; the TASKFIBER logo (landing page) and Admin unmounted it: back on /work, "Node locked", same document (no reload). |
+| `scripts/e2e/site-navigation.mjs` before the fixes | Red: node locked after the landing page (hosted); the landing page and `/admin` without the shared header, "Node locked" shown to a first-time visitor (local); the fullest header (signed in, a node) cut off Exit at 360 px and the node and Exit at 320 px (local). |
+| The same, after (local and hosted 203f5b9) | **Chrome, Pixel and iPhone profile, 15 of 15 each, hosted:** the same header (TaskFiber, Work, Request, API) on `/`, `/work`, `/requester`, `/developers`, `/admin`, with no node state for a first-time visitor; the node online through Request, API, Work, Back, the logo, the footer's Operator link and Work again, never reloaded; the fullest header inside the screen at 390, 360 and 320 px. |
+| Real worker payout after the provider moved | Local (Chrome): qualified, channel ready, **paid 3.9 s after submit**. Hosted, iPhone profile, the text project: qualified 28 s, channel ready 165 s, **paid 7.0 s after submit** (4.5 s in the morning; this machine was slow that afternoon). |
+| `phone-audit.mjs` (iPhone, Pixel), local and hosted | 13 of 13 each. |
+| Unit tests, typecheck | 153 pass; clean. |
+| `scene-check.mjs` (Chrome, local) | Every check passed (scene, knot, isolation, contrast, reduced motion, no sideways scroll at 390 px on five pages), then Chrome never exited at `browser.close()`. The same hang with the layouts from before these changes and against the hosted site: this machine that afternoon, not the change. The "without WebGL" check after it did not run; loaded by hand without WebGL, the landing page opened in 0.4 s. |
+
+### The README from a fresh clone (2026-12-06, commits 7786619 and bfd446e)
+
+The organisers' email asks teams to run the README's commands from a fresh checkout. The old steps had never been run
+that way, and could not work (LESSONS P14). `scripts/local-nodes.mjs` replaced them; each run below started from
+`git clone` into an empty folder, then followed the README word for word.
+
+| Run | Result |
+| --- | --- |
+| Windows 11, Node 22.14 | `npm install` 33 s. `node scripts/local-nodes.mjs up` about 6 minutes: fnn v0.10.1 downloaded and its SHA-256 checked, three nodes started, 100,000 CKB from the faucet, the nodes funded in one transaction, both channels ready. `npm run dev` ready in 1.1 s. `npm run seed`: three projects funded over Fiber in 4.7 s. `npm run simulate`: 9 careful-bot batches paid over Fiber, the random clicker blocked by the hidden checks every time. `browser-worker-flow.mjs` (Chrome) against it: node online 13.5 s, qualified 35.6 s, payout channel ready 118.8 s, **paid 7.4 s after submit**. `status` and `stop` then worked. |
+| Ubuntu 24.04 (WSL 2), Node 22.22 | `npm install` 14 s. `up` 3 min 32 s, with the Linux build of fnn (SHA-256 checked). `npm run dev`: the landing page and `/work` answer 200, `/api/platform` shows the new platform node. `npm run seed`: three projects funded over Fiber. `npm run simulate`: 10 careful-bot batches paid over Fiber (100 CKB moved to the worker node), the random clicker blocked. `status`, then `stop` stopped all three nodes. No browser run on Linux; the browser side is the same code as on Windows. |
+| `npm run check` | vendor check, typecheck, **157 unit tests** pass (4 new: request bodies over the limit refused with 413, while they arrive). |
+| `npm audit` after the patches (vitest 3.2.7, postcss 8.5.34, ws 8.23.1 everywhere) | 10 left, from 13. Three are vitest's, in the test runner only (vitest 4 breaks the suite). zod stays on 3 for the vendored CKBolt code; request bodies are now capped at 16 MB before zod sees them. The other six come from CCC's JoyID wallet support (`elliptic`, `abitype`), which TaskFiber does not call. |
+
+### An AI model as a worker (2026-12-07, local, CKB testnet)
+
+Can an AI model pick projects and do the whole worker job by itself? Two free local models
+in Ollama 0.40.21 on this laptop (RTX 3050, 4 GB): gemma3:4b and qwen3.5:2b. Two ways in:
+`scripts/e2e/ai-worker.mjs` drives the site in Chrome with a browser Fiber node (grant and channel set up by
+TaskFiber, as for a person); `scripts/e2e/ai-worker-api.mjs` uses the API only, with the local worker fnn node as its
+wallet (it needs a channel with the platform already). The model sees what a worker sees and never an answer; the
+report reads the answers from the local database after the run. Projects: fresh copies of the three samples and a
+trivial "Simple sums" project (40 check items, 60 real, labels 2–10), funded over Fiber at 0.2 CKB an item.
+
+| Run | Model | Picked by the model | Qualification | Batches paid (time after submit) | Real items right |
+| --- | --- | --- | --- | --- | --- |
+| Site | gemma3:4b, one-word answer | Rate chatbot answers (pairwise), then Cat, dog or other | 7/10 (not qualified), then 10/10 | 2 of 2 (1.3 s, 1.3 s), 8 CKB | 36/36 |
+| Site, sums | gemma3:4b, one-word answer | Simple sums (given) | 9/10 | 2 of 2 (1.3 s, 1.3 s), 8 CKB | 34/36 |
+| API, sums | gemma3:4b, reasons first | Simple sums (given) | 10/10 | 2 of 2 (0.8 s, 1.1 s), 6.4 CKB | 28/28 |
+| Site, sums | gemma3:4b, reasons first | Simple sums (given) | 10/10 | 2 of 2 (1.3 s, 1.3 s), 8 CKB | 36/36 |
+| API | qwen3.5:2b | Cat, dog or other at 0.5 CKB, 1 item left | 10/10 | 1 (0.8 s), then no work left: the script stopped | 1/1 |
+| API, switching | qwen3.5:2b | Simple sums, then the other Simple sums when the first ran out | 10/10, 10/10 | 3 of 3 (1.1 s, 1.1 s, 1.3 s), 8.4 CKB | 36/36 |
+| Site, switching | qwen3.5:2b | Simple sums, then Product review sentiment | 10/10, 10/10 | 3 of 3 (1.3 s each), 9.6 CKB | 6/6 sums, 29/36 reviews |
+
+- **Every batch that passed was paid over Fiber,** in 0.8–1.3 s, through both ways in. In the four runs whose report compared them, no answer
+  the server stored differed from the model's (the site runs press the labeler's keyboard shortcuts); in the first two,
+  the server's qualification scores matched the model's own count.
+- **Asked for a one-word answer, gemma3:4b said 3 + 2 = 6 and 4 + 4 = 4** (72/75 sums). Asked to reason in one short
+  field first, 75/75. Both scripts now ask for the reasoning first.
+- **The first API run picked by pay per item** and stopped when its project had one item left. The model now sees what
+  each project can pay in total, and the scripts go back to the list and pick again when a project has no work left.
+- **The review labels it missed are the ambiguous ones** ("Colour is a bit darker than in the photos": the authors say
+  neutral, the model negative); it passed every check item there.
+- **What this means for TaskFiber:** the checks measure accuracy, not whether a worker is a person. A model that labels
+  well is paid like a person who does.
+
+### The node's wallet and "Open channel" (2026-12-07, local, CKB testnet)
+
+Why: a project on the hosted app stayed "Waiting for funding" overnight. The hosted database showed no
+requester grant and no channel request for it, only one funding invoice made at 02:30 UTC and expired unpaid an hour
+later: the page had offered "Show invoice" while the node was locked, and nothing showed the node's address, balance or
+channels (LESSONS P16). Now "Your Fiber node" shows them, with "Open channel" from the node's own CKB, and sits beside
+"Fund the project" while a project waits for funding.
+
+| Run | Browser | Result |
+| --- | --- | --- |
+| `own-channel-flow.mjs` | Chrome | 232 CKB to the address read from the page, on chain in 32 s; 150 CKB channel ready 29 s after "Open channel"; funded over it 4.5 s later with no grant (`/api/node/setup` grant `null`); refund paid 7 s after close |
+| `own-channel-flow.mjs` | iPhone profile (WebKit) | The same: channel ready 75 s after "Open channel", funded 5 s later, refunded; no element wider than the 390 px screen, with the form open and with the channel listed |
+| `browser-requester-flow.mjs --topup 5` | Chrome | The grant path still works with the node panel beside the funding panel: funded in 109 s, topped up, refunded |
+| `browser-worker-flow.mjs` | Chrome | The worker page shows the wallet; qualified, payout channel ready, batch paid 1.3 s after submit |
+| fnn node through the API (one-off script) | none | `POST /api/node/channel` with an own ref and `shareCkb: 200`, `accept_channel` on the node: ready in 56 s, the node can send 100 CKB |
+
+Unit: 9 new tests (the share rules; the own channel with no grant, its share kept when asked again, funding over it, the
+refusals and the 3-channel limit; the setup plan without a grant). 173 in all.
+
+**Independent review** (a second read of the change, 2026-12-07). Each finding fixed was first reproduced by a
+test that failed:
+
+| Finding | Test, before → after |
+| --- | --- |
+| Requests sent together each counted no channels yet, so the limit of 3 did not hold: 8 at once opened 8 channels | `keeps the limit of 3 when many requests arrive at once`: 8 fulfilled → 3 |
+| The engine could link a ready channel to another request whose own channel still waited for its accept, then mark the right request aborted | `links each request to its own channel, not to another request's`: the second request was left unlinked → linked |
+| In the browser, any error stopped an "Open channel" run, a server hiccup too | `ownRequestEnds`: refusals (4xx) stop it; 5xx, 429 and network errors let it go on |
+| The form unlocked when a run reported an error but kept going, so a second run could start beside it | Fixed by holding the form locked until the run ends. The reruns below pass with it; none forced a server error during a run |
+| The suggested share was rounded before the reserve was added | One-line fix |
+
+Left as known gaps, in docs/ARCHITECTURE.md: node ids are not proven at registration, the accepted share is not checked
+against the asked one, and nothing caps the platform's CKB in own channels. Unit: 176 in all.
+
+Reruns after the fixes (new build, local testnet):
+
+| Run | Browser | Result |
+| --- | --- | --- |
+| `own-channel-flow.mjs` | Chrome | 232 CKB on chain in 32 s; channel ready 90 s after "Open channel"; funded 4 s later with no grant; refunded 7 s after close |
+| `own-channel-flow.mjs` | iPhone profile (WebKit) | 232 CKB on chain in 26 s; channel ready 101 s after "Open channel"; funded 9 s later; refunded 8 s after close |
+
 ## Edge cases
 
 | Case | How it was tested | Result |

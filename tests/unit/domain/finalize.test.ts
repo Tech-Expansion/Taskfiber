@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS as S } from "~/server/domain/config";
-import { confidenceOf, decideItem, type Vote } from "~/server/domain/finalize";
+import { confidenceOf, decideItem, settleAtClose, type Vote } from "~/server/domain/finalize";
 
 const high = (workerId: string, value: string, weight = 0.95): Vote => ({ workerId, value, tier: "high", weight });
 const medium = (workerId: string, value: string, weight = 0.85): Vote => ({ workerId, value, tier: "medium", weight });
@@ -112,5 +112,23 @@ describe("confidence", () => {
 
   it("is 0 without winners", () => {
     expect(confidenceOf([], [])).toBe(0);
+  });
+});
+
+describe("settling an item when its project closes", () => {
+  it("leaves an item without labels alone", () => {
+    expect(settleAtClose([])).toBeNull();
+  });
+
+  it("delivers a lone label marked unconfirmed, with its worker's accuracy as confidence", () => {
+    expect(settleAtClose([medium("w1", "cat", 0.83)])).toEqual({ status: "final", finalLabel: "cat", agreement: "1 label, unconfirmed", confidence: 0.83 });
+  });
+
+  it("delivers a lone high-trust label that was waiting for its audit the same way", () => {
+    expect(settleAtClose([high("w1", "dog")])).toEqual({ status: "final", finalLabel: "dog", agreement: "1 label, unconfirmed", confidence: 0.95 });
+  });
+
+  it("sends two labels that disagree to the requester", () => {
+    expect(settleAtClose([high("w1", "cat"), medium("w2", "dog")])).toEqual({ status: "needs_review", agreement: "needs review" });
   });
 });

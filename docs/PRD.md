@@ -80,6 +80,9 @@ This is implemented exactly as the brief gives it. Every threshold lives in one 
    - The 2nd label agrees: the item is final. It disagrees: the item goes back to the queue for a 3rd worker, and the
      final label is the trust-weighted majority.
    - All three labels differ: the item is marked "needs requester review". An item never gets more than 3 labels.
+   - **The project closes** before an item gets the worker it waits for: the item is delivered with the labels it has,
+     so the requester receives every label they paid for. One label: "1 label, unconfirmed", with that worker's
+     accuracy as the confidence. Two that disagree: "needs requester review".
    - **Audit disagreements lower the first worker's trust score.** When an audit label differs from the first label,
      the first worker gets one miss in their rolling window, the same weight as a wrong gold answer. This is our
      reading of the rule; the weight is configurable.
@@ -87,7 +90,8 @@ This is implemented exactly as the brief gives it. Every threshold lives in one 
    and tiebreak labels as well. Pay depends on gold performance only, never on agreement with the majority.
 7. **Delivered result per item.**
    - `final_label`;
-   - `agreement`, one of "1 high-trust", "2/2", "2/3 tiebreak", "needs review";
+   - `agreement`, one of "1 high-trust", "2/2", "2/3 tiebreak", "requester review", "1 label, unconfirmed",
+     "needs review";
    - `confidence`: the trust weight behind the final label divided by the total weight of the item's labels;
    - an optional "full" export that adds the anonymized raw answers.
 

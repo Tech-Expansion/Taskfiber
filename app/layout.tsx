@@ -4,6 +4,7 @@ import { Audiowide, Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import { AccountProvider } from "~/components/app/account-provider";
+import { AppHeader } from "~/components/app/app-header";
 import { NodeProvider } from "~/components/node/node-provider";
 import { SceneBackground } from "~/components/scene/scene-background";
 import "./globals.css";
@@ -42,9 +43,13 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} ${digits.variable} font-sans antialiased overflow-x-clip`}>
         <SceneBackground />
         {/* The browser Fiber node lives here, above every page, so it keeps running wherever the visitor goes on the
-            site (the landing page and the operator page included); only a reload or leaving the site stops it. */}
+            site (the landing page and the operator page included); only a reload or leaving the site stops it. The
+            one header is here too, so it is the same on every page. */}
         <AccountProvider>
-          <NodeProvider>{children}</NodeProvider>
+          <NodeProvider>
+            <AppHeader />
+            {children}
+          </NodeProvider>
         </AccountProvider>
         <Toaster
           theme="dark"

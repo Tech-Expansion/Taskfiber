@@ -2,7 +2,7 @@
 /**
  * Smoke test of the real browser Fiber node: opens /work in the browser BROWSER names (scripts/e2e/browsers.mjs; default the system's Chrome),
  * starts a session, creates the node's key, starts fiber-js, and waits until the node is connected to the platform's
- * fnn over WebSocket and registered. Needs `npm run dev` and the spike nodes running.
+ * fnn over WebSocket and registered. Needs `npm run dev` and the local nodes running.
  *
  *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/browser-node-smoke.mjs [baseUrl] [--headed]
  */

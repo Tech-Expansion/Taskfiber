@@ -329,6 +329,53 @@ describe("end-to-end flow with the fake Fiber node", () => {
     resolveReview(w.ctx, requester.id, item!.itemId, "dog");
     expect(releasedResults(w.ctx, project.id)[0]).toMatchObject({ state: "final", finalLabel: "dog", agreement: "requester review" });
   });
+
+  it("delivers paid labels still waiting for a second worker when the project closes", async () => {
+    const w = world(17);
+    const { requester, project } = requesterWithProject(w, { gold: 40, real: 40 });
+    await fund(w, requester.id, project.id);
+    const { account: worker, nodeId } = await connectedWorker(w, "Mia");
+    // 8/10: medium trust, so each of the worker's labels waits for a second worker, who never comes.
+    qualify(w, worker.id, project.id, 2);
+    const b = requestBatch(w.ctx, worker.id, project.id);
+    submitBatch(w.ctx, worker.id, b.id, answer(w, b));
+    await payAll(w, worker.id, nodeId);
+    expect(releasedResults(w.ctx, project.id)).toHaveLength(0);
+
+    closeProject(w.ctx, requester.id, project.id);
+    closeProjects(w.ctx);
+    const rows = releasedResults(w.ctx, project.id);
+    expect(rows).toHaveLength(18);
+    // 10/12 checks right: the worker's accuracy is the confidence.
+    expect(rows.every((r) => r.state === "final" && r.finalLabel === "A" && r.agreement === "1 label, unconfirmed" && r.confidence === 0.8333)).toBe(true);
+    // Items nobody labelled have nothing to deliver.
+    expect(dashboard(w.ctx, project.id).counts.open).toBe(22);
+  });
+
+  it("sends two labels that disagree to the requester's review when the project closes", async () => {
+    const w = world(18);
+    const { requester, project } = requesterWithProject(w, { gold: 40, real: 40 });
+    await fund(w, requester.id, project.id);
+    // Two medium workers: the second gets the first one's 18 items and disagrees on items 0–3.
+    const plan = [
+      { wk: await connectedWorker(w, "Noa"), real: () => "A" },
+      { wk: await connectedWorker(w, "Ola"), real: (i: number) => (i < 4 ? "B" : "A") },
+    ];
+    for (const { wk, real } of plan) {
+      qualify(w, wk.account.id, project.id, 2);
+      const b = requestBatch(w.ctx, wk.account.id, project.id);
+      submitBatch(w.ctx, wk.account.id, b.id, answer(w, b, { real }));
+      await payAll(w, wk.account.id, wk.nodeId);
+    }
+    expect(releasedResults(w.ctx, project.id)).toHaveLength(14);
+
+    closeProject(w.ctx, requester.id, project.id);
+    closeProjects(w.ctx);
+    const review = reviewQueue(w.ctx, project.id);
+    expect(review.map((r) => Number((r.payload as { prompt: string }).prompt.split(" ")[1]))).toEqual([0, 1, 2, 3]);
+    expect(review.every((r) => r.agreement === "needs review" && r.labels!.length === 2)).toBe(true);
+    expect(releasedResults(w.ctx, project.id)).toHaveLength(18);
+  });
 });
 
 describe("node setup with the fake chain and node", () => {

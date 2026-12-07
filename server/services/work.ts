@@ -2,7 +2,7 @@ import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
 import { composeBatch, pickQualificationItems, shuffle, type Slot } from "../domain/assign";
 import type { QcSettings } from "../domain/config";
-import { decideItem, type Vote } from "../domain/finalize";
+import { decideItem, settleAtClose, type ItemState, type Vote } from "../domain/finalize";
 import { affordableItems, feeOf, labelsCost } from "../domain/money";
 import { auditMissChecks, evaluateBatch, rollingAccuracy, scoreQualification, trustTier, type BatchFailure, type TrustCheck, type TrustTier } from "../domain/qc";
 import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound } from "../util";
@@ -446,15 +446,41 @@ export function submitBatch(ctx: AppContext, accountId: string, batchId: string,
 export function applyFinalization(ctx: AppContext, project: Project, itemId: string): void {
   const item = one<{ audited: number | null }>(ctx.db, "SELECT audited FROM items WHERE id = ?", itemId);
   if (!item) throw notFound("Item");
-  const votes = all<{ account_id: string; value: string; tier: TrustTier; weight: number }>(
+  const stored = item.audited === null ? undefined : item.audited === 1;
+  const d = decideItem(votesOf(ctx, itemId), stored, project.settings, () => ctx.random() < project.settings.auditRate);
+  storeItemState(ctx, project.id, itemId, d.state, d.audited === undefined ? null : d.audited ? 1 : 0);
+  if (d.auditMissFor) applyAuditMiss(ctx, project, d.auditMissFor, itemId);
+}
+
+/**
+ * A closing project with no open batch gets no more labels, so each real item still waiting for a worker is settled
+ * from the labels it has (finalize.ts, settleAtClose): the requester receives every label they paid for. Returns how
+ * many items were settled; running it again settles none.
+ */
+export function settleWaitingItems(ctx: AppContext, projectId: string): number {
+  const waiting = all<{ id: string; audited: number | null }>(
+    ctx.db,
+    "SELECT i.id, i.audited FROM items i WHERE i.project_id = ? AND i.is_gold = 0 AND i.state = 'open' AND EXISTS (SELECT 1 FROM labels l WHERE l.item_id = i.id AND l.valid = 1)",
+    projectId,
+  );
+  for (const item of waiting) {
+    const state = settleAtClose(votesOf(ctx, item.id));
+    if (state) storeItemState(ctx, projectId, item.id, state, item.audited);
+  }
+  if (waiting.length > 0) logEvent(ctx, "info", "items.settled", { projectId, data: { settled: waiting.length } });
+  return waiting.length;
+}
+
+/** The item's valid labels (from batches that passed), oldest first, as finalization sees them. */
+function votesOf(ctx: AppContext, itemId: string): Vote[] {
+  return all<{ account_id: string; value: string; tier: TrustTier; weight: number }>(
     ctx.db,
     "SELECT account_id, value, tier, weight FROM labels WHERE item_id = ? AND valid = 1 ORDER BY rowid",
     itemId,
   ).map<Vote>((v) => ({ workerId: v.account_id, value: v.value, tier: v.tier === "high" ? "high" : "medium", weight: v.weight }));
-  const stored = item.audited === null ? undefined : item.audited === 1;
-  const d = decideItem(votes, stored, project.settings, () => ctx.random() < project.settings.auditRate);
-  const audited = d.audited === undefined ? null : d.audited ? 1 : 0;
-  const s = d.state;
+}
+
+function storeItemState(ctx: AppContext, projectId: string, itemId: string, s: ItemState, audited: number | null): void {
   if (s.status === "open") {
     run(ctx.db, "UPDATE items SET state = 'open', next_slot = ?, labels_needed = ?, audited = ? WHERE id = ?", s.slot, s.labelsNeeded, audited, itemId);
   } else if (s.status === "final") {
@@ -470,9 +496,8 @@ export function applyFinalization(ctx: AppContext, project: Project, itemId: str
     );
   } else {
     run(ctx.db, "UPDATE items SET state = 'needs_review', next_slot = NULL, labels_needed = 0, audited = ?, agreement = 'needs review', finalized_at = ? WHERE id = ?", audited, ctx.now(), itemId);
-    logEvent(ctx, "info", "item.needs_review", { projectId: project.id, ref: itemId });
+    logEvent(ctx, "info", "item.needs_review", { projectId, ref: itemId });
   }
-  if (d.auditMissFor) applyAuditMiss(ctx, project, d.auditMissFor, itemId);
 }
 
 /** An audit disagreement lowers the first worker's trust (PRD step 5) and can block them. */

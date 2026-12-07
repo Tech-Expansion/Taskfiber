@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Input, Panel, Stat, usePoll } from "~/components/app/kit";
@@ -35,11 +34,8 @@ export default function AdminPage() {
   );
   return (
     <div className="relative min-h-screen">
-      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-[calc(2rem+env(safe-area-inset-top))] md:px-8">
-        <div className="flex items-baseline justify-between">
-          <Link href="/" className="inline-flex min-h-11 items-center font-display text-xl">TASKFIBER</Link>
-          <Eyebrow>Operator view</Eyebrow>
-        </div>
+      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-8 md:px-8">
+        <Eyebrow>Operator view</Eyebrow>
         {!authed && !data ? <Login onDone={() => { setAuthed(true); reload(); }} /> : data ? <Overview data={data} /> : <p className="mt-16 text-xs text-muted-foreground">{error ?? "Loading…"}</p>}
       </div>
     </div>

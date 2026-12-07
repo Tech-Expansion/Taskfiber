@@ -1,12 +1,12 @@
 #!/usr/bin/env tsx
 /**
  * Edge case on CKB testnet: the payee goes offline between making its invoice and being paid.
- * 1. A careful bot (already qualified on an active project) submits a batch; its node (the spike worker fnn) makes the
+ * 1. A careful bot (already qualified on an active project) submits a batch; its node (the local worker fnn) makes the
  *    payout invoice.
  * 2. The worker node is stopped, then the invoice is attached: the engine must wait ("the payee's node is offline")
  *    without burning retries or paying anything.
  * 3. The worker node is started again: the engine must pay the payout by itself.
- * Needs the app running (its engine pays) and the spike nodes.
+ * Needs the app running (its engine pays) and the local nodes.
  *
  *   npx tsx scripts/e2e/edge-offline-payee.ts
  */
@@ -24,7 +24,7 @@ process.env.TASKFIBER_QUIET_LOGS ??= "1";
 
 /** stdio "ignore": a started fnn would otherwise inherit the pipe and keep this call waiting. */
 const nodes = (cmd: "start" | "stop") => {
-  execFileSync("powershell", ["-NoProfile", "-File", "spikes/nodes.ps1", cmd, "worker"], { stdio: "ignore" });
+  execFileSync(process.execPath, ["scripts/local-nodes.mjs", cmd, "worker"], { stdio: "ignore" });
   return `worker node: ${cmd}`;
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

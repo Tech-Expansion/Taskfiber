@@ -14,43 +14,6 @@ import { cn } from "~/lib/utils";
  * template's 3D scene (root layout).
  */
 
-const SECTIONS = [
-  { id: "flow", label: "How it works" },
-  { id: "rules", label: "Rules" },
-  { id: "live", label: "Live" },
-  { id: "principles", label: "Why Fiber" },
-];
-
-function TopNav() {
-  return (
-    // pt: below the status bar of a phone with a notch (viewport-fit=cover).
-    <nav className="relative z-10 flex items-center gap-6 px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] md:px-16 md:py-8">
-      <Link href="/" className="inline-flex min-h-11 items-center font-display text-lg text-white">
-        TASKFIBER
-      </Link>
-      <ul className="ml-auto flex items-center gap-3 text-white md:ml-10 md:gap-12">
-        {SECTIONS.map((s) => (
-          <li key={s.id} className="hidden lg:block">
-            <a href={`#${s.id}`} className={cn(navLinkClass, "inline-flex min-h-11 items-center text-sm")}>
-              {s.label}
-            </a>
-          </li>
-        ))}
-        <li>
-          <Link href="/work" className={cn(navLinkClass, "inline-flex min-h-11 min-w-11 items-center justify-center text-sm")}>
-            Work
-          </Link>
-        </li>
-        <li>
-          <Link href="/requester" className={cn(navLinkClass, "inline-flex min-h-11 min-w-11 items-center justify-center text-sm")}>
-            Request
-          </Link>
-        </li>
-      </ul>
-    </nav>
-  );
-}
-
 const STEPS = [
   { title: "Fund once", note: "The requester pays the budget estimate to TaskFiber over Fiber. Unspent budget is refunded over Fiber at the end." },
   { title: "Qualify", note: "A worker answers 10 items with known answers in the browser. 8 right unlocks paid work; their own Fiber node runs in the tab." },
@@ -79,8 +42,8 @@ function useStep(): [number, (n: number) => void] {
 function Hero() {
   const [step, pick] = useStep();
   return (
-    <section id="hero" className="relative flex min-h-screen flex-col supports-[min-height:100dvh]:min-h-dvh">
-      <TopNav />
+    // The site header (4rem) sits above: the hero fills the rest of the first screen.
+    <section id="hero" className="relative flex min-h-[calc(100vh-4rem)] flex-col supports-[min-height:100dvh]:min-h-[calc(100dvh-4rem)]">
       <div className="relative z-10 grid flex-1 items-center gap-10 px-6 pb-24 pt-6 md:px-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pt-0">
         <div className="max-w-3xl">
           <p className="mb-4 font-display text-sm uppercase tracking-wider text-red-200/90">AI data work, paid over Fiber:</p>
@@ -92,10 +55,11 @@ function Hero() {
             Released after payment.
           </h1>
           <p className="mb-10 max-w-xl text-base leading-relaxed text-white/90">
-            A microtask marketplace for AI data work. Workers anywhere are paid in seconds after each batch of 20 passes hidden
-            quality checks. Requesters see a result only once its worker has been paid.
+            A microtask marketplace for AI data work: rating chatbot answers, labelling images, classifying text. Workers anywhere
+            are paid in seconds after each batch of 20 passes hidden quality checks. Requesters see a result only once its worker
+            has been paid.
           </p>
-          <div className="mb-12 flex flex-wrap gap-4">
+          <div className="mb-5 flex flex-wrap gap-4">
             <BtnLink href="/work" tone="primary" size="lg">
               Start working
             </BtnLink>
@@ -103,6 +67,12 @@ function Hero() {
               Post a project
             </BtnLink>
           </div>
+          <p className="mb-10 text-sm text-white/75">
+            Have a model or a pipeline?{" "}
+            <Link href="/developers" className="inline-flex min-h-11 items-center text-white underline decoration-white/40 underline-offset-4 hover:text-red-300">
+              Send items from code with the API
+            </Link>
+          </p>
           <div className="flex items-center gap-2">
             {/* 44 px buttons around 10 px dots: easy to tap, the same look. */}
             <div className="-ml-[17px] flex" role="group" aria-label="How a batch is paid">
@@ -137,7 +107,7 @@ function Hero() {
 
 function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="relative mx-auto max-w-7xl scroll-mt-8 px-6 py-24 md:px-16">
+    <section id={id} className="relative mx-auto max-w-7xl scroll-mt-20 px-6 py-24 md:px-16">
       <p className="mb-3 font-display text-sm uppercase tracking-wider text-red-200/90">{eyebrow}</p>
       <h2 className="mb-12 font-display text-[clamp(1.6rem,3.6vw,2.75rem)] uppercase leading-[1.12] text-white">{title}</h2>
       {children}
@@ -157,6 +127,11 @@ function Flow() {
           </li>
         ))}
       </ol>
+      <p className="mt-10 max-w-2xl text-sm leading-relaxed text-white/80">
+        Three kinds of task: compare two AI answers, label an image, classify a text. Send your model&apos;s guess with each item and
+        workers confirm or correct it; the hidden checks carry deliberately wrong guesses, so a worker who accepts every guess is
+        caught.
+      </p>
     </Section>
   );
 }

@@ -17,6 +17,7 @@ Trinh, Minh Le Dinh, Trung Pham). **CKB testnet.**
 | Developers | https://taskfiber.texlabs.org/developers: API keys, webhooks and the reference for requesters who work from code ([docs/API.md](../docs/API.md)). |
 | Video | _link_ |
 | Code | https://github.com/Tech-Expansion/Taskfiber (private; access given to the judges) |
+| Run it locally | `npm install`, `node scripts/local-nodes.mjs up` (three fnn nodes on CKB testnet, 3 to 6 minutes), `npm run dev`: [README, "Run it locally"](../README.md#run-it-locally) |
 
 ## The problem
 
@@ -137,7 +138,8 @@ flowchart LR
 ## Roadmap
 
 - Mainnet with a stable asset.
-- LSP or Claim Cell onboarding.
+- Hosted LSP (first cut in the Fiber v0.11.0 release candidates): a worker stays reachable while the tab or phone
+  sleeps, with keys and funds still on the worker's side. Claim Cell onboarding as another path.
 - Hold-invoice tranches, so the escrow becomes trust-minimized.
 - More task types (transcription and translation checks, bounding boxes).
 - Worker cash-out to local currency through ecosystem partners (Twine, Dular).

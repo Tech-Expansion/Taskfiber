@@ -1,6 +1,7 @@
 import type { AppContext } from "../context";
 import { all, one, run } from "../db/db";
-import { SHANNONS_PER_CKB } from "../domain/money";
+import { formatCkb, SHANNONS_PER_CKB } from "../domain/money";
+import { CHANGE_AND_FEE_CKB, MAX_OWN_CHANNELS, MIN_OWN_SHARE_CKB, shareProblem } from "../domain/own-channel";
 import type { PlatformChannel } from "../payments/port";
 import { AppError, conflict, logEvent, newId } from "../util";
 import { nodeOf, type NodeRecord } from "./accounts";
@@ -13,16 +14,26 @@ import { budgetEstimate, requireOwner } from "./projects";
  * 2. a private channel the platform opens to the node (open_channel), which the node accepts with its share
  *    (accept_channel, CKBolt hub-accept.ts on the browser side).
  * Workers get theirs after passing a qualification test; requesters per project, sized to the budget.
+ *
+ * A visitor may also ask for a channel paid with the node's own CKB (the node panel's "Open channel", ref "own:<id>"):
+ * no grant, the share the visitor chose. The platform still opens it: its node never auto-accepts channels from
+ * strangers (deploy/compose.yaml).
  */
 
 export type Purpose = "worker" | "requester";
 
 /** A funding transaction's change cell needs at least 61 CKB (spike S1), plus a margin for the fee. */
-export const CHANGE_CELL_AND_FEE = 62n * SHANNONS_PER_CKB;
+export const CHANGE_CELL_AND_FEE = BigInt(CHANGE_AND_FEE_CKB) * SHANNONS_PER_CKB;
 /** A requester's share: the budget plus the channel reserve (about 100 CKB, never spendable) plus 5 CKB of margin. */
 export const REQUESTER_SHARE_EXTRA = 105n * SHANNONS_PER_CKB;
 
 const ckb = (n: number): bigint => BigInt(Math.round(n)) * SHANNONS_PER_CKB;
+
+/** Prefix of a channel paid with the node's own CKB: "own:<id>", the id made by the browser for each request. */
+export const OWN_REF = "own:";
+const OWN_REF_PATTERN = /^own:[a-z0-9]{6,32}$/;
+export const isOwnRef = (ref: string): boolean => OWN_REF_PATTERN.test(ref);
+export { MAX_OWN_CHANNELS, MIN_OWN_SHARE_CKB };
 
 export interface GrantView {
   id: string;
@@ -45,6 +56,8 @@ export interface ChannelView {
 export interface SetupView {
   node: NodeRecord | null;
   connected: boolean;
+  /** False for a channel paid with the node's own CKB: the node opens it without a grant. */
+  grantNeeded: boolean;
   grant: GrantView | null;
   channel: ChannelView;
   platform: { nodeId: string; dialAddrs: string[] };
@@ -87,7 +100,8 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
   const platform = { nodeId: info.nodeId, dialAddrs: ctx.env.platformDialAddrs };
   const node = nodeOf(ctx, accountId);
   const none: ChannelView = { status: "none", channelId: null, platformCanSend: 0n, nodeCanSend: 0n, temporaryChannelId: null };
-  if (!node) return { node, connected: false, grant: null, channel: none, platform };
+  const own = purpose === "requester" && isOwnRef(ref);
+  if (!node) return { node, connected: false, grantNeeded: !own, grant: null, channel: none, platform };
   const [connected, channels] = await Promise.all([ctx.payments.isConnected(node.nodeId), ctx.payments.channels(node.nodeId)]);
   const { platformCanSend, nodeCanSend, ready } = liquidity(channels);
   const pending = one<{ temporary_channel_id: string; created_at: number }>(
@@ -99,16 +113,24 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
   );
   const opening = channels.some((c) => c.status === "opening");
   // A worker needs any ready channel (the platform pays into it). A requester needs one that can pay this ref's amount:
-  // after the first funding its channel holds little more than its reserve, so a top-up needs a new channel.
-  const enough = purpose === "worker" ? ready.length > 0 : ready.length > 0 && nodeCanSend >= sharesFor(ctx, accountId, purpose, ref).peerShare - REQUESTER_SHARE_EXTRA;
+  // after the first funding its channel holds little more than its reserve, so a top-up needs a new channel. An own
+  // channel is ready when the very channel opened for its ref is.
+  const ownReady = own
+    ? one<{ channel_id: string }>(ctx.db, "SELECT channel_id FROM channel_opens WHERE node_id = ? AND ref = ? AND status = 'ready'", node.nodeId, ref)
+    : null;
+  const enough = own
+    ? !!ownReady && ready.some((c) => c.channelId === ownReady.channel_id)
+    : purpose === "worker"
+      ? ready.length > 0
+      : ready.length > 0 && nodeCanSend >= sharesFor(ctx, accountId, purpose, ref).peerShare - REQUESTER_SHARE_EXTRA;
   const channel: ChannelView = enough
-    ? { status: "ready", channelId: ready[0]!.channelId, platformCanSend, nodeCanSend, temporaryChannelId: null }
+    ? { status: "ready", channelId: ownReady?.channel_id ?? ready[0]!.channelId, platformCanSend, nodeCanSend, temporaryChannelId: null }
     : pending
       ? { status: opening ? "opening" : "requested", channelId: null, platformCanSend, nodeCanSend, temporaryChannelId: pending.temporary_channel_id }
-      : opening
+      : opening && !own
         ? { ...none, status: "opening" }
-        : none;
-  return { node, connected, grant: grantRow(ctx, node.nodeId, purpose, ref), channel, platform };
+        : { ...none, platformCanSend, nodeCanSend };
+  return { node, connected, grantNeeded: !own, grant: own ? null : grantRow(ctx, node.nodeId, purpose, ref), channel, platform };
 }
 
 /** Prefix of a requester ref for a top-up: "topup:<fundingId>". The first funding's ref is the project id. */
@@ -143,6 +165,8 @@ export function sharesFor(ctx: AppContext, accountId: string, purpose: Purpose, 
 }
 
 function assertEligible(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): void {
+  // Any account with a node may open a channel from its own CKB; the per-node limit is in requestChannel.
+  if (purpose === "requester" && isOwnRef(ref)) return;
   if (purpose === "worker") {
     const passed = one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM worker_projects WHERE account_id = ? AND status IN ('active', 'blocked')", accountId)!.n;
     if (passed === 0) throw new AppError(409, "not_qualified", "Pass a qualification test first: the payout channel is set up for qualified workers.");
@@ -158,6 +182,7 @@ function assertEligible(ctx: AppContext, accountId: string, purpose: Purpose, re
  * fund a new share, it may get another, up to MAX_GRANTS_PER_REF in all.
  */
 export async function requestGrant(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): Promise<GrantView> {
+  if (isOwnRef(ref)) throw conflict("no_grant", "A channel paid with your node's own CKB needs no grant.");
   assertEligible(ctx, accountId, purpose, ref);
   const node = nodeOf(ctx, accountId);
   if (!node?.address) throw new AppError(409, "no_node", "Start your Fiber node in this browser first.");
@@ -202,42 +227,100 @@ export async function requestGrant(ctx: AppContext, accountId: string, purpose: 
 /** How long the platform waits for a node to accept its channel before giving up on it (CKBolt uses 10 minutes). */
 export const ACCEPT_TIMEOUT_MS = 10 * 60_000;
 
+/** The shares of a channel from the node's own CKB: the visitor's chosen share, and the platform's usual requester share. */
+function ownShares(ctx: AppContext, shareCkb: number | undefined): { peerShare: bigint; platformShare: bigint } {
+  if (shareCkb === undefined) throw new AppError(400, "bad_request", "Say how much CKB your node puts into the channel (shareCkb).");
+  if (!Number.isInteger(shareCkb)) throw new AppError(400, "bad_request", "The share is a whole CKB amount.");
+  const problem = shareProblem(shareCkb, null);
+  if (problem) throw new AppError(400, "bad_request", problem);
+  return { peerShare: BigInt(shareCkb) * SHANNONS_PER_CKB, platformShare: ckb(ctx.env.requesterChannelCkb) };
+}
+
 /**
  * Opens the platform's channel to the node: the node must be connected and, for a browser node, hold its share plus a
  * change cell on chain. Answers the temporary channel id the node then accepts with `peerShare`. A request still waiting
- * for its accept is answered again instead of opening a second channel.
+ * for its accept is answered again, with the share it was made with, instead of opening a second channel. A channel from
+ * the node's own CKB (ref "own:<id>") takes the share the visitor chose (`shareCkb`).
  */
 export async function requestChannel(
   ctx: AppContext,
   accountId: string,
   purpose: Purpose,
   ref: string,
+  opts: { shareCkb?: number } = {},
 ): Promise<{ temporaryChannelId: string; peerShare: bigint }> {
   assertEligible(ctx, accountId, purpose, ref);
+  const own = purpose === "requester" && isOwnRef(ref);
   const node = nodeOf(ctx, accountId);
   if (!node) throw new AppError(409, "no_node", "Start your Fiber node first.");
-  const { peerShare, platformShare } = sharesFor(ctx, accountId, purpose, ref);
-  const waiting = one<{ temporary_channel_id: string }>(
+  return oneAtATime(node.nodeId, () => openFor(ctx, accountId, node, purpose, ref, own, opts));
+}
+
+/**
+ * Channel requests for one node run one at a time: the checks (the limit, a channel already there) read the database
+ * and the node, and the row is written only after the platform's open_channel, so a burst of requests would otherwise
+ * all pass the checks. Found by the independent review (2026-12-07). In-process, as the app runs as one process; on
+ * globalThis, because Next.js may load this module more than once.
+ */
+function oneAtATime<T>(nodeId: string, fn: () => Promise<T>): Promise<T> {
+  const locks = ((globalThis as { [CHANNEL_LOCKS]?: Map<string, Promise<unknown>> })[CHANNEL_LOCKS] ??= new Map());
+  const run = (locks.get(nodeId) ?? Promise.resolve()).then(fn);
+  const tail = run.catch(() => undefined);
+  locks.set(nodeId, tail);
+  void tail.then(() => {
+    if (locks.get(nodeId) === tail) locks.delete(nodeId);
+  });
+  return run;
+}
+const CHANNEL_LOCKS = Symbol.for("taskfiber.channelRequests");
+
+async function openFor(
+  ctx: AppContext,
+  accountId: string,
+  node: NodeRecord,
+  purpose: Purpose,
+  ref: string,
+  own: boolean,
+  opts: { shareCkb?: number },
+): Promise<{ temporaryChannelId: string; peerShare: bigint }> {
+  const waiting = one<{ temporary_channel_id: string; peer_amount: string }>(
     ctx.db,
-    "SELECT temporary_channel_id FROM channel_opens WHERE node_id = ? AND purpose = ? AND ref = ? AND status = 'requested' AND created_at > ?",
+    "SELECT temporary_channel_id, peer_amount FROM channel_opens WHERE node_id = ? AND purpose = ? AND ref = ? AND status = 'requested' AND created_at > ?",
     node.nodeId,
     purpose,
     ref,
     ctx.now() - ACCEPT_TIMEOUT_MS,
   );
-  if (waiting) return { temporaryChannelId: waiting.temporary_channel_id, peerShare };
+  if (waiting) return { temporaryChannelId: waiting.temporary_channel_id, peerShare: BigInt(waiting.peer_amount) };
+  const { peerShare, platformShare } = own ? ownShares(ctx, opts.shareCkb) : sharesFor(ctx, accountId, purpose, ref);
 
   const channels = await ctx.payments.channels(node.nodeId);
   const { platformCanSend, nodeCanSend } = liquidity(channels);
-  // The node's share less its reserve is what it can pay: enough to fund the budget means the channel is there already.
-  const enough = purpose === "worker" ? platformCanSend > 0n : nodeCanSend > 0n && nodeCanSend >= peerShare - REQUESTER_SHARE_EXTRA;
-  if (enough) throw conflict("channel_exists", "Your node already has a ready channel with TaskFiber.");
+  if (own) {
+    // Open or opening own channels of this node: requested ones, and ready ones whose channel is still listed.
+    const live = all<{ status: string; channel_id: string | null }>(
+      ctx.db,
+      "SELECT status, channel_id FROM channel_opens WHERE node_id = ? AND ref LIKE 'own:%' AND status IN ('requested', 'ready')",
+      node.nodeId,
+    ).filter((r) => r.status === "requested" || channels.some((c) => c.channelId === r.channel_id));
+    if (live.length >= MAX_OWN_CHANNELS) {
+      throw conflict("own_channel_limit", `A node may have at most ${MAX_OWN_CHANNELS} channels from its own CKB with TaskFiber at a time. Close one first (Cash out).`);
+    }
+  } else {
+    // The node's share less its reserve is what it can pay: enough to fund the budget means the channel is there already.
+    const enough = purpose === "worker" ? platformCanSend > 0n : nodeCanSend > 0n && nodeCanSend >= peerShare - REQUESTER_SHARE_EXTRA;
+    if (enough) throw conflict("channel_exists", "Your node already has a ready channel with TaskFiber.");
+  }
   if (channels.some((c) => c.status === "opening" && !c.awaitingAccept)) throw conflict("channel_opening", "A channel with TaskFiber is already being opened.");
   if (!(await ctx.payments.isConnected(node.nodeId))) throw new AppError(409, "not_connected", "Your node is not connected to TaskFiber's node yet.");
   if (node.kind === "browser" && node.address) {
     const balance = await ctx.chain.balanceOf(node.address);
     if (balance < peerShare + CHANGE_CELL_AND_FEE) {
-      throw new AppError(409, "fund_first", `Your node needs ${peerShare + CHANGE_CELL_AND_FEE} shannons on chain first (it has ${balance}).`);
+      throw new AppError(
+        409,
+        "fund_first",
+        `Your node needs ${formatCkb(peerShare + CHANGE_CELL_AND_FEE)} CKB on chain first: its share plus ${CHANGE_AND_FEE_CKB} CKB for the change and the fee (it has ${formatCkb(balance)} CKB).`,
+      );
     }
   }
   const { temporaryChannelId } = await ctx.payments.openChannel({ peer: node.nodeId, amount: platformShare });

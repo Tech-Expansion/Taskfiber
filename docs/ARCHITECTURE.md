@@ -41,7 +41,7 @@ flowchart LR
   - `instrumentation.ts` starts the engine loop once per process.
   - The engine runs each job in turn every 2 s, so two jobs never act on the same row at once.
 - **Platform fnn.** A separate fnn v0.10.1 instance with its own keys, not CKBolt's `fnn-hub`.
-  - Locally this is the spike `platform` node (spikes/nodes.ps1).
+  - Locally this is the `platform` node that scripts/local-nodes.mjs runs.
   - On vps229 it will run in its own container, with WSS through Cloudflare.
   - Its P2P port also serves the WebSocket that browser nodes dial (ckbolt-hub deploy/README.md: "fnn's port also
     serves WebSocket for browser Fiber nodes").
@@ -50,7 +50,7 @@ flowchart LR
     accept, CKB balance reader, withdraw.
   - It is the only place where a worker's money lives. The platform never holds worker funds.
 - **Bring-your-own node.** A worker may register any fnn node instead of a browser node, by giving its node id and P2P
-  address. The simulated workers do this with the spike `worker` node, so the seed and the tests use real payments.
+  address. The simulated workers do this with the local `worker` node, so the seed and the tests use real payments.
 - **Requester API and webhooks (docs/API.md).** The same route handlers serve scripts: an API key (`tfk_…`) is a
   Bearer token that `accountForToken` resolves like a session. The engine's `webhooks` job turns event-log rows about a
   requester's projects into signed deliveries (`server/services/webhooks.ts`) and posts them in the background, so a
@@ -193,6 +193,42 @@ sequenceDiagram
 - **Requester contribution:** the budget plus the reserve, so the node can pay the funding invoice through the channel.
 - **The platform puts in `WORKER_CHANNEL_CKB`** (default 500 CKB) so that it can pay the worker.
 
+### A channel from the node's own CKB ("Open channel", 2026-12-07)
+
+"Your Fiber node" shows the node's on-chain address (copy, QR, testnet explorer), its on-chain balance (read in the
+browser from the public CKB RPC, `get_cells_capacity`), its channels with TaskFiber (what it can pay and receive over
+each), and **Open channel**. That channel is paid with CKB the node already holds (sent from the faucet, or left from a
+grant), so no grant is asked for:
+
+1. The browser makes a ref `own:<12 random letters and digits>` and calls `POST /api/node/channel {purpose: "requester",
+   ref, shareCkb}`.
+2. The app checks the share (whole CKB, at least 150: the ~100 CKB reserve plus 50 to pay with; at most 100,000), that the
+   node holds the share plus 62 CKB on chain, and that the node has fewer than 3 such channels open or opening. Then
+   the platform's node opens the channel with `REQUESTER_CHANNEL_CKB` (default 150 CKB) of its own, as for any setup.
+3. The browser node accepts with the share; `/api/node/setup?purpose=requester&ref=own:…` answers `grantNeeded: false`
+   and reports the channel ready once that very channel is.
+
+The platform still opens every channel itself: its node never auto-accepts channels from strangers
+(`FIBER_AUTO_ACCEPT_CHANNEL_CKB_FUNDING_AMOUNT: "0"` in deploy/compose.yaml), so a stranger cannot make it lock CKB in
+channels it did not choose. Funding then needs no new channel when the node's ready channels can pay the budget
+(`setupView` compares what the node can send with the budget). The share rules live in `server/domain/own-channel.ts`,
+used by the server and the form alike. Measured on local testnet (scripts/e2e/own-channel-flow.mjs): 232 CKB on chain
+in 32 s, the channel ready 29 s after "Open channel" in Chrome (75 s in the iPhone profile), the project funded over
+it 4.5 s later.
+
+Channel requests for one node run one at a time (a lock in the app process, like the one around transfers), so
+requests sent together cannot get past the limit of 3. The engine links a ready channel to a request only when that
+request's own channel is no longer waiting for the node's accept, so a request whose page was reloaded before it
+accepted does not take another request's channel.
+
+Known gaps, found by the independent review (2026-12-07) and left as they are for testnet:
+
+- A node id is not proven at registration. Another account could register the same node id and use up its limit with
+  requests the node never accepts; each lapses after 10 minutes.
+- The share the node accepts with is not checked against the share it asked for.
+- Nothing caps the platform's CKB held in all own channels together. A mainnet version would need that cap, and proof
+  of the node key at registration.
+
 ### Funding (requester → platform escrow)
 
 ```mermaid
@@ -311,6 +347,8 @@ stateDiagram-v2
   NeedsSecond --> NeedsThird: 2nd label disagrees<br/>(audit: first worker gets a miss)
   NeedsThird --> Final: 3rd label → trust-weighted majority ("2/3 tiebreak")
   NeedsThird --> NeedsReview: all three differ ("needs review")
+  NeedsSecond --> Final: project closes<br/>("1 label, unconfirmed")
+  NeedsThird --> NeedsReview: project closes (two labels differ)
   NeedsReview --> Final: requester picks the label
   Final --> [*]
 ```

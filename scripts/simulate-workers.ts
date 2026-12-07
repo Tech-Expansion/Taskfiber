@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Simulated workers for the demo (docs/PRD.md A2): bots that qualify and label batches through TaskFiber's services,
- * and are paid for real over Fiber into the spike worker fnn node (their invoices are made by that node).
+ * and are paid for real over Fiber into the local worker fnn node (their invoices are made by that node).
  * - honest bots answer like careful people: right on check items ~97% of the time, the authors' answer on real items
  *   ~90% of the time, a few seconds per item;
  * - the random clicker barely passes the qualification (8/10), then clicks at random, fast: the hidden checks catch

@@ -6,7 +6,7 @@ import { ACCEPT_TIMEOUT_MS, liquidity, openChannelRequests } from "../services/n
 import { closeExpired, escrow, getProject, ledgerWrite } from "../services/projects";
 import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
 import { webhookJob } from "../services/webhooks";
-import { applyFinalization, expireBatch } from "../services/work";
+import { applyFinalization, expireBatch, settleWaitingItems } from "../services/work";
 import { logEvent, newId } from "../util";
 import type { OutgoingPayment } from "../payments/port";
 
@@ -105,17 +105,20 @@ const CHANNEL_READY_TIMEOUT_MS = 60 * 60_000;
  */
 export const ABORTED_CHANNEL_GRACE_MS = 60_000;
 
-/** Marks requested channels ready once the node accepted and the funding confirmed; gives up on unanswered ones. */
 /** Projects past their close date stop taking work and close (then closeProjects refunds what is left). */
 export async function closeExpiredProjects(ctx: AppContext): Promise<void> {
   closeExpired(ctx);
 }
 
+/** Marks requested channels ready once the node accepted and the funding confirmed; gives up on unanswered ones. */
 export async function watchChannels(ctx: AppContext): Promise<void> {
   const linked = new Set(all<{ channel_id: string }>(ctx.db, "SELECT channel_id FROM channel_opens WHERE channel_id IS NOT NULL").map((r) => r.channel_id));
   for (const req of openChannelRequests(ctx)) {
     const channels = await ctx.payments.channels(req.nodeId);
-    const ready = channels.find((c) => c.status === "ready" && c.isCkb && !linked.has(c.channelId));
+    // While this request's own channel still waits for the node's accept, a ready channel of the node belongs to
+    // another request: linking it here would mark that one aborted (found by the independent review, 2026-12-07).
+    const unaccepted = channels.find((c) => c.channelId === req.temporaryChannelId && c.awaitingAccept);
+    const ready = unaccepted ? undefined : channels.find((c) => c.status === "ready" && c.isCkb && !linked.has(c.channelId));
     const age = ctx.now() - req.createdAt;
     if (ready) {
       linked.add(ready.channelId);
@@ -123,7 +126,6 @@ export async function watchChannels(ctx: AppContext): Promise<void> {
       logEvent(ctx, "info", "channel.ready", { accountId: req.accountId, ref: req.id, data: { channelId: ready.channelId, localBalance: ready.localBalance } });
       continue;
     }
-    const unaccepted = channels.find((c) => c.channelId === req.temporaryChannelId && c.awaitingAccept);
     const opening = channels.some((c) => c.status === "opening" && !c.awaitingAccept);
     if (!unaccepted && !opening && age > ABORTED_CHANNEL_GRACE_MS) {
       run(ctx.db, "UPDATE channel_opens SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", "the platform's node aborted the channel", ctx.now(), req.id);
@@ -318,7 +320,8 @@ export function voidUncollectedPayouts(ctx: AppContext): void {
 /* ------------------------------------------------------------------------------------------------ Closing */
 
 /**
- * A closing project: once no batch is open, the unspent budget goes back as one refund (the requester's node makes the
+ * A closing project: once no batch is open, items still waiting for a worker are settled from the labels they have
+ * (work.ts, settleWaitingItems), and the unspent budget goes back as one refund (the requester's node makes the
  * invoice). Payouts still unpaid keep their reservation; once everything is paid and nothing is left, it is closed.
  */
 export function closeProjects(ctx: AppContext): void {
@@ -327,6 +330,7 @@ export function closeProjects(ctx: AppContext): void {
     tx(ctx.db, () => {
       const openBatches = one<{ n: number }>(ctx.db, "SELECT COUNT(*) n FROM batches WHERE project_id = ? AND status = 'open'", p.id)!.n;
       if (openBatches > 0) return;
+      settleWaitingItems(ctx, p.id);
       const inFlight = transfersOf(ctx, { projectId: p.id, status: ["awaiting_invoice", "ready", "sending"] });
       if (inFlight.some((t) => t.kind === "refund")) return;
       const { available } = escrow(ctx, p.id);

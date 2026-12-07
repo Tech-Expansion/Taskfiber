@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Seeds the demo: a requester ("Demo Lab") whose Fiber node is the spike requester fnn node, one project per task type
+ * Seeds the demo: a requester ("Demo Lab") whose Fiber node is the local requester fnn node, one project per task type
  * from the server-side sample datasets, each funded for real over Fiber (the requester node pays the platform's
  * invoice on CKB testnet). Writes demo.json next to the database so /api/demo/login can sign judges in as the demo requester.
  *
@@ -9,8 +9,8 @@
  * Run again to add a sample that was not installed the first time: the demo requester in demo.json is reused, and
  * a sample that already has a project is skipped.
  *
- * Needs the platform and requester fnn nodes (spikes/nodes.ps1 start). The app's engine credits the funding when it
- * runs; this script also checks the invoices itself, so it works without the app running.
+ * Needs the platform and requester fnn nodes (node scripts/local-nodes.mjs start). The app's engine credits the funding
+ * when it runs; this script also checks the invoices itself, so it works without the app running.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createContext } from "../server/context";

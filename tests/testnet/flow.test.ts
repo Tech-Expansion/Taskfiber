@@ -16,9 +16,9 @@ import { one } from "~/server/db/db";
 import { TestNode } from "../../scripts/lib/fnn-node";
 
 /**
- * Integration test on CKB testnet with real fnn v0.10.1 nodes: the spike nodes (spikes/nodes.ps1 start). The platform
- * node is TaskFiber's; the spike worker and requester nodes play the worker's and the requester's own nodes, over the
- * channels spikes S1 and S4 opened. Moves a few testnet CKB. Run with `npm run test:testnet`.
+ * Integration test on CKB testnet with real fnn v0.10.1 nodes, the ones `node scripts/local-nodes.mjs up` sets up. The
+ * platform node is TaskFiber's; the local worker and requester nodes play the worker's and the requester's own nodes,
+ * over the channels that script opened. Moves a few testnet CKB. Run with `npm run test:testnet`.
  */
 const PLATFORM = process.env.TEST_PLATFORM_RPC ?? "http://127.0.0.1:8327";
 const workerNode = new TestNode(process.env.TEST_WORKER_RPC ?? "http://127.0.0.1:8337");
@@ -54,7 +54,7 @@ describe("TaskFiber on CKB testnet", () => {
     const info = await ctx.payments.info();
     expect(info.network).toBe("testnet");
 
-    // Requester and its node (the spike requester node, which has a channel with the platform).
+    // Requester and its node (the local requester node, which has a channel with the platform).
     const { account: requester } = createAccount(ctx, "Testnet Lab");
     const requesterId = await requesterNode.nodeId();
     await registerNode(ctx, requester.id, { nodeId: requesterId, kind: "external" });
@@ -75,7 +75,7 @@ describe("TaskFiber on CKB testnet", () => {
     expect(escrow(ctx, project.id).funded).toBe(funding.amount);
     const tFunded = Date.now();
 
-    // 2. A worker (the spike worker node) qualifies and labels a batch.
+    // 2. A worker (the local worker node) qualifies and labels a batch.
     const { account: worker } = createAccount(ctx, "Testnet Worker");
     const workerId = await workerNode.nodeId();
     await registerNode(ctx, worker.id, { nodeId: workerId, kind: "external" });

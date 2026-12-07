@@ -4,8 +4,8 @@ import { defineConfig } from "vitest/config";
 const root = fileURLToPath(new URL(".", import.meta.url));
 
 /**
- * Integration tests against real fnn nodes on CKB testnet (the spike nodes: spikes/nodes.ps1 start). They move testnet
- * CKB. Same aliases as vitest.config.mts, only tests/testnet.
+ * Integration tests against real fnn nodes on CKB testnet, the ones `node scripts/local-nodes.mjs up` sets up. They move
+ * testnet CKB. Same aliases as vitest.config.mts, only tests/testnet.
  */
 export default defineConfig({
   resolve: {

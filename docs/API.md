@@ -42,10 +42,12 @@ Make keys on `/developers`, signed in (a requester account starts with one field
 | GET | `/api/projects/{id}` | Its dashboard: counts, escrow, workers, model agreement, recent events, refunds |
 | POST | `/api/projects/{id}/funding` | An invoice for the budget; `{ "amountCkb": "20" }` for a top-up. Send `{}` for the budget |
 | GET | `/api/projects/{id}/results` | Released results (JSON). `?format=csv` for CSV, `?full=1` for every worker's label |
-| POST | `/api/items/{id}/review` | `{ "label": "…" }`: pick the label of an item whose labels all differ |
+| POST | `/api/items/{id}/review` | `{ "label": "…" }`: pick the label of an item the workers disagreed on |
 | POST | `/api/projects/{id}/close` | Stop new batches; the unspent budget is refunded once open batches are done |
 | GET | `/api/node` | Your registered Fiber node |
 | POST | `/api/node` | `{ "nodeId": "<node_info pubkey>", "kind": "external" }`. With a key: the first node only, or the same one again |
+| POST | `/api/node/channel` | `{ "purpose": "requester", "ref": "own:<6–32 a–z 0–9>", "shareCkb": 300 }`: TaskFiber's node opens a channel to yours; answers `temporaryChannelId` and `peerShare` to accept it with (below) |
+| GET | `/api/node/setup?purpose=requester&ref=own:…` | That channel's state: `channel.status` `requested`, `opening` or `ready`, and what your node can send (`nodeCanSend`) |
 | GET | `/api/invoice-requests` | Refunds (and payouts, for workers) waiting for an invoice from your node |
 | POST | `/api/transfers/{id}/invoice` | `{ "invoice": "fibt…" }`: attach your node's invoice. With a key, it must name your node as payee |
 | POST | `/api/uploads` | Multipart `files`: images for an image project (JPEG, PNG, WebP, GIF, 3 MB each). Answers their paths |
@@ -98,23 +100,40 @@ POST /api/projects
 ## Funding, results, refund: the Fiber side
 
 Register the fnn node you pay from and take refunds into. It needs a channel it can send through to TaskFiber's node
-(`/api/platform` gives the node id). The local test used an fnn v0.10.1 node with a ready channel to the platform node;
-an fnn node elsewhere on the internet that reaches TaskFiber only over its public WebSocket address is not tested.
+(`/api/platform` gives the node id). TaskFiber's node does not accept channels that others open to it, so ask it for
+one, paid with your node's own CKB:
+
+1. Connect your node to TaskFiber's (`connect_peer` with an address from `/api/platform`).
+2. `POST /api/node/channel` with `{ "purpose": "requester", "ref": "own:<your id>", "shareCkb": 300 }`. The share is
+   whole CKB, at least 150: about 100 of it stays in the channel as its reserve, the rest pays budgets. TaskFiber's node
+   opens the channel with 150 CKB of its own. At most 3 such channels per node at a time.
+3. Accept it on your node: fnn `accept_channel` with `{ "temporary_channel_id": "<temporaryChannelId>",
+   "funding_amount": "<peerShare as hex>" }`. Your node needs the share plus about 62 CKB on chain (change and fee).
+4. `GET /api/node/setup?purpose=requester&ref=own:<your id>` says `ready` when the funding transaction confirms
+   (56 s in the local test).
+
+The local tests used fnn v0.10.1 nodes on CKB testnet with a direct channel to the platform node (one of them got its
+channel this way, 2026-12-07); an fnn node elsewhere on the internet that reaches TaskFiber only over its public
+WebSocket address is not tested.
 
 1. `POST /api/projects/{id}/funding` with `{}` answers `{ "funding": { "invoice", "amount", "expiresAt" } }`.
 2. Pay it from your node: fnn RPC `send_payment` with `{ "invoice": "…" }`. Within a few seconds the project is
    `active` and a `project.funded` webhook arrives.
 3. Workers qualify and label. Each paid payout releases the labels behind it: `results.released` arrives, and
    `GET /api/projects/{id}/results` has them. A result is released only when every worker behind it is paid.
-4. `POST /api/projects/{id}/close`. When the open batches are settled, `refund.invoice_requested` arrives with
-   `transferId` and `amount`. Make an invoice on your node (fnn `new_invoice`, `currency: "Fibt"`, exactly that
-   amount, valid at least 5 minutes) and `POST /api/transfers/{transferId}/invoice`. TaskFiber pays it;
-   `refund.paid`, then `project.closed`, arrive.
+4. `POST /api/projects/{id}/close`. When the open batches are settled, items still waiting for another worker are
+   delivered with the labels they have (see Results), and `results.released` arrives. Then
+   `refund.invoice_requested` arrives with `transferId` and `amount`. Make an invoice on your node (fnn `new_invoice`,
+   `currency: "Fibt"`, exactly that amount, valid at least 5 minutes) and `POST /api/transfers/{transferId}/invoice`.
+   TaskFiber pays it; `refund.paid`, then `project.closed`, arrive.
 
 ### Results
 
 JSON rows: `itemId`, `seq`, `payload`, `state` (`final` or `needs_review`), `finalLabel`, `agreement`, `confidence`,
 `factualError` (pairwise), `suggestion` (assisted projects), and with `?full=1`, `labels` (anonymous `worker-1`…).
+`agreement` is `1 high-trust`, `2/2`, `2/3 tiebreak`, `requester review` or `needs review`. When a project closes, an
+item still waiting for another worker is delivered as it is: one label as `1 label, unconfirmed`, with that worker's
+accuracy as `confidence`; two that disagree as `needs_review`.
 CSV columns: `item`, the payload fields, `final_label`, `agreement`, `confidence`, `factual_error` (pairwise),
 `suggestion` and `agrees_with_suggestion` (assisted), `raw_labels`.
 
@@ -136,8 +155,8 @@ TaskFiber-Signature: t=1796380800,v1=5f1c…
 | Event | When | `data` |
 | --- | --- | --- |
 | `project.funded` | A funding or top-up payment arrived | `amount`, `paymentHash` |
-| `results.released` | A worker's payout was paid, so their labels are released (one per project per engine pass) | `released`, `items`, `needsReview` |
-| `item.needs_review` | An item's labels all differ: pick one | `itemId` |
+| `results.released` | A worker's payout was paid, so their labels are released; or a closing project delivered the items still waiting for another worker (one per project per engine pass) | `released`, `items`, `needsReview` |
+| `item.needs_review` | The workers disagreed on an item: pick its label | `itemId` |
 | `refund.invoice_requested` | Closing: the unspent budget waits for an invoice from your node | `transferId`, `amount` |
 | `refund.paid` | The refund reached your node | `transferId`, `amount`, `paymentHash` |
 | `project.closed` | Everything is settled | — |

@@ -17,7 +17,7 @@ export interface Vote {
   weight: number;
 }
 
-export type Agreement = "1 high-trust" | "2/2" | "2/3 tiebreak" | "needs review";
+export type Agreement = "1 high-trust" | "2/2" | "2/3 tiebreak" | "1 label, unconfirmed" | "needs review";
 
 export type ItemState =
   | { status: "open"; labelsNeeded: number; slot: "first" | "second" | "audit" | "tiebreak" }
@@ -79,6 +79,19 @@ export function decideItem(
   return { state: final(winner.value, "2/3 tiebreak", winner.votes, votes), audited: auditDecision, auditMissFor: null };
 }
 
+/**
+ * An item still open when its project closes will get no more labels, but its labels are paid for, so the requester
+ * receives them. An open item holds one label (waiting for a second worker or an audit) or two that disagree (waiting
+ * for a tiebreak). One label is delivered as it is, marked unconfirmed, with its worker's accuracy as confidence; two
+ * go to the requester's review. Null when the item has no label.
+ */
+export function settleAtClose(votes: readonly Vote[]): Exclude<ItemState, { status: "open" }> | null {
+  const first = votes[0];
+  if (!first) return null;
+  if (votes.length === 1) return final(first.value, "1 label, unconfirmed", votes, votes);
+  return { status: "needs_review", agreement: "needs review" };
+}
+
 interface VoteGroup {
   value: string;
   votes: Vote[];
@@ -110,7 +123,7 @@ export function confidenceOf(winners: readonly Vote[], all: readonly Vote[]): nu
   return round4((winning / total) * meanAccuracy);
 }
 
-function final(value: string, agreement: Exclude<Agreement, "needs review">, winners: readonly Vote[], all: readonly Vote[]): ItemState {
+function final(value: string, agreement: Exclude<Agreement, "needs review">, winners: readonly Vote[], all: readonly Vote[]): Extract<ItemState, { status: "final" }> {
   return { status: "final", finalLabel: value, agreement, confidence: confidenceOf(winners, all) };
 }
 

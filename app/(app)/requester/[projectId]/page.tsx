@@ -8,6 +8,7 @@ import { useAccount } from "~/components/app/account-provider";
 import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, usePoll, type DotTone } from "~/components/app/kit";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
+import { usePlatformChannels } from "~/components/node/node-wallet";
 import { Qr } from "~/components/requester/qr";
 import { api, errorText } from "~/lib/api";
 import { ago, ckb, pct, plural, short } from "~/lib/format";
@@ -100,7 +101,15 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      {p.status === "funding" && <FundingPanel d={d} onChange={reload} />}
+      {p.status === "funding" && (
+        // Everything needed to fund, together at the top (one above the other on a phone): the budget and the node that
+        // pays it. The node's panel moves back to the side once the project is live.
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <FundingPanel d={d} onChange={reload} />
+          {/* A channel that can pay this budget: the budget, plus the reserve the channel keeps (about 100 CKB) and some room. */}
+          {!demo &&<NodePanel purpose="requester" suggestShareCkb={Math.ceil(Number(BigInt(d.estimate.total)) / 1e8 + 105)} />}
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-4">
         <Panel label="Results released">
@@ -199,7 +208,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
             </Panel>
           ) : (
             <>
-              <NodePanel purpose="requester" compact />
+              {p.status !== "funding" && <NodePanel purpose="requester" compact />}
               {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
               <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
             </>
@@ -258,12 +267,17 @@ function describe(e: { kind: string; data: string | null }): string {
   }
 }
 
-/** Funding: from the requester's own browser node (grant → channel → pay), or from any Fiber node by invoice. */
+/**
+ * Funding: from the requester's browser node (over its channels with TaskFiber when they can pay the budget, else after
+ * a grant and a channel sized to it), or from any other Fiber node by invoice. The node's own panel sits beside this one.
+ */
 function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
   const n = useFiberNode();
   const [invoice, setInvoice] = useState<{ invoice: string; amount: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const setup = n.setup[`requester:${d.project.id}`];
+  const { canPay } = usePlatformChannels();
+  const covered = canPay >= BigInt(d.estimate.total);
 
   const getInvoice = async () => {
     const r = await api<{ funding: { invoice: string; amount: string } }>(`/api/projects/${d.project.id}/funding`, { body: {} });
@@ -291,42 +305,64 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
 
   return (
     <Panel label="Fund the project">
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        <div className="space-y-4">
-          <div className="font-display text-4xl text-accent tabular">
-            <CkbAmount value={ckb(d.estimate.total, 4)} />
-          </div>
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <div>{d.counts.items} items × {1.4} labels (estimate) × <CkbAmount value={ckb(d.project.price, 4)} /> = <CkbAmount value={ckb(d.estimate.labels, 4)} /></div>
-            <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
-            <div>Unspent budget is refunded over Fiber when you close the project.</div>
-          </div>
-          {n.state.phase !== "running" ? (
-            <Notice tone="info">Start your Fiber node (right) to fund from this browser. TaskFiber gives it the testnet CKB and opens a channel.</Notice>
-          ) : (
+      <div className="space-y-4" data-funding-panel>
+        <div className="font-display text-4xl text-accent tabular">
+          <CkbAmount value={ckb(d.estimate.total, 4)} />
+        </div>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <div>{d.counts.items} items × {1.4} labels (estimate) × <CkbAmount value={ckb(d.project.price, 4)} /> = <CkbAmount value={ckb(d.estimate.labels, 4)} /></div>
+          <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
+          <div>Unspent budget is refunded over Fiber when you close the project.</div>
+        </div>
+        {n.state.phase !== "running" ? (
+          <Notice tone="info">
+            Your Fiber node pays the budget. Start it in <strong className="text-white">Your Fiber node</strong> (beside this panel, or below
+            it on a phone), then come back to this button.
+          </Notice>
+        ) : (
+          <div className="space-y-3">
             <Btn tone="primary" size="lg" onClick={() => void fundWithNode()} disabled={busy} chevron>
               {busy ? "Funding" : "Fund from my Fiber node"}
             </Btn>
-          )}
-          {setup && setup.step !== "ready" && (
-            <p className="text-xs text-muted-foreground">
-              <Spinner className="mr-2 align-middle" />
-              {setup.detail ?? setup.step}
+            <p className="text-xs leading-relaxed text-muted-foreground" data-funding-route={covered ? "channel" : "setup"}>
+              {covered ? (
+                <>Your channels with TaskFiber can pay <CkbAmount value={ckb(canPay, 2)} />: the budget goes over them at once.</>
+              ) : (
+                <>
+                  Your channels with TaskFiber can pay <CkbAmount value={ckb(canPay, 2)} />, less than the budget. TaskFiber first sends your
+                  node testnet CKB and opens a channel sized to it (about a minute), then your node pays. Or open a channel from your
+                  node&apos;s own CKB in Your Fiber node.
+                </>
+              )}
             </p>
-          )}
-          {setup?.step === "error" && <Notice tone="error">{setup.detail}</Notice>}
-        </div>
-        <div className="space-y-3">
-          <Eyebrow tone="muted">Or pay from any Fiber node with a route to TaskFiber</Eyebrow>
-          {invoice ? (
-            <div className="space-y-3">
-              <Qr value={invoice.invoice} size={180} />
-              <CopyValue value={invoice.invoice} display={short(invoice.invoice, 18, 10)} />
-            </div>
-          ) : (
-            <Btn onClick={() => void getInvoice().catch((e) => toast.error(errorText(e)))}>Show invoice</Btn>
-          )}
-        </div>
+          </div>
+        )}
+        {setup && setup.step !== "ready" && setup.step !== "error" && (
+          <p className="text-xs text-muted-foreground">
+            <Spinner className="mr-2 align-middle" />
+            {setup.detail ?? setup.step}
+          </p>
+        )}
+        {setup?.step === "error" && <Notice tone="error">{setup.detail}</Notice>}
+        <details className="group border-t border-white/10 pt-3">
+          <summary className="-my-3 flex min-h-11 cursor-pointer items-center text-xs text-muted-foreground hover:text-red-300">Pay from another Fiber node instead</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Any Fiber node with a route to TaskFiber&apos;s node can pay this invoice. It is valid for one hour; the project goes live
+              once it is paid.
+            </p>
+            {invoice ? (
+              <div className="space-y-3">
+                <Qr value={invoice.invoice} size={180} />
+                <CopyValue value={invoice.invoice} display={short(invoice.invoice, 18, 10)} />
+              </div>
+            ) : (
+              <Btn size="sm" onClick={() => void getInvoice().catch((e) => toast.error(errorText(e)))}>
+                Show invoice
+              </Btn>
+            )}
+          </div>
+        </details>
       </div>
     </Panel>
   );
@@ -394,7 +430,7 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
   const n = useFiberNode();
   const [busy, setBusy] = useState(false);
   const close = async () => {
-    if (!confirm("Close the project? No new batches will be issued, and the unspent budget is refunded to your Fiber node.")) return;
+    if (!confirm("Close the project? No new batches will be issued. Labels still waiting for another worker are delivered as they are, and the unspent budget is refunded to your Fiber node.")) return;
     setBusy(true);
     try {
       await api(`/api/projects/${d.project.id}/close`, { method: "POST" });

@@ -42,6 +42,19 @@ const STEPS = (origin: string): { title: string; body: ReactNode; code: string; 
   -d '{"nodeId": "02…your node_info pubkey", "kind": "external"}'`,
   },
   {
+    title: "Get a channel",
+    body: "TaskFiber's node opens it; your node accepts with the share you chose (whole CKB, at least 150, about 100 of it stays as the channel's reserve) and needs that plus about 62 CKB on chain. Ready when the funding confirms (about a minute).",
+    code: `curl -s -X POST $TF/api/node/channel -H "Authorization: Bearer $TF_KEY" \\
+  -H "content-type: application/json" \\
+  -d '{"purpose": "requester", "ref": "own:mylab0001", "shareCkb": 300}'
+# answers temporaryChannelId and peerShare; then on your node:
+curl -s http://127.0.0.1:8227 -H "content-type: application/json" -d '{
+  "jsonrpc": "2.0", "id": 1, "method": "accept_channel",
+  "params": [{ "temporary_channel_id": "0x…", "funding_amount": "0x6fc23ac00" }]
+}'
+curl -s "$TF/api/node/setup?purpose=requester&ref=own:mylab0001" -H "Authorization: Bearer $TF_KEY"`,
+  },
+  {
     title: "Fund it",
     body: "Ask for an invoice for the budget, and pay it from your node. The project goes live when the payment arrives.",
     code: `INVOICE=$(curl -s -X POST $TF/api/projects/$PROJECT/funding \\
@@ -75,9 +88,11 @@ const ENDPOINTS: [string, string, string][] = [
   ["GET", "/api/projects/{id}", "Its dashboard: counts, escrow, workers, recent events"],
   ["POST", "/api/projects/{id}/funding", "An invoice for the budget, or { amountCkb } to top up"],
   ["GET", "/api/projects/{id}/results", "Released results; ?format=csv, ?full=1 for every label"],
-  ["POST", "/api/items/{id}/review", "Pick the label of an item whose labels all differ"],
+  ["POST", "/api/items/{id}/review", "Pick the label of an item the workers disagreed on"],
   ["POST", "/api/projects/{id}/close", "Stop new batches; the unspent budget is refunded"],
   ["GET  POST", "/api/node", "Your Fiber node: { nodeId, kind: \"external\" }"],
+  ["POST", "/api/node/channel", "TaskFiber opens a channel to your node: { purpose: \"requester\", ref: \"own:…\", shareCkb }"],
+  ["GET", "/api/node/setup", "That channel's state: ?purpose=requester&ref=own:…"],
   ["GET", "/api/invoice-requests", "Refunds waiting for an invoice from your node"],
   ["POST", "/api/transfers/{id}/invoice", "Attach your node's invoice: { invoice }"],
   ["GET", "/api/platform", "TaskFiber's node id and network (no key needed)"],
@@ -85,8 +100,8 @@ const ENDPOINTS: [string, string, string][] = [
 
 const EVENTS: [string, string, string][] = [
   ["project.funded", "A funding or top-up payment arrived", "amount, paymentHash"],
-  ["results.released", "Workers were paid, so their labels are yours", "released, items, needsReview"],
-  ["item.needs_review", "An item's labels all differ: pick one", "itemId"],
+  ["results.released", "Workers were paid, or closing delivered the labels still waiting for another worker", "released, items, needsReview"],
+  ["item.needs_review", "The workers disagreed on an item: pick its label", "itemId"],
   ["refund.invoice_requested", "Closing: the unspent budget waits for your invoice", "transferId, amount"],
   ["refund.paid", "The refund reached your node", "transferId, amount, paymentHash"],
   ["project.closed", "Everything is settled", "—"],

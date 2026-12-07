@@ -4,10 +4,14 @@ import { useState } from "react";
 import { Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner } from "~/components/app/kit";
 import { nodeTone } from "~/components/app/app-header";
 import { useFiberNode } from "~/components/node/node-provider";
+import { NodeWallet } from "~/components/node/node-wallet";
 import { short } from "~/lib/format";
 
-/** The visitor's browser Fiber node: create or unlock its key, start it, see it run. */
-export function NodePanel({ compact = false, purpose }: { compact?: boolean; purpose: "worker" | "requester" }) {
+/**
+ * The visitor's browser Fiber node: create or unlock its key, start it, see it run, and (NodeWallet) its on-chain
+ * address, balance and channels, with "Open channel". `suggestShareCkb`: the share a page needs from an own channel.
+ */
+export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compact?: boolean; purpose: "worker" | "requester"; suggestShareCkb?: number }) {
   const n = useFiberNode();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -77,6 +81,7 @@ export function NodePanel({ compact = false, purpose }: { compact?: boolean; pur
             </p>
           )}
           {n.responderError && <Notice tone="warn">Invoice: {n.responderError}</Notice>}
+          <NodeWallet suggestShareCkb={suggestShareCkb} />
         </div>
       </Panel>
     );

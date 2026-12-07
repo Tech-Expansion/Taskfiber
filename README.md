@@ -27,34 +27,90 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | Similar projects |
 | [docs/LESSONS.md](docs/LESSONS.md) | Mistakes made while building it, and the rules they led to |
 
-## Run it locally (Windows, macOS or Linux; Node 22)
+## Run it locally
 
-1. **Install.** `npm install`.
-2. **Three fnn v0.10.1 nodes on CKB testnet** (platform, worker, requester). They come from the prep-week spikes:
-   - run `node spikes/setup-nodes.mjs`;
-   - run `spikes/nodes.ps1 start` (PowerShell; or start `fnn` by hand with each node's `config.yml`);
-   - fund them and open channels as in `spikes/s1-…` and `spikes/s4-…`: the requester node needs a channel to the
-     platform, the platform a channel to the worker node.
+You need Node 22 or later, git, and an internet connection: the setup downloads fnn from GitHub, claims testnet CKB
+from the public faucet, and the nodes join CKB testnet. Checked from a fresh clone on Windows 11 and on Ubuntu 24.04
+(WSL) on 6 Dec 2026. The script also knows the macOS builds of fnn, but macOS was not tried.
 
-   `spikes/wallet.mjs claim` gets testnet CKB from the faucet.
-3. **Configure.** Copy `.env.example` to `.env.local` and set:
-   - `PLATFORM_DIAL_ADDRS=/ip4/127.0.0.1/tcp/8328/ws/p2p/<platform peer id>` (the peer id is in the node's log);
-   - `GRANT_WALLET_PRIVATE_KEY` (a testnet-only key holding CKB);
-   - `ADMIN_TOKEN`;
-   - `DATABASE_PATH` outside the repository (for example `../taskfiber-state/taskfiber.db`), so `next dev` does not
-     reload on every write.
-4. **Start.** `npm run dev`, then open http://localhost:3200.
-5. **Demo data.**
-   - `npx tsx scripts/seed.ts`: the demo requester and two projects, funded over Fiber;
-   - `npx tsx scripts/simulate-workers.ts`: 3 careful bots and 1 random clicker, paid for real.
+```sh
+git clone https://github.com/Tech-Expansion/Taskfiber.git taskfiber
+cd taskfiber
+npm install
+node scripts/local-nodes.mjs up    # 3 to 6 minutes the first time
+npm run dev                        # http://localhost:3200
+```
+
+`node scripts/local-nodes.mjs up` sets up the Fiber side, on CKB testnet only:
+
+- downloads fnn v0.10.1 for your system from the Fiber releases on GitHub and checks its SHA-256;
+- makes three nodes (the platform's, a requester's, a worker's) and a wallet in `../taskfiber-local`, next to the
+  clone, and starts them;
+- claims 100,000 testnet CKB from the faucet and sends each node its share;
+- opens two channels: requester → platform and platform → worker;
+- writes `.env.local`, unless you already have one.
+
+Run it again and it skips what is done. Then, in a second terminal:
+
+```sh
+npm run seed       # a demo requester with three projects, funded over Fiber
+npm run simulate   # four bots label a batch each: the three careful ones are paid, the random clicker is caught
+```
+
+What to try:
+
+- **Work.** Open http://localhost:3200/work and start your Fiber node; it runs in the tab, behind a password you
+  choose. Pass a project's qualification (8 of 10). TaskFiber then sends your node a small testnet CKB grant and opens
+  a channel to it, which takes 1–3 minutes once. Label a batch: when it passes its checks, the payment arrives within
+  seconds.
+- **Request.** http://localhost:3200/api/demo/login opens the demo requester's projects (shared, so read-only). To
+  make your own project, exit the demo and choose Request.
+- **Operator view.** http://localhost:3200/admin, with `ADMIN_TOKEN` from `.env.local`.
+
+To stop, press Ctrl+C in the `npm run dev` terminal, then run `node scripts/local-nodes.mjs stop`. To start again, run
+`node scripts/local-nodes.mjs start`, then `npm run dev`. `node scripts/local-nodes.mjs status` shows the nodes, their
+balances and their channels.
+
+### Configuration
+
+`up` writes a `.env.local` like this one:
+
+```sh
+DATABASE_PATH=/home/you/taskfiber-local/taskfiber.db   # outside the clone, so next dev does not reload on writes
+PAYMENTS_DRIVER=fiber
+FIBER_RPC_URL=http://127.0.0.1:8327                     # the platform node's RPC
+PLATFORM_DIAL_ADDRS=/ip4/127.0.0.1/tcp/8328/ws/p2p/Qm…  # where browser nodes reach the platform node
+CKB_RPC_URL=https://testnet.ckbapp.dev/
+GRANT_WALLET_PRIVATE_KEY=0x…                            # the setup's testnet wallet, which sends the grants
+ADMIN_TOKEN=…
+DEMO_LOGIN=true
+```
+
+`.env.example` lists every setting, including grant and channel sizes and the payout expiry. To run it on a server,
+see docs/DEPLOY.md.
+
+### Known limitations
+
+- CKB testnet only. The faucet gives one address at most 300,000 testnet CKB a month.
+- A worker's Fiber node runs in the browser tab: closing or reloading the tab stops it, and payouts wait until it is
+  back. It needs Chrome or Edge, Firefox 145+, or Safari 16.4+.
+- Locally, the browser node reaches the platform node at 127.0.0.1, so open the site on the computer that runs it,
+  not from a phone on your network. The hosted app has no such limit.
+- A new node's first channel takes 1–3 minutes, while CKB testnet confirms it.
+- Ports 3200 and 8327–8348 must be free.
+- What is real and what is simulated: docs/REAL_VS_MOCKED.md.
+
+## Checks
 
 | Check | Command |
 | --- | --- |
 | Unit and service tests | `npm test` |
 | Typecheck, vendor check, tests | `npm run check` |
-| Integration test on testnet (moves testnet CKB) | `npm run test:testnet` |
+| Integration test on testnet, with the local nodes running (moves testnet CKB) | `npm run test:testnet` |
 | Real-browser end-to-end runs (system Chrome) | `node scripts/e2e/browser-worker-flow.mjs`, `node scripts/e2e/browser-requester-flow.mjs`, `node scripts/e2e/full-demo.mjs` |
+| A channel from the browser node's own CKB ("Open channel"), then funding over it with no grant | `node scripts/e2e/own-channel-flow.mjs` (sends the node testnet CKB from the local grant wallet with `scripts/e2e/send-ckb.ts`) |
 | The requester API from code, with webhooks (no browser; app started with `WEBHOOKS_ALLOW_PRIVATE=1`) | `node scripts/e2e/api-requester-flow.mjs` |
+| An AI model as the worker: it picks projects, qualifies, labels and is paid (a free local model in [Ollama](https://ollama.com): `ollama pull gemma3:4b`) | Through the site: `node scripts/e2e/ai-worker.mjs --model gemma3:4b`; API only, with the worker fnn node as its wallet: `node scripts/e2e/ai-worker-api.mjs --model gemma3:4b` |
 
 ## How it is built
 
@@ -68,8 +124,11 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 - The UI follows the team's "modern-landing-page" template. The 3D background and the hero's fiber knot are
   TaskFiber's own WebGL code, after the template's look (docs/THIRD_PARTY.md).
 
-Secrets live in `.env.local`, `deploy/.env` and `deploy/app.env`, and node keys in `spikes/_nodes/`. Git ignores all of
-them.
+Secrets live in `.env.local`, `deploy/.env` and `deploy/app.env`, which git ignores. The local setup keeps node keys
+and its wallet in `../taskfiber-local`, outside the clone.
+
+`spikes/` holds the prep-week experiments that measured Fiber's behaviour before the build (spikes/README.md). The
+product does not use them.
 
 ## Licence
 

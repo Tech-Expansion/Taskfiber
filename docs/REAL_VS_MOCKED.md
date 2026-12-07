@@ -9,9 +9,9 @@ A living table, updated whenever something changes. The submission copies its fi
 | **Mocked** | UI only |
 | **Planned** | Not built yet |
 
-Last update: 2026-12-04 (requester API, webhooks, model suggestions, text classification). The product is deployed at https://taskfiber.texlabs.org (vps229, CKB testnet), and
+Last update: 2026-12-06 (the local setup in one command). The product is deployed at https://taskfiber.texlabs.org (vps229, CKB testnet), and
 the requester and worker flows passed there in a real browser (docs/TEST_REPORT.md, "Hosted runs"). Locally it runs
-against the spike fnn nodes.
+against three fnn nodes that `node scripts/local-nodes.mjs up` sets up on CKB testnet (README, "Run it locally").
 
 | Part | Status | Evidence and notes |
 | --- | --- | --- |
@@ -25,9 +25,10 @@ against the spike fnn nodes.
 | Reserve grant to a browser node and the platform-opened channel (accepted by the browser node) | **Real** | Four real-browser runs on testnet: grant confirmed in 25–60 s, channel ready 70–117 s after the qualification. |
 | Requester funding from the browser node (grant, channel, pay) | **Real** | Six real-browser runs: funded in 86–159 s; refunds paid back to the browser node. |
 | Top-up from the browser node (its own grant and channel, sized to the top-up) | **Real** | 20 CKB topped up in 61 s on testnet. |
+| The node's wallet in "Your Fiber node" (on-chain address, balance, channels with TaskFiber) and "Open channel" from the node's own CKB, no grant | **Real** (local testnet) | `scripts/e2e/own-channel-flow.mjs`, 2026-12-07: 232 testnet CKB sent to the address the page shows, a 150 CKB channel ready 29 s after "Open channel" (Chrome) and 75 s (iPhone profile, WebKit), the project funded over it with no grant, then refunded. An fnn node got the same kind of channel through the API (`accept_channel`, ready in 56 s). Share rules and the 3-channel limit, with requests sent together too, are unit-tested. Not yet on the hosted app. |
 | Per-batch payout into a worker's browser node | **Real** | 1.0–1.3 s after submit in three full demo runs (docs/TEST_REPORT.md). |
 | Verification engine | **Real** code | Qualification, hidden gold, rolling accuracy, trust tiers, 20% audit, tiebreak, needs-review. 64 unit and service tests. |
-| Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to an fnn node (locally the spike worker node; on the server `demo-fnn`, which also plays the seeded "Demo Lab" requester's node). |
+| Simulated workers (3 careful, 1 random clicker) | **Simulated** | `scripts/simulate-workers.ts`. Bots are accounts named "bot · …" with `is_bot`. Their behaviour is scripted; their payouts are **real** Fiber payments to an fnn node (locally the worker node of scripts/local-nodes.mjs; on the server `demo-fnn`, which also plays the seeded "Demo Lab" requester's node). |
 | Pairwise dataset | Real data, written for the demo | 42 gold and 70 real items, written for the demo, no third-party text. Gold answers stay on the server. |
 | Reviews dataset (text classification) | Real data, written for the demo | 100 short product reviews (40 gold, 60 real), written for the demo, no third-party text. |
 | "Model" suggestions on the reviews sample | **Simulated** | The sample's suggestions are a stand-in for a requester's model, written by hand: right on 52 of the 60 real items. The suggestion feature itself is real: any requester can send their own model's guesses (form, file or API). Check items get the server's guesses, wrong on half of them, so a worker who accepts every guess fails the qualification (unit-tested). |

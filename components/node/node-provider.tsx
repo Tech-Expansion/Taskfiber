@@ -14,7 +14,7 @@ import { dialableAddresses, needsTlsPeers } from "@/lib/wallets/fiber-browser/no
 import type { BrowserFiberNode } from "@/lib/wallets/fiber-browser/node-port";
 import { api, ApiError, errorText } from "~/lib/api";
 import { useAccount } from "~/components/app/account-provider";
-import { nextSetupAction, type SetupView } from "~/components/node/setup-plan";
+import { nextSetupAction, ownRequestEnds, type SetupView } from "~/components/node/setup-plan";
 import { openingDetail } from "~/components/node/setup-text";
 
 /**
@@ -60,7 +60,11 @@ interface NodeCtx {
   registered: boolean;
   startWithPassword: (password: string, confirmation?: string) => Promise<boolean>;
   setup: Record<string, SetupProgress>;
-  ensureSetup: (purpose: "worker" | "requester", ref?: string) => Promise<boolean>;
+  /**
+   * Sets up the channel for a purpose and ref. A ref "own:<id>" is a channel paid with the node's own CKB ("Open
+   * channel"): no grant, and `shareCkb` is what the node puts in.
+   */
+  ensureSetup: (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number }) => Promise<boolean>;
   pay: (invoice: string) => Promise<{ ok: boolean; error: string | null }>;
   invoicesAnswered: number;
   responderError: string | null;
@@ -212,10 +216,12 @@ export function NodeProvider({ children }: { children: ReactNode }) {
 
   /** Grant → channel → accept, until the platform's channel to this node is ready. Safe to call again: one run per key. */
   const ensureSetup = useCallback(
-    (purpose: "worker" | "requester", ref?: string) => {
+    (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number }) => {
       const k = purpose === "worker" ? "worker" : `requester:${ref}`;
       const running = setupRuns.current.get(k);
       if (running) return running;
+      // A channel paid with the node's own CKB: no grant to ask for, and nothing to wait out when the node lacks CKB.
+      const own = purpose === "requester" && (ref ?? "").startsWith("own:");
       const run = (async () => {
         const end = Date.now() + SETUP_TIMEOUT_MS;
         const query = purpose === "worker" ? "purpose=worker" : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
@@ -250,7 +256,9 @@ export function NodeProvider({ children }: { children: ReactNode }) {
                 let target: { temporaryChannelId: string; fundingAmount: bigint } | null = pendingAccept;
                 if (action === "open-channel" || !target) {
                   progress(k, "channel", "Asking TaskFiber's node to open a channel to yours.");
-                  const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", { body: { purpose, ref } });
+                  const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", {
+                    body: { purpose, ref, ...(opts?.shareCkb === undefined ? {} : { shareCkb: opts.shareCkb }) },
+                  });
                   target = { temporaryChannelId, fundingAmount: BigInt(peerShare) };
                 }
                 progress(k, "accepting", "Your node is accepting the channel.");
@@ -266,6 +274,12 @@ export function NodeProvider({ children }: { children: ReactNode }) {
                     await sleep(4_000);
                     continue;
                   }
+                  // The node could not put in the share it chose (its CKB moved, say): say why and stop. Pressing
+                  // "Open channel" again picks up the same request while TaskFiber still waits on it.
+                  if (own) {
+                    progress(k, "error", `Your node could not accept the channel: ${errorText(e)}`);
+                    return false;
+                  }
                   throw e;
                 }
                 accepted = target.temporaryChannelId;
@@ -273,6 +287,12 @@ export function NodeProvider({ children }: { children: ReactNode }) {
               } catch (e) {
                 // Not enough on chain yet (indexer lag), not connected yet, or already opening: wait and look again.
                 const code = e instanceof ApiError ? e.code : null;
+                // An own channel the server refuses (too little CKB on chain, too many channels, a bad share) does not
+                // get better by waiting: say why and stop. A server or network hiccup does (setup-plan.ts).
+                if (own && ownRequestEnds(e)) {
+                  progress(k, "error", errorText(e));
+                  return false;
+                }
                 if (code === "not_connected" && dialAddrs.length) await dialHub(controller.node, dialAddrs);
                 // The confirmed grant was spent on a channel that is closed now (a cash-out): ask once for a refill.
                 if (code === "fund_first" && !askedRefill) {

@@ -6,7 +6,7 @@
  *   3. simulated workers (3 careful, 1 random clicker) work the project (scripts/simulate-workers.ts);
  *   4. the requester downloads the released results (CSV);
  *   5. the requester closes the project and the unspent budget is refunded to the browser node.
- * Prints one timing line per step and a JSON summary. Needs the app on baseUrl and the spike nodes.
+ * Prints one timing line per step and a JSON summary. Needs the app on baseUrl and the local nodes.
  *
  *   [BROWSER=chrome|edge|firefox|webkit] node scripts/e2e/full-demo.mjs [--sample pairwise|pets] [--price 0.2] [baseUrl]
  */

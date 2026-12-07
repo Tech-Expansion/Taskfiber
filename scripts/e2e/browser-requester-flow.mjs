@@ -10,7 +10,7 @@
  * With --topup, the requester then tops the project up from the same browser node: its first channel is spent, so this
  * exercises the top-up channel (grant and channel sized to the top-up).
  *
- * Needs `npm run dev` (with .env.local: real payments, grant wallet) and the spike nodes running.
+ * Needs `npm run dev` (with .env.local: real payments, grant wallet) and the local nodes running.
  */
 import { appendFileSync } from "node:fs";
 import { openBrowser } from "./browsers.mjs";

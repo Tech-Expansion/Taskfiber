@@ -179,8 +179,11 @@ const MAPPED: Record<string, (ref: string | null, data: Record<string, unknown>)
   "refund.paid": (ref, d) => ["refund.paid", { transferId: ref, amount: d.amount, paymentHash: d.paymentHash }],
   "project.closed": () => ["project.closed", {}],
 };
-/** A paid payout releases results: one `results.released` per project per run, with the counts at that moment. */
-const RELEASING = "payout.paid";
+/**
+ * A paid payout, or a closing project settling the items still waiting for a worker, releases results: one
+ * `results.released` per project per run, with the counts at that moment.
+ */
+const RELEASING = new Set(["payout.paid", "items.settled"]);
 const WINDOW = 1_000;
 
 /** One transaction: the deliveries and the cursor move together, so a crash between them cannot skip or repeat events. */
@@ -192,7 +195,7 @@ function collect(ctx: AppContext): void {
   const cursor = one<{ last_event_id: number }>(ctx.db, "SELECT last_event_id FROM webhook_cursor WHERE id = 1")?.last_event_id ?? 0;
   const upTo = one<{ id: number | null }>(ctx.db, "SELECT MAX(id) id FROM (SELECT id FROM events WHERE id > ? ORDER BY id LIMIT ?)", cursor, WINDOW)!.id;
   if (upTo === null) return;
-  const kinds = [...Object.keys(MAPPED), RELEASING];
+  const kinds = [...Object.keys(MAPPED), ...RELEASING];
   const rows = all<{ id: number; kind: string; project_id: string; ref: string | null; data: string | null; account_id: string }>(
     ctx.db,
     `SELECT e.id, e.kind, e.project_id, e.ref, e.data, w.account_id FROM events e
@@ -205,7 +208,7 @@ function collect(ctx: AppContext): void {
   );
   const released = new Map<string, { accountId: string; lastId: number }>();
   for (const r of rows) {
-    if (r.kind === RELEASING) {
+    if (RELEASING.has(r.kind)) {
       released.set(r.project_id, { accountId: r.account_id, lastId: r.id });
       continue;
     }

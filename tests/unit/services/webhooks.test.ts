@@ -133,6 +133,14 @@ describe("webhook events", () => {
     expect(recentDeliveries(w.ctx, other.requester.id)).toEqual([]);
   });
 
+  it("sends results.released when a closing project delivers the items still waiting for a worker", () => {
+    const w = world();
+    const { account, project } = withWebhook(w);
+    logEvent(w.ctx, "info", "items.settled", { projectId: project.id, data: { settled: 3 } });
+    collectWebhookEvents(w.ctx);
+    expect(types(w, account.id)).toEqual(["results.released"]);
+  });
+
   it("sends nothing from before the webhook was set, and nothing twice", () => {
     const w = world();
     const { requester: account, project } = requesterWithProject(w);

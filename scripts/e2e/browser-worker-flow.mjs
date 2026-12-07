@@ -9,9 +9,10 @@
  *   GOLD_JSON=gold.json node scripts/e2e/browser-worker-flow.mjs https://<app hostname>
  *
  * With --cashout, the worker then closes the payout channel to that testnet address and the script waits until the
- * the closing transaction confirms (check the address's balance, e.g. `node spikes/wallet.mjs info`).
+ * the closing transaction confirms (check the address in a CKB testnet explorer).
  *
- * Needs `npm run dev` (with .env.local: real payments, grant wallet), the spike nodes running, and an active project.
+ * Needs `npm run dev` (with .env.local: real payments, grant wallet), the local nodes running (scripts/local-nodes.mjs),
+ * and an active project.
  */
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";

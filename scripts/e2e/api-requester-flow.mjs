@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End to end, no browser: a requester drives TaskFiber from code on CKB testnet, with an API key and a webhook, and
- * pays from its own fnn node (the spike requester node).
+ * pays from its own fnn node (the local requester node).
  *
  *   1. a session makes an API key (the key itself may not manage keys or the webhook);
  *   2. a webhook to a local receiver; the test event arrives signed;
@@ -17,7 +17,7 @@
  *
  *   node scripts/e2e/api-requester-flow.mjs [baseUrl]
  *
- * Needs the spike nodes and `npm run dev` started with WEBHOOKS_ALLOW_PRIVATE=1 (the receiver is http://127.0.0.1).
+ * Needs the local nodes and `npm run dev` started with WEBHOOKS_ALLOW_PRIVATE=1 (the receiver is http://127.0.0.1).
  * REQUESTER_RPC (default http://127.0.0.1:8347), HOOK_PORT (default 4100), PRICE_CKB (default 0.2).
  */
 import { spawn } from "node:child_process";
@@ -155,7 +155,7 @@ try {
   const live = await ok("GET", `/api/projects/${projectId}`, { token: key });
   check(live.dashboard.project.status === "active", "the project is live");
 
-  // 5. Workers (simulated, paid for real into the spike worker node), then results.
+  // 5. Workers (simulated, paid for real into the local worker node), then results.
   step("simulated workers: 3 careful bots, one batch each");
   await new Promise((resolve, reject) => {
     const child = spawn("npx", ["tsx", "scripts/simulate-workers.ts", "--project", projectId, "--honest", "3", "--clickers", "0", "--batches", "1"], {

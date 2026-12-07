@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextSetupAction, type SetupView } from "~/components/node/setup-plan";
+import { nextSetupAction, ownRequestEnds, type SetupView } from "~/components/node/setup-plan";
 
 const view = (over: { grant?: SetupView["grant"]; status?: SetupView["channel"]["status"]; temp?: string | null }): SetupView => ({
   connected: true,
@@ -25,8 +25,31 @@ describe("nextSetupAction", () => {
     expect(nextSetupAction(view({ status: "requested", temp: "0xa" }), { accepted: null, pendingAccept: "0xa" })).toBe("accept-again");
   });
 
+  it("goes straight to the channel when it is paid with the node's own CKB (no grant)", () => {
+    const own = { ...view({ grant: null }), grantNeeded: false };
+    expect(nextSetupAction(own, none)).toBe("open-channel");
+    expect(nextSetupAction({ ...own, channel: { ...own.channel, status: "ready" } }, none)).toBe("ready");
+  });
+
   it("asks for a new channel once TaskFiber gave up on the one the node missed", () => {
     expect(nextSetupAction(view({ status: "none" }), { accepted: null, pendingAccept: "0xa" })).toBe("open-channel");
     expect(nextSetupAction(view({ status: "requested", temp: "0xb" }), { accepted: null, pendingAccept: "0xa" })).toBe("open-channel");
+  });
+});
+
+describe("ownRequestEnds", () => {
+  // A channel paid with the node's own CKB: the server's refusals (too little CKB, too many channels, a bad share) do not
+  // get better by waiting, but a server or network hiccup does (found by the independent review, 2026-12-07).
+  it("ends the run on a refusal and keeps going through a hiccup", () => {
+    expect(ownRequestEnds({ status: 409, code: "fund_first" })).toBe(true);
+    expect(ownRequestEnds({ status: 409, code: "own_channel_limit" })).toBe(true);
+    expect(ownRequestEnds({ status: 400, code: "bad_request" })).toBe(true);
+    expect(ownRequestEnds({ status: 404, code: "no_node" })).toBe(true);
+    expect(ownRequestEnds({ status: 409, code: "not_connected" })).toBe(false);
+    expect(ownRequestEnds({ status: 409, code: "channel_opening" })).toBe(false);
+    expect(ownRequestEnds({ status: 429, code: "rate_limited" })).toBe(false);
+    expect(ownRequestEnds({ status: 500, code: "internal" })).toBe(false);
+    expect(ownRequestEnds({ status: 503, code: "fiber_unavailable" })).toBe(false);
+    expect(ownRequestEnds(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
