@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "~/components/app/theme";
 import { mountScene, type SceneMode } from "~/components/scene/gl";
 import { TRAILS } from "~/components/scene/trails";
 
@@ -15,8 +16,11 @@ import { TRAILS } from "~/components/scene/trails";
 export function SceneBackground() {
   const host = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<SceneMode | "starting">("starting");
+  // The light CKB theme has no scene: a quiet background, and no WebGL running for nothing.
+  const light = useTheme() === "ckb";
 
   useEffect(() => {
+    if (light) return;
     const el = host.current;
     if (!el) return;
     // A fresh canvas per mount: a canvas whose context was released cannot get a new one.
@@ -31,7 +35,9 @@ export function SceneBackground() {
       dispose();
       canvas.remove();
     };
-  }, []);
+  }, [light]);
+
+  if (light) return <div aria-hidden="true" data-scene-root="" data-scene-mode="light" className="scene-light pointer-events-none fixed inset-0 -z-10" />;
 
   return (
     <div aria-hidden="true" data-scene-root="" data-scene-mode={mode} className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">

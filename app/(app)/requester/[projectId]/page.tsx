@@ -5,8 +5,9 @@ import { use, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
-import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, usePoll, type DotTone } from "~/components/app/kit";
+import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, stickyAside, usePoll, type DotTone } from "~/components/app/kit";
 import { NodePanel } from "~/components/node/node-panel";
+import { cn } from "~/lib/utils";
 import { useFiberNode } from "~/components/node/node-provider";
 import { usePlatformChannels } from "~/components/node/node-wallet";
 import { Qr } from "~/components/requester/qr";
@@ -196,7 +197,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
             </ul>
           </Panel>
         </div>
-        <aside className="space-y-4">
+        <aside className={cn("space-y-4", stickyAside)}>
           <DetailsPanel projectId={d.project.id} details={d.project.details} settings={d.project.settings} />
           {demo ? (
             <Panel label="Shared demo">

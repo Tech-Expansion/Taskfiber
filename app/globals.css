@@ -39,6 +39,58 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2e2a52;
   --sidebar-ring: #f87171;
+  /* Softer than pure white on near-black: every text-white, border-white/10 and bg-white/5 reads from it. */
+  --color-white: #f1f0f7;
+  /* The red neon glow (glow-red utilities) and code samples' background. */
+  --glow-rgb: 239 68 68;
+  --code-bg: rgb(0 0 0 / 0.4);
+}
+
+/*
+ * The "CKB" theme: light, with CKB's green as the accent (header switch, lib/theme.ts). Tailwind 4 writes every
+ * white-based utility (text-white, border-white/10, bg-white/5…) through --color-white, so turning that into ink turns
+ * the dark theme's light-on-dark into dark-on-light. The red accent shades become green, and the state colours' light
+ * shades (made for a dark background) become their dark shades. Errors use rose, not red, so they stay red here.
+ * Contrast is kept soft: an off-white page, white cards, slate ink rather than black.
+ */
+html.ckb {
+  color-scheme: light;
+  --background: #f3f4f8;
+  --foreground: #232838;
+  --card: #ffffff;
+  --card-foreground: #232838;
+  --popover: #ffffff;
+  --popover-foreground: #232838;
+  --primary: #232838;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef4;
+  --secondary-foreground: #232838;
+  --muted: #eceef4;
+  --muted-foreground: #5f667a;
+  --accent: #0c9a70;
+  --accent-foreground: #ffffff;
+  --destructive: #d42a4f;
+  --destructive-foreground: #d42a4f;
+  --border: #dfe2ea;
+  --input: #ffffff;
+  --ring: #0c9a70;
+  --color-white: #232838;
+  --color-red-200: #4f566b;
+  --color-red-300: #0a8762;
+  --color-red-400: #0c9a70;
+  --color-red-500: #0c9a70;
+  --color-rose-200: #b4233f;
+  --color-emerald-100: #065f46;
+  --color-emerald-200: #047857;
+  --color-emerald-300: #058a63;
+  --color-amber-100: #8a4b0b;
+  --color-amber-200: #8a4b0b;
+  --color-sky-100: #075985;
+  --color-sky-300: #0275b3;
+  --glow-rgb: 12 154 112;
+  --code-bg: #eef0f5;
+  /* The CKB mark's light disc needs an edge on white cards. */
+  --ckb-mark-ring: #c9cdd8;
 }
 
 @theme inline {
@@ -97,6 +149,9 @@
    * the dark background, it keeps white text readable where a bright trail passes behind it. Panels and white surfaces
    * turn it off.
    */
+  html.ckb body {
+    text-shadow: none;
+  }
   body {
     background: transparent;
     overflow-x: clip;
@@ -116,16 +171,17 @@
 }
 
 /* The template's glow, on boxes and on text and icons. Tailwind utilities, so `hover:glow-red` works. */
+/* Softer than the template's (0.8 and 0.5): the UI should not shout. Green in the CKB theme. */
 @utility glow-red {
   box-shadow:
-    0 0 20px rgb(239 68 68 / 0.8),
-    0 0 40px rgb(239 68 68 / 0.5);
+    0 0 16px rgb(var(--glow-rgb) / 0.45),
+    0 0 32px rgb(var(--glow-rgb) / 0.25);
 }
 @utility glow-red-soft {
-  box-shadow: 0 0 8px rgb(239 68 68 / 0.8);
+  box-shadow: 0 0 6px rgb(var(--glow-rgb) / 0.55);
 }
 @utility glow-red-text {
-  filter: drop-shadow(0 0 8px rgb(239 68 68 / 0.8));
+  filter: drop-shadow(0 0 6px rgb(var(--glow-rgb) / 0.5));
 }
 
 /* Panels over the scene: dark purple-navy glass, opaque enough for long text. */
@@ -144,6 +200,13 @@
     radial-gradient(80% 60% at 0% 0%, rgb(91 75 138 / 0.35), transparent 60%),
     radial-gradient(70% 50% at 100% 8%, rgb(59 130 246 / 0.12), transparent 60%),
     #03040c;
+}
+/* The CKB theme's page: no WebGL scene, a quiet off-white with a hint of CKB green. */
+.scene-light {
+  background:
+    radial-gradient(90% 60% at 100% 0%, rgb(12 154 112 / 0.07), transparent 60%),
+    radial-gradient(80% 60% at 0% 100%, rgb(91 75 138 / 0.05), transparent 60%),
+    #f3f4f8;
 }
 
 .tabular {

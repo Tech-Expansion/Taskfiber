@@ -1,26 +1,20 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Display, Eyebrow } from "~/components/app/kit";
+import { ChevronDown } from "lucide-react";
+import { Eyebrow } from "~/components/app/kit";
 import { CodeBlock } from "./code-block";
 
-/** The public API reference (the long form is docs/API.md in the repository). */
 
 const STEPS = (origin: string): { title: string; body: ReactNode; code: string; label?: string }[] => [
   {
     title: "Make a key",
-    body: "Create one above, then keep it with your code, as you would a password.",
+    body: "Create one above and keep it with your code, like a password.",
     code: `export TF=${origin}\nexport TF_KEY=tfk_your_key`,
   },
   {
     title: "Create a project",
-    body: (
-      <>
-        Items, labels and the price per label in CKB. Mark at least 12 items with a gold answer: workers are tested and checked on them.
-        Add a <code className="font-mono text-white/85">suggestion</code> (your model&apos;s guess) to every real item, and workers confirm or
-        correct it.
-      </>
-    ),
+    body: "Items, labels and the price per label. Give at least 12 items a gold answer (workers are tested on them); a suggestion on a real item lets workers confirm or correct your model.",
     code: `curl -s $TF/api/projects -H "Authorization: Bearer $TF_KEY" \\
   -H "content-type: application/json" -d '{
   "title": "Review sentiment",
@@ -36,14 +30,14 @@ const STEPS = (origin: string): { title: string; body: ReactNode; code: string; 
   },
   {
     title: "Register your Fiber node",
-    body: "The fnn node you pay from and get refunds to. It needs a channel to TaskFiber's node (its id is in /api/platform) with enough to send.",
+    body: "The fnn node you pay from and get refunds to.",
     code: `curl -s $TF/api/node -H "Authorization: Bearer $TF_KEY" \\
   -H "content-type: application/json" \\
   -d '{"nodeId": "02…your node_info pubkey", "kind": "external"}'`,
   },
   {
     title: "Get a channel",
-    body: "TaskFiber's node opens it; your node accepts with the share you chose (whole CKB, at least 150, about 100 of it stays as the channel's reserve) and needs that plus about 62 CKB on chain. Ready when the funding confirms (about a minute).",
+    body: "TaskFiber's node opens it and yours accepts with your share (at least 150 CKB, plus about 62 on chain). Ready in about a minute.",
     code: `curl -s -X POST $TF/api/node/channel -H "Authorization: Bearer $TF_KEY" \\
   -H "content-type: application/json" \\
   -d '{"purpose": "requester", "ref": "own:mylab0001", "shareCkb": 300}'
@@ -56,7 +50,7 @@ curl -s "$TF/api/node/setup?purpose=requester&ref=own:mylab0001" -H "Authorizati
   },
   {
     title: "Fund it",
-    body: "Ask for an invoice for the budget, and pay it from your node. The project goes live when the payment arrives.",
+    body: "Ask for an invoice for the budget and pay it from your node. The project goes live when it arrives.",
     code: `INVOICE=$(curl -s -X POST $TF/api/projects/$PROJECT/funding \\
   -H "Authorization: Bearer $TF_KEY" -H "content-type: application/json" -d '{}' \\
   | jq -r .funding.invoice)
@@ -68,12 +62,12 @@ curl -s http://127.0.0.1:8227 -H "content-type: application/json" -d '{
   },
   {
     title: "Collect results",
-    body: "A result is released when the workers behind it are paid. Wait for results.released, then download.",
+    body: "Results are released once their workers are paid: wait for results.released, then download.",
     code: `curl -s "$TF/api/projects/$PROJECT/results?format=csv" -H "Authorization: Bearer $TF_KEY"`,
   },
   {
     title: "Close and get the rest back",
-    body: "Closing stops new batches. When refund.invoice_requested arrives, make an invoice for that amount on your node and attach it.",
+    body: "Closing stops new batches. On refund.invoice_requested, attach an invoice from your node for that amount.",
     code: `curl -s -X POST $TF/api/projects/$PROJECT/close -H "Authorization: Bearer $TF_KEY"
 curl -s $TF/api/invoice-requests -H "Authorization: Bearer $TF_KEY"
 # new_invoice on your node for the amount, then:
@@ -136,124 +130,108 @@ TaskFiber-Signature: t=1796380800,v1=5f1c…
   "data": { "released": 18, "items": 60, "needsReview": 1 }
 }`;
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+/** A collapsible section of the guide: its title always shown, its body on demand. */
+function Fold({ id, title, summary, children, open = false }: { id: string; title: string; summary: string; children: ReactNode; open?: boolean }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-5">
-      <Display as="h2" className="text-2xl md:text-3xl">
-        {title}
-      </Display>
-      {children}
-    </section>
+    <details id={id} open={open} className="group glass scroll-mt-24 rounded-2xl">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+        <span>
+          <span className="block text-base font-semibold text-white">{title}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{summary}</span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="space-y-5 border-t border-white/10 px-5 py-5">{children}</div>
+    </details>
   );
 }
 
 const cell = "border-b border-white/10 py-3 pr-4 align-top";
 
-export function Reference({ origin }: { origin: string }) {
+/**
+ * The API guide: the quick start as numbered steps that open to their code,
+ * then the endpoint list, the webhook (settings, events, signatures) and the limits, each folded until asked for. The
+ * long form is docs/API.md in the repository. `webhook`: the account's webhook settings, when signed in.
+ */
+export function Reference({ origin, webhook }: { origin: string; webhook?: ReactNode }) {
   return (
-    <div className="space-y-16">
-      <Section id="quickstart" title="From script to refund">
-        <ol className="space-y-10">
+    <div className="space-y-4">
+      <section id="quickstart" className="scroll-mt-24 space-y-3">
+        <Eyebrow tone="muted">Quick start: from script to refund</Eyebrow>
+        <ol className="space-y-2">
           {STEPS(origin).map((s, i) => (
-            <li key={s.title} className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
-              <div className="flex gap-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-red-400/60 font-display text-xs text-red-300 tabular">{i + 1}</span>
-                <div>
-                  <h3 className="font-sans font-semibold text-base uppercase tracking-wide text-white">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+            <li key={s.title}>
+              <details open={i === 0} className="group glass rounded-2xl">
+                <summary className="flex cursor-pointer list-none items-start gap-4 px-5 py-4">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-semibold text-white tabular">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-white">{s.title}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{s.body}</span>
+                  </span>
+                  <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="px-5 pb-5">
+                  <CodeBlock code={s.code} label={s.label} />
                 </div>
-              </div>
-              <CodeBlock code={s.code} label={s.label} />
+              </details>
             </li>
           ))}
         </ol>
-      </Section>
+      </section>
 
-      <Section id="endpoints" title="Endpoints">
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          JSON over HTTPS, with your key as <code className="font-mono text-white/85">Authorization: Bearer</code>. Amounts are strings of
-          shannons (1 CKB = 100,000,000). Errors come as <code className="font-mono text-white/85">{"{ error: { code, message } }"}</code> with
-          the HTTP status. CKB testnet only.
+      <Fold id="endpoints" title="Endpoints" summary="JSON over HTTPS with your key as a Bearer token. Amounts in shannons (1 CKB = 100,000,000).">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Errors come as <code className="font-mono text-white/85">{"{ error: { code, message } }"}</code> with the HTTP status. CKB testnet only.
         </p>
         <div className="overflow-x-auto rounded-xl border border-white/10" tabIndex={0} role="region" aria-label="Endpoints">
           <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="text-xs text-white/60">
-              <tr>
-                <th className="border-b border-white/10 py-3 pl-4 pr-4 font-normal">Method</th>
-                <th className="border-b border-white/10 py-3 pr-4 font-normal">Path</th>
-                <th className="border-b border-white/10 py-3 pr-4 font-normal">What it does</th>
-              </tr>
-            </thead>
             <tbody>
               {ENDPOINTS.map(([m, p, what]) => (
                 <tr key={`${m} ${p}`}>
                   <td className={`${cell} whitespace-nowrap pl-4 font-mono text-xs text-red-300`}>{m}</td>
                   <td className={`${cell} whitespace-nowrap font-mono text-xs text-white`}>{p}</td>
-                  <td className={`${cell} text-muted-foreground`}>{what}</td>
+                  <td className={`${cell} text-xs text-muted-foreground`}>{what}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Section>
+      </Fold>
 
-      <Section id="webhooks" title="Webhook events">
-        <div className="grid gap-8 lg:grid-cols-2">
-          <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              Each event is a POST of the JSON on the right. Answer with any 2xx within 5 seconds. If not, we try again after 30 seconds,
-              2 minutes, 10 minutes, 1 hour and 6 hours, then stop.
-            </p>
-            <p>
-              An event can arrive twice (a retry after a slow answer): skip a <code className="font-mono text-white/85">TaskFiber-Delivery</code>{" "}
-              id you have seen. Check the signature before you trust the body.
-            </p>
-          </div>
-          <CodeBlock code={ENVELOPE} label="http" />
-        </div>
+      <Fold id="webhooks" title="Webhooks" summary="We POST signed JSON to your URL when something happens to your projects.">
+        {webhook}
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Answer with any 2xx within 5 seconds, or we try again after 30 s, 2 min, 10 min, 1 h and 6 h. An event can arrive twice: skip a{" "}
+          <code className="font-mono text-white/85">TaskFiber-Delivery</code> id you have seen.
+        </p>
         <div className="overflow-x-auto rounded-xl border border-white/10" tabIndex={0} role="region" aria-label="Webhook events">
-          <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="text-xs text-white/60">
-              <tr>
-                <th className="border-b border-white/10 py-3 pl-4 pr-4 font-normal">Event</th>
-                <th className="border-b border-white/10 py-3 pr-4 font-normal">When</th>
-                <th className="border-b border-white/10 py-3 pr-4 font-normal">data</th>
-              </tr>
-            </thead>
+          <table className="w-full min-w-[36rem] text-left text-sm">
             <tbody>
               {EVENTS.map(([type, when, data]) => (
                 <tr key={type}>
                   <td className={`${cell} whitespace-nowrap pl-4 font-mono text-xs text-white`}>{type}</td>
-                  <td className={`${cell} text-muted-foreground`}>{when}</td>
+                  <td className={`${cell} text-xs text-muted-foreground`}>{when}</td>
                   <td className={`${cell} font-mono text-xs text-white/75`}>{data}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Section>
-
-      <Section id="signatures" title="Check a signature">
-        <div className="grid gap-8 lg:grid-cols-2">
-          <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              <code className="font-mono text-white/85">TaskFiber-Signature</code> holds a time and an HMAC-SHA256 of{" "}
-              <code className="font-mono text-white/85">&lt;time&gt;.&lt;raw body&gt;</code>, keyed with your webhook&apos;s signing secret.
-              Compute it on the raw body, before any JSON parsing.
+        <div className="grid gap-4 lg:grid-cols-2">
+          <CodeBlock code={ENVELOPE} label="an event" />
+          <div className="space-y-2">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Check <code className="font-mono text-white/85">TaskFiber-Signature</code> on the raw body before you trust it, and refuse old times:
             </p>
-            <p>Refuse old times, so a recorded request cannot be replayed later.</p>
+            <CodeBlock code={VERIFY} label="node" />
           </div>
-          <CodeBlock code={VERIFY} label="node" />
         </div>
-      </Section>
+      </Fold>
 
-      <div className="border-t border-white/10 pt-6">
-        <Eyebrow tone="muted">Limits</Eyebrow>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Five active keys and one webhook per account. Up to 5,000 items per project. Paying from an fnn node outside TaskFiber&apos;s network
-          needs a channel your node can reach; we tested it with fnn v0.10.1 next to TaskFiber&apos;s own node.
-        </p>
-      </div>
+      <p className="px-1 pt-2 text-xs leading-relaxed text-muted-foreground">
+        Limits: 5 active keys and one webhook per account, up to 5,000 items per project. Your fnn node needs a channel TaskFiber&apos;s node can
+        reach (tested with fnn v0.10.1).
+      </p>
     </div>
   );
 }

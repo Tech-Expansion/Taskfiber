@@ -11,7 +11,7 @@ export function CkbMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 260 260" role="img" aria-label="CKB" className={cn("inline-block size-[0.95em] shrink-0 align-[-0.12em]", className)}>
       <title>CKB</title>
-      <circle cx="130" cy="130" r="130" fill="#f4f4f5" />
+      <circle cx="130" cy="130" r="122" fill="#f4f4f5" stroke="var(--ckb-mark-ring, #f4f4f5)" strokeWidth="16" />
       <g transform="translate(52.1 52.6) scale(0.75)" fill="#000">
         <polygon points="0,0 0,206.3 53.2,206.3 53.2,93.9 93.9,93.9" />
         <polygon points="154.5,0 154.5,112.4 113.8,112.4 207.7,206.3 207.7,0" />

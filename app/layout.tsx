@@ -7,6 +7,7 @@ import { AccountProvider } from "~/components/app/account-provider";
 import { AppHeader } from "~/components/app/app-header";
 import { NodeProvider } from "~/components/node/node-provider";
 import { SceneBackground } from "~/components/scene/scene-background";
+import { THEME_SCRIPT } from "~/components/app/theme";
 import "./globals.css";
 
 // The template's display face (Audiowide) and the two faces its layout loads (Geist, Geist Mono).
@@ -39,7 +40,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" className="dark">
+    // suppressHydrationWarning: THEME_SCRIPT may swap "dark" for "ckb" on <html> before React hydrates.
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className={`${geist.variable} ${audiowide.variable} ${geistMono.variable} ${digits.variable} font-sans antialiased overflow-x-clip`}>
         <SceneBackground />
         {/* The browser Fiber node lives here, above every page, so it keeps running wherever the visitor goes on the

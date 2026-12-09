@@ -19,6 +19,7 @@ export interface WorkerProjectCard {
   itemsForYou: number;
   /** The project's real items: how many have their final label (or wait for the requester's review), of all. */
   progress: { done: number; total: number };
+  createdAt: number;
   openBatchId: string | null;
   batchSize: number;
   /** Requester reputation: who pays, and what they have paid workers so far on TaskFiber. */
@@ -78,6 +79,7 @@ function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard
     standing: standing(ctx, accountId, p.id),
     itemsForYou,
     progress: { done: progress.done ?? 0, total: progress.total },
+    createdAt: p.createdAt,
     openBatchId: open?.id ?? null,
     batchSize: p.settings.batchSize,
     requester: requesterStats(ctx, p.requesterId),

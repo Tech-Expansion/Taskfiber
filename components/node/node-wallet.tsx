@@ -10,7 +10,7 @@ import { channelStateLabel } from "@/lib/wallets/fiber-browser/channels";
 import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
 import { CHANNEL_STATE } from "@/lib/wallets/fiber-browser/constants";
 import type { NodeChannel } from "@/lib/wallets/fiber-browser/node-port";
-import { Btn, CopyValue, Dot, Eyebrow, Field, Input, Notice, Spinner, usePoll } from "~/components/app/kit";
+import { Btn, CopyValue, Dot, Eyebrow, Field, Help, Input, Notice, Spinner, usePoll } from "~/components/app/kit";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { useFiberNode } from "~/components/node/node-provider";
 import { LiquidityBar } from "~/components/node/liquidity-bar";
@@ -103,7 +103,16 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
     <div className="space-y-4 border-t border-white/10 pt-4" data-node-wallet data-node-address={address}>
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-4">
-          <Eyebrow tone="muted">On-chain address</Eyebrow>
+          <span className="inline-flex items-center gap-1.5">
+            <Eyebrow tone="muted">On-chain address</Eyebrow>
+            <Help align="left">
+              Testnet CKB sent here (from the{" "}
+              <a href={FAUCET} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                faucet
+              </a>{" "}
+              or TaskFiber&apos;s grants) is what the node puts into its channels.
+            </Help>
+          </span>
           <a
             href={EXPLORER + address}
             target="_blank"
@@ -126,13 +135,6 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
             {onChain === null ? (balance.error ? "unavailable" : <Spinner />) : <CkbAmount value={ckb(onChain, 4)} />}
           </span>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Testnet CKB sent here (from the{" "}
-          <a href={FAUCET} target="_blank" rel="noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-red-300">
-            faucet
-          </a>{" "}
-          or TaskFiber&apos;s grants) is what the node puts into its channels.
-        </p>
       </div>
 
       <div className="space-y-2">
@@ -160,13 +162,13 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
 
       {purpose === "worker" ? null : !formOpen && !busy ? (
         hasReady ? (
-          <div className="space-y-1">
+          <div className="flex items-center gap-1">
             <Btn size="sm" tone="ghost" onClick={() => setFormOpen(true)} className="-ml-4">
               Open another channel
             </Btn>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Only needed when your channels cannot pay what a project needs: together they can pay <CkbAmount value={ckb(canPay, 2)} className="text-white" /> now.
-            </p>
+            <Help>
+              Only needed when your channels cannot pay what a project needs: together they can pay <CkbAmount value={ckb(canPay, 2)} /> now.
+            </Help>
           </div>
         ) : (
           <Btn size="sm" onClick={() => setFormOpen(true)} className="w-full">

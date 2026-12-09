@@ -4,7 +4,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, CopyValue, Display, Dot, Eyebrow, Notice, Panel, Spinner, StatusBadge, usePoll } from "~/components/app/kit";
+import { Btn, CopyValue, Display, Dot, Eyebrow, Help, Notice, Panel, Spinner, StatusBadge, stickyAside, usePoll } from "~/components/app/kit";
+import { cn } from "~/lib/utils";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
@@ -256,12 +257,14 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <ProjectProgress progress={project.progress} itemsForYou={project.itemsForYou} className="max-w-xl" />
         {readiness === "no-node" && (
           <Notice tone="warn">
-            Start your Fiber node first, in the &quot;Your Fiber node&quot; panel: payouts are sent to it. You can label now, but a
-            batch you pass waits for the node (up to 24 hours) before it is paid.
+            <span className="inline-flex items-center gap-1.5">
+              Start your Fiber node first: payouts are sent to it.
+              <Help>You can label now, but a batch you pass waits for your node (up to 24 hours) before it is paid.</Help>
+            </span>
           </Notice>
         )}
         {readiness === "no-channel" && (
-          <Notice>Your payout channel is being set up (1–3 minutes the first time). A batch you pass now is paid as soon as it is open.</Notice>
+          <Notice>Your payout channel is opening (1–3 minutes). Batches you pass now are paid once it is open.</Notice>
         )}
         {refusal && <Notice tone="warn">{refusal}</Notice>}
         <Btn tone="primary" size="lg" onClick={() => void nextBatch()} disabled={busy} chevron>
@@ -289,7 +292,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
         </div>
         {main}
       </div>
-      <aside className="space-y-4">
+      <aside className={cn("space-y-4", stickyAside)}>
         <NodePanel purpose="worker" compact />
         <PayoutSetupPanel qualified={status === "active" || status === "blocked"} earnings={earnings.data} />
         <EarningsPanel data={earnings.data} />

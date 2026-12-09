@@ -13,7 +13,7 @@ export function CodeBlock({ code, label, className }: { code: string; label?: st
       setTimeout(() => setCopied(false), 1_200);
     });
   return (
-    <div className={cn("relative min-w-0 rounded-xl border border-white/10 bg-black/45", className)}>
+    <div className={cn("relative min-w-0 rounded-xl border border-white/10 bg-[var(--code-bg)]", className)}>
       <div className="flex items-center justify-between gap-3 border-b border-white/10 py-1 pl-4 pr-1">
         <span className="font-mono text-[11px] text-white/55">{label ?? "shell"}</span>
         <button

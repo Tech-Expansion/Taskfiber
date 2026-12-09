@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner, useHydrated } from "~/components/app/kit";
+import { useState, type ReactNode } from "react";
+import { Btn, CopyValue, Dot, Eyebrow, Help, Input, Notice, Panel, Spinner, useHydrated } from "~/components/app/kit";
 import { nodeTone } from "~/components/app/node-badge";
 import { useFiberNode } from "~/components/node/node-provider";
 import { NodeWallet } from "~/components/node/node-wallet";
@@ -11,7 +11,18 @@ import { short } from "~/lib/format";
  * The visitor's browser Fiber node: create or unlock its key, start it, see it run, and (NodeWallet) its on-chain
  * address, balance and channels, with "Open channel". `suggestShareCkb`: the share a page needs from an own channel.
  */
-export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compact?: boolean; purpose: "worker" | "requester"; suggestShareCkb?: number }) {
+export function NodePanel({
+  purpose,
+  suggestShareCkb,
+  children,
+}: {
+  /** Kept for callers; the panel is the same size everywhere since its notes moved into "?" popovers. */
+  compact?: boolean;
+  purpose: "worker" | "requester";
+  suggestShareCkb?: number;
+  /** More sections inside the same card, under the node (the dashboard's payout channel and cash-out). */
+  children?: ReactNode;
+}) {
   const n = useFiberNode();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -59,9 +70,22 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
     );
   }
 
+  const title = (help: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      Your Fiber node <Help align="left">{help}</Help>
+    </span>
+  );
+
   if (n.state.phase === "running") {
     return (
-      <Panel label="Your Fiber node" right={right}>
+      <Panel
+        label={title(
+          purpose === "worker"
+            ? "Payouts land here. Keep this tab open while a payout is on its way; if you close it, payouts wait until you come back."
+            : "Funding is paid from here and refunds come back here. Keep this tab open while a payment is on its way.",
+        )}
+        right={right}
+      >
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <Eyebrow tone="muted">Node id</Eyebrow>
@@ -74,15 +98,9 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
               {n.connected ? "Connected" : "Connecting"}
             </span>
           </div>
-          {!compact && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {purpose === "worker"
-                ? "Payouts land here. Keep this tab open while a payout is on its way; if you close it, payouts wait until you come back."
-                : "Funding is paid from here and refunds come back here. Keep this tab open while a payment is on its way."}
-            </p>
-          )}
           {n.responderError && <Notice tone="warn">Invoice: {n.responderError}</Notice>}
           <NodeWallet purpose={purpose} suggestShareCkb={suggestShareCkb} />
+          {children}
         </div>
       </Panel>
     );
@@ -107,7 +125,14 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
   }
 
   return (
-    <Panel label="Your Fiber node" right={right}>
+    <Panel
+      label={title(
+        hasKey
+          ? "Your node's key is encrypted with your password in this browser and never leaves it. A lost password means a new node (testnet funds only)."
+          : "A key is made in this browser and encrypted with your password (at least 12 characters). It never leaves the browser. Payouts land in this node.",
+      )}
+      right={right}
+    >
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -115,11 +140,7 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
           void start();
         }}
       >
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {hasKey
-            ? "Unlock your node's key to start it. The key is encrypted in this browser and never leaves it."
-            : "Create your Fiber node: a key is generated in this browser and encrypted with your password (at least 12 characters). Nothing to install."}
-        </p>
+        <p className="text-xs text-muted-foreground">{hasKey ? "Unlock your node with its password." : "Runs in this browser. Nothing to install."}</p>
         <Input type="password" autoComplete={hasKey ? "current-password" : "new-password"} placeholder="Node password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {!hasKey && <Input type="password" autoComplete="new-password" placeholder="Repeat password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
         <Btn tone="primary" type="submit" disabled={busy || n.key.busy || !password || !n.platform} className="w-full" chevron>
@@ -127,12 +148,9 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
         </Btn>
         {(n.key.error || n.state.error) && <Notice tone="error">{n.key.error ?? n.state.error}</Notice>}
         {n.platformError && <Notice tone="error">{n.platformError}</Notice>}
-        {hasKey && n.key.record?.nodeId && (
-          <p className="text-xs text-muted-foreground">
-            Node {short(n.key.record.nodeId, 8, 6)} · lost password = new node (testnet funds only)
-          </p>
-        )}
+        {hasKey && n.key.record?.nodeId && <p className="text-xs text-muted-foreground">Node {short(n.key.record.nodeId, 8, 6)}</p>}
       </form>
+      {children && <div className="mt-4 space-y-4">{children}</div>}
     </Panel>
   );
 }

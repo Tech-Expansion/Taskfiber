@@ -7,7 +7,7 @@ import { KeysPanel } from "~/components/developers/keys-panel";
 import { Reference } from "~/components/developers/reference";
 import { WebhookPanel } from "~/components/developers/webhook-panel";
 
-/** The requester API: keys and the webhook for a signed-in requester, and the reference for everyone. */
+/** The API guide: a short intro, the account's keys, then the guide; the webhook lives in its section. */
 export default function DevelopersPage() {
   const { account, loading, demo } = useAccount();
   // The examples name this site; the server render uses the hosted address until the page knows its own.
@@ -15,43 +15,35 @@ export default function DevelopersPage() {
   useEffect(() => setOrigin(window.location.origin), []);
 
   return (
-    <div className="space-y-16">
-      <div className="max-w-3xl tf-in">
-        <Eyebrow>Developers</Eyebrow>
-        <Display className="mt-3 text-4xl md:text-6xl">THE REQUESTER API</Display>
-        <p className="mt-5 text-sm leading-relaxed text-muted-foreground md:text-base">
-          Everything the requester pages do, from your own code: create a project, fund it from your own Fiber node, hear about results by
-          webhook, download them, then close it and get the rest back. Use it to send your model&apos;s outputs for checking and take the
-          checked labels back into your pipeline.
+    <div className="mx-auto max-w-4xl space-y-8">
+      <div className="tf-in">
+        <Eyebrow>API</Eyebrow>
+        <Display className="mt-3 text-4xl md:text-5xl">API GUIDE</Display>
+        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Everything the Request pages do, from your code: create a project, fund it from your Fiber node, get results by webhook, close it and get
+          the rest back.
         </p>
       </div>
 
       {loading ? (
-        <div className="flex min-h-32 items-center justify-center">
+        <div className="flex min-h-24 items-center justify-center">
           <Spinner />
         </div>
       ) : account ? (
-        <div className="space-y-4">
-          {demo && (
-            <Notice tone="warn" title="Shared demo requester">
-              Every visitor shares this account, so it is read-only here. Exit (top right) and start your own account to make keys.
-            </Notice>
-          )}
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <KeysPanel readOnly={demo} />
-            <WebhookPanel readOnly={demo} />
-          </div>
+        <div className="space-y-3">
+          {demo && <Notice tone="warn">Shared demo account: read-only here. Exit (top right) and start your own account to make keys.</Notice>}
+          <KeysPanel readOnly={demo} origin={origin} />
         </div>
       ) : (
         <Notice title="Keys need an account">
-          <span className="block">Start a requester account (one field, a display name), then come back here to make a key.</span>
+          <span className="block">Start an account (one field, a display name), then come back to make a key.</span>
           <BtnLink href="/requester" tone="outline" size="sm" className="mt-3">
             Start an account
           </BtnLink>
         </Notice>
       )}
 
-      <Reference origin={origin} />
+      <Reference origin={origin} webhook={account ? <WebhookPanel readOnly={demo} bare /> : undefined} />
     </div>
   );
 }

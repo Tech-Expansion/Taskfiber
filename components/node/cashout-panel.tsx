@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { addressToScript } from "@/lib/wallets/fiber-browser/ckb-address";
 import { CHANNEL_STATE } from "@/lib/wallets/fiber-browser/constants";
 import type { NodeChannel } from "@/lib/wallets/fiber-browser/node-port";
-import { Btn, Input, Notice, Panel, usePoll } from "~/components/app/kit";
+import { Block, Btn, Help, Input, usePoll } from "~/components/app/kit";
 import { useFiberNode } from "~/components/node/node-provider";
 import { errorText } from "~/lib/api";
 import { ckb } from "~/lib/format";
@@ -17,7 +17,7 @@ import { CkbAmount } from "~/components/app/ckb-mark";
  * (earnings plus its reserve) to a CKB address the worker chooses (shutdown_channel with close_script). From there,
  * ecosystem tools (Twine, Dular, exchanges) take over; on testnet this is where the story ends.
  */
-export function CashOutPanel() {
+export function CashOutPanel({ bare = false }: { bare?: boolean }) {
   const n = useFiberNode();
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,7 +56,18 @@ export function CashOutPanel() {
   };
 
   return (
-    <Panel label="Cash out">
+    <Block
+      bare={bare}
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          Cash out
+          <Help align="left">
+            Closes your payout channel and sends your whole share, earnings plus your node&apos;s channel reserve, to a CKB address. From a CKB
+            wallet, tools such as Twine or Dular turn CKB into local currency (mainnet). New payouts then need a new channel.
+          </Help>
+        </span>
+      }
+    >
       {ready.length === 0 ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {closing.length ? "Your channel is closing; the CKB is on its way to your address." : "No payout channel yet. Earnings arrive in the channel TaskFiber opens to your node."}
@@ -70,9 +81,8 @@ export function CashOutPanel() {
           <Btn onClick={() => void cashOut()} disabled={busy || !address.trim()} className="w-full">
             Close channel & send to address
           </Btn>
-          <Notice>Includes your node&apos;s channel reserve. From a CKB wallet, ecosystem tools such as Twine or Dular can turn CKB into local currency (mainnet).</Notice>
         </div>
       )}
-    </Panel>
+    </Block>
   );
 }

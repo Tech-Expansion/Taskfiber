@@ -6,16 +6,17 @@ import { LayoutDashboard } from "lucide-react";
 import { useAccount } from "~/components/app/account-provider";
 import { navLinkClass, useHydrated } from "~/components/app/kit";
 import { NodeBadge } from "~/components/app/node-badge";
+import { ThemeToggle } from "~/components/app/theme";
 import { useFiberNode } from "~/components/node/node-provider";
 import { cn } from "~/lib/utils";
 
-// The same places on every page and every screen. The operator page is linked from the landing page's footer. The
-// dashboard (one account's node, channels, earnings, work and requests) is an icon on phones, where its name does not fit.
+// The same places on every page and every screen, the dashboard first. The operator page is linked
+// from the landing page's footer. The dashboard is an icon on phones, where its name does not fit.
 const NAV = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/work", label: "Work" },
   { href: "/requester", label: "Request" },
   { href: "/developers", label: "API" },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ];
 
 /**
@@ -32,7 +33,7 @@ export function AppHeader() {
   return (
     // pt: below the status bar of a phone with a notch (viewport-fit=cover); zero elsewhere.
     <header className="sticky top-0 z-40 border-b border-white/10 bg-background/55 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-8 sm:px-4 md:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-6 sm:px-4 md:px-8 lg:gap-8">
         {/* Under 390 px (small Android phones, iPhone SE) the name is "TF", so the links, the node and Exit fit. */}
         <Link href="/" aria-label="TaskFiber home" className="flex min-h-11 min-w-11 items-center gap-2">
           <span aria-hidden className="font-display text-base text-white min-[390px]:hidden">
@@ -72,6 +73,7 @@ export function AppHeader() {
           })}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-4">
+          <ThemeToggle />
           {showNode && <NodeBadge />}
           {account && (
             <span className="flex items-center gap-1 border-l border-white/15 pl-1 sm:gap-3 sm:pl-4">

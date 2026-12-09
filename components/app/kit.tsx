@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, HelpCircle } from "lucide-react";
 import { cn } from "~/lib/utils";
 
 /**
@@ -15,6 +15,12 @@ import { cn } from "~/lib/utils";
  * page, eyebrows), never a state: work in progress is sky blue, success and money received are green or white, and red
  * means an error only.
  */
+
+/**
+ * The right-hand column of the app pages (node, payout channel, earnings): it stays in view while the main column
+ * scrolls, and scrolls on its own when it is taller than the window. Phones stack it as before.
+ */
+export const stickyAside = "lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain";
 
 /**
  * The template's navigation: white capitals that turn red and glow on hover. Here rather than in app-header.tsx, so the
@@ -45,6 +51,28 @@ export function Panel({ children, className, label, right }: { children: ReactNo
         </header>
       )}
       <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * A Panel, or with `bare` the same content as a section inside another panel (a line above, the label as a heading): how
+ * the dashboard puts everything about the node into one card.
+ */
+export function Block({ bare, label, right, children, className }: { bare?: boolean; label: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
+  if (!bare)
+    return (
+      <Panel label={label} right={right} className={className}>
+        {children}
+      </Panel>
+    );
+  return (
+    <section className={cn("space-y-3 border-t border-white/10 pt-4", className)}>
+      <div className="flex items-center justify-between gap-4">
+        <Eyebrow tone="muted">{label}</Eyebrow>
+        {right}
+      </div>
+      <div>{children}</div>
     </section>
   );
 }
@@ -126,7 +154,7 @@ export function Dot({ tone }: { tone: DotTone }) {
         "inline-block h-2 w-2 shrink-0 rounded-full",
         tone === "ok" && "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153/0.8)]",
         tone === "warn" && "bg-amber-400",
-        tone === "bad" && "bg-red-500 glow-red-soft",
+        tone === "bad" && "bg-rose-500 shadow-[0_0_8px_rgb(244_63_94/0.6)]",
         tone === "idle" && "bg-white/35",
         tone === "busy" && "bg-sky-400 shadow-[0_0_8px_rgb(56_189_248/0.7)] tf-pulse",
       )}
@@ -150,7 +178,7 @@ export function Notice({ tone = "info", title, children, className }: { tone?: "
         "rounded-xl border-l-2 bg-card/80 px-4 py-3 text-sm leading-relaxed",
         tone === "info" && "border-white/40 text-muted-foreground",
         tone === "warn" && "border-amber-400 text-amber-100/90",
-        tone === "error" && "border-red-400 text-red-200",
+        tone === "error" && "border-rose-400 text-rose-200",
         tone === "ok" && "border-emerald-400 text-emerald-100/90",
         className,
       )}
@@ -205,7 +233,7 @@ export function StatusBadge({ children, tone = "idle", className }: { children: 
         "inline-flex items-center gap-2 rounded-md border px-2.5 py-1 font-sans text-xs font-semibold",
         tone === "ok" && "border-emerald-400/35 bg-emerald-400/12 text-emerald-200",
         tone === "warn" && "border-amber-400/35 bg-amber-400/12 text-amber-100",
-        tone === "bad" && "border-red-400/40 bg-red-500/12 text-red-200",
+        tone === "bad" && "border-rose-400/40 bg-rose-500/12 text-rose-200",
         tone === "busy" && "border-sky-400/35 bg-sky-400/12 text-sky-100",
         tone === "idle" && "border-white/15 bg-white/5 text-white/80",
         className,
@@ -265,5 +293,145 @@ export function useHydrated(): boolean {
     noSubscribe,
     () => true,
     () => false,
+  );
+}
+
+/**
+ * A "?" that opens a short explanation on click (or tap), so panels show one line and the details stay one click away
+ *. The note is placed against the window, under the "?", so a scrolling
+ * column (the sticky sidebar) cannot clip it. Escape, a click elsewhere, scrolling or resizing closes it.
+ */
+export function Help({ children, label = "What is this?", className }: { children: ReactNode; label?: string; className?: string; align?: "left" | "right" }) {
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const open = at !== null;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setAt(null);
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+  const toggle = () => {
+    if (open || !button.current) return setAt(null);
+    const r = button.current.getBoundingClientRect();
+    const width = Math.min(256, window.innerWidth - 16);
+    setAt({ left: Math.min(Math.max(8, r.left + r.width / 2 - width / 2), window.innerWidth - width - 8), top: r.bottom + 6 });
+  };
+  return (
+    <span ref={box} className={cn("relative inline-flex align-middle", className)}>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggle();
+        }}
+        className="-m-2 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-white pointer-coarse:size-11 pointer-coarse:-m-3.5"
+      >
+        <HelpCircle className="size-3.5" aria-hidden="true" />
+      </button>
+      {at && (
+        <span
+          role="note"
+          style={{ left: at.left, top: at.top, width: Math.min(256, window.innerWidth - 16) }}
+          className="fixed z-[60] block rounded-xl border border-white/15 bg-card p-3 text-left font-sans text-xs font-normal normal-case leading-relaxed tracking-normal text-white/85 shadow-xl shadow-black/40 [text-shadow:none]"
+        >
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** One page of a list, and the page count; the page is clamped when the list shrinks. */
+export function usePaged<T>(items: T[] | null | undefined, size: number): { rows: T[]; page: number; pages: number; setPage: (p: number) => void; total: number } {
+  const [page, setPage] = useState(1);
+  const list = items ?? [];
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const at = Math.min(page, pages);
+  return { rows: list.slice((at - 1) * size, at * size), page: at, pages, setPage, total: list.length };
+}
+
+/** Previous / page x of y / next, under a paged list. Hidden when everything fits on one page. */
+export function Pager({ page, pages, onPage, className }: { page: number; pages: number; onPage: (p: number) => void; className?: string }) {
+  if (pages <= 1) return null;
+  const btn = "inline-flex min-h-9 min-w-9 items-center justify-center rounded-full border border-white/15 text-white/80 transition-colors hover:border-white/35 hover:text-white disabled:opacity-35 disabled:pointer-events-none pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+  return (
+    <nav aria-label="Pages" className={cn("flex items-center justify-between gap-3 pt-3", className)}>
+      <button type="button" className={btn} onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
+        <ChevronLeft className="size-4" aria-hidden="true" />
+      </button>
+      <span className="text-xs text-muted-foreground tabular">
+        Page <span className="text-white">{page}</span> of {pages}
+      </span>
+      <button type="button" className={btn} onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label="Next page">
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </button>
+    </nav>
+  );
+}
+
+/** Pills to pick one of a few options (a filter or a tab), each with an optional count. */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+}: {
+  value: T;
+  options: { value: T; label: string; count?: number }[];
+  onChange: (v: T) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-1.5", className)}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors pointer-coarse:min-h-11",
+            value === o.value ? "border-white/40 bg-white/10 text-white" : "border-white/12 text-muted-foreground hover:border-white/25 hover:text-white",
+          )}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="tabular text-[11px] opacity-70">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A plain select in the kit's look, for sorting and the longer filters. */
+export function Select({ value, onChange, label, children, className }: { value: string; onChange: (v: string) => void; label: string; children: ReactNode; className?: string }) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn("min-h-9 rounded-full border border-white/15 bg-card px-3.5 text-xs text-white outline-none transition-colors hover:border-white/30 focus:border-red-400 pointer-coarse:min-h-11", className)}
+    >
+      {children}
+    </select>
   );
 }

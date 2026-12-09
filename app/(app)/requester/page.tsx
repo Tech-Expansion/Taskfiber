@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
-import { Bar, BtnLink, Display, Eyebrow, Tag, usePoll, type DotTone } from "~/components/app/kit";
+import { Bar, BtnLink, Display, Eyebrow, Pager, Segmented, StatusBadge, usePaged, usePoll, type DotTone } from "~/components/app/kit";
 import { api } from "~/lib/api";
 import { ckb } from "~/lib/format";
 import { TASK_NAMES, type TaskType } from "~/server/domain/categories";
@@ -37,6 +39,17 @@ export default function RequesterPage() {
 function RequesterHome() {
   const { demo } = useAccount();
   const { data } = usePoll(() => api<{ projects: ProjectRow[] }>("/api/projects").then((r) => r.projects), 6_000);
+  // Filters and pages: by state, by name, newest first.
+  const [status, setStatus] = useState<ProjectRow["status"] | "all">("all");
+  const [search, setSearch] = useState("");
+  const shown = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return (data ?? [])
+      .filter((p) => (status === "all" || p.status === status || (status === "closed" && p.status === "closing")) && words.every((w) => p.title.toLowerCase().includes(w)))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [data, status, search]);
+  const paged = usePaged(shown, 6);
+  const count = (s: ProjectRow["status"]) => (data ?? []).filter((p) => p.status === s || (s === "closed" && p.status === "closing")).length;
   return (
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-6 tf-in">
@@ -61,9 +74,42 @@ function RequesterHome() {
           </BtnLink>
         )}
       </div>
+      {(data?.length ?? 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-request-filters>
+          <Segmented<ProjectRow["status"] | "all">
+            label="Show"
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              paged.setPage(1);
+            }}
+            options={[
+              { value: "all", label: "All", count: data?.length ?? 0 },
+              { value: "active", label: "Live", count: count("active") },
+              { value: "funding", label: "Waiting for funding", count: count("funding") },
+              { value: "closed", label: "Closed", count: count("closed") },
+            ]}
+          />
+          <label className="relative ml-auto min-w-0 basis-56">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                paged.setPage(1);
+              }}
+              placeholder="Search your projects"
+              aria-label="Search your projects"
+              className="min-h-10 w-full rounded-full border border-white/15 bg-card/70 py-2 pl-10 pr-4 text-base text-white outline-none placeholder:text-white/40 focus:border-red-400 sm:pointer-fine:text-sm"
+            />
+          </label>
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {data?.length === 0 && <p className="text-sm text-muted-foreground">No projects yet.</p>}
-        {data?.map((p) => {
+        {(data?.length ?? 0) > 0 && shown.length === 0 && <p className="text-sm text-muted-foreground">No project matches.</p>}
+        {paged.rows.map((p) => {
           const spent = BigInt(p.escrow.rewards) + BigInt(p.escrow.fees);
           const funded = BigInt(p.escrow.funded);
           return (
@@ -71,7 +117,7 @@ function RequesterHome() {
               <Eyebrow tone="muted">{TASK_NAMES[p.taskType]}</Eyebrow>
               <div className="mt-2 font-sans font-semibold tracking-tight text-2xl group-hover:text-accent">{p.title}</div>
               <div className="mt-3">
-                <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
+                <StatusBadge tone={STATUS[p.status].tone}>{STATUS[p.status].text}</StatusBadge>
               </div>
               <div className="mt-5 grid grid-cols-3 gap-4 text-xs text-muted-foreground">
                 <div>
@@ -89,6 +135,7 @@ function RequesterHome() {
           );
         })}
       </div>
+      <Pager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
     </div>
   );
 }

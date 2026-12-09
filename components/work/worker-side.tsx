@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { CopyValue, Dot, Eyebrow, Notice, Panel, Spinner, Stat, type DotTone } from "~/components/app/kit";
+import { useEffect, type ReactNode } from "react";
+import { Block, CopyValue, Dot, Help, Notice, Pager, Panel, Spinner, Stat, usePaged, type DotTone } from "~/components/app/kit";
 import { useFiberNode, type SetupStep } from "~/components/node/node-provider";
 import { ago, ckb, plural, short } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
@@ -69,7 +69,7 @@ export function waitingPayouts(data: EarningsData | null): { count: number; amou
  * Before the node runs it says what is really waiting: "Your passed batches wait for it" was shown to a worker who had
  * only taken the (unpaid) qualification test, who then looked for a payout that never existed.
  */
-export function PayoutSetupPanel({ qualified, earnings }: { qualified: boolean; earnings: EarningsData | null }) {
+export function PayoutSetupPanel({ qualified, earnings, bare = false }: { qualified: boolean; earnings: EarningsData | null; bare?: boolean }) {
   const n = useFiberNode();
   const progress = n.setup.worker;
   const running = n.state.phase === "running" && n.registered;
@@ -78,32 +78,32 @@ export function PayoutSetupPanel({ qualified, earnings }: { qualified: boolean; 
     if (qualified && running) void n.ensureSetup("worker");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qualified, running]);
+  const label = (help: ReactNode) => (
+    <span className="inline-flex items-center gap-1.5">
+      Payout channel <Help align="left">{help}</Help>
+    </span>
+  );
+  const setupHelp = "TaskFiber sends your node a small testnet CKB grant for the channel's reserve, then opens a payment channel to it (1–3 minutes the first time). Payouts arrive through that channel.";
   if (!qualified) {
     return (
-      <Panel label="Payout channel">
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Pass a qualification test and TaskFiber sends your node a small testnet CKB grant for its channel reserve, then opens a
-          payment channel to it. Payouts arrive through that channel. The test itself is not paid.
-        </p>
-      </Panel>
+      <Block bare={bare} label={label(`${setupHelp} The qualification test itself is not paid.`)}>
+        <p className="text-xs text-muted-foreground">Opens after you pass a qualification test.</p>
+      </Block>
     );
   }
   if (!running) {
     return (
-      <Panel label="Payout channel">
-        {waiting.count > 0 ? (
-          <Notice tone="warn">
-            <CkbAmount value={ckb(waiting.amount, 2)} /> from {plural(waiting.count, "passed batch", "passed batches")} is waiting for you. Start your Fiber node
-            above: TaskFiber then opens your payout channel (1–3 minutes the first time) and sends it. Unclaimed payouts are
-            voided after 24 hours.
-          </Notice>
-        ) : (
-          <Notice tone="warn">
-            Start your Fiber node above: TaskFiber then opens your payout channel to it (1–3 minutes the first time). A batch you
-            pass before that waits, and is paid once the channel is open.
-          </Notice>
-        )}
-      </Panel>
+      <Block bare={bare} label={label(`${setupHelp} A batch you pass before it is open waits, and is paid once it is. Payouts nobody collects are voided after 24 hours.`)}>
+        <Notice tone="warn">
+          {waiting.count > 0 ? (
+            <>
+              <CkbAmount value={ckb(waiting.amount, 2)} /> is waiting for you. Start your Fiber node above to get it.
+            </>
+          ) : (
+            "Start your Fiber node above to get paid."
+          )}
+        </Notice>
+      </Block>
     );
   }
   const ready = progress?.step === "ready";
@@ -120,8 +120,9 @@ export function PayoutSetupPanel({ qualified, earnings }: { qualified: boolean; 
   );
   if (ready) {
     return (
-      <Panel
-        label="Payout channel"
+      <Block
+        bare={bare}
+        label={label(setupHelp)}
         right={
           <span className="inline-flex items-center gap-2 font-sans text-[11px] font-semibold uppercase tracking-wider text-emerald-300" data-payout-channel="open">
             <Dot tone="ok" /> Open
@@ -144,31 +145,37 @@ export function PayoutSetupPanel({ qualified, earnings }: { qualified: boolean; 
           </summary>
           <div className="mt-2">{steps}</div>
         </details>
-      </Panel>
+      </Block>
     );
   }
   return (
-    <Panel label="Payout channel" right={<Spinner />}>
+    <Block bare={bare} label={label(`${setupHelp} You can label meanwhile: a batch you pass now is paid once the channel is open.`)} right={<Spinner />}>
       {steps}
       {progress?.detail && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{progress.detail}</p>}
       {progress?.step === "error" && <Notice tone="error" className="mt-3">{progress.detail}</Notice>}
-      {waiting.count > 0 ? (
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-          <CkbAmount value={ckb(waiting.amount, 2)} className="text-white" /> from {plural(waiting.count, "passed batch", "passed batches")} is sent as soon as the channel is
-          ready.
+      {waiting.count > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          <CkbAmount value={ckb(waiting.amount, 2)} className="text-white" /> is sent once it is open.
         </p>
-      ) : (
-        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">You can label meanwhile: a batch you pass now is paid once the channel is ready.</p>
       )}
-    </Panel>
+    </Block>
   );
 }
 
-export function HistoryPanel({ data, limit = 10 }: { data: EarningsData | null; limit?: number }) {
-  const rows = data?.transfers.filter((t) => t.kind === "payout").slice(0, limit) ?? [];
+/** The account's payouts, newest first, a page at a time. */
+export function HistoryPanel({ data, pageSize = 8 }: { data: EarningsData | null; pageSize?: number }) {
+  const { rows, page, pages, setPage, total } = usePaged(data?.transfers.filter((t) => t.kind === "payout"), pageSize);
   return (
-    <Panel label="Payout history · Fiber payment hashes">
-      {rows.length === 0 ? (
+    <Panel
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          Payout history
+          <Help align="left">Each payout is a Fiber payment. Its payment hash is public; its preimage, shown after a batch is paid, is your receipt.</Help>
+        </span>
+      }
+      right={total > 0 ? <span className="text-xs text-muted-foreground tabular">{plural(total, "payout")}</span> : undefined}
+    >
+      {total === 0 ? (
         <p className="text-xs text-muted-foreground">No payouts yet. Each batch that passes its checks is paid here.</p>
       ) : (
         <ul className="divide-y divide-white/10">
@@ -186,9 +193,7 @@ export function HistoryPanel({ data, limit = 10 }: { data: EarningsData | null; 
           ))}
         </ul>
       )}
-      <Eyebrow tone="muted" className="mt-3 block">
-        The preimage of each paid hash is your receipt
-      </Eyebrow>
+      <Pager page={page} pages={pages} onPage={setPage} />
     </Panel>
   );
 }
@@ -204,6 +209,7 @@ export interface WorkerProject {
   itemsForYou: number;
   /** The project's real items with their final label, of all (server/services/views.ts). */
   progress: { done: number; total: number };
+  createdAt: number;
   openBatchId: string | null;
   batchSize: number;
   requester: { name: string; fundedProjects: number; paidToWorkers: string; payouts: number };

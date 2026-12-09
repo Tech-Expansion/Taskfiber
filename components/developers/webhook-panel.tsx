@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Btn, CopyValue, Field, Input, Notice, Panel, Tag, usePoll, type DotTone } from "~/components/app/kit";
+import { Block, Btn, CopyValue, Field, Input, Notice, StatusBadge, usePoll, type DotTone } from "~/components/app/kit";
 import { api, errorText } from "~/lib/api";
 import { ago } from "~/lib/format";
 
@@ -31,7 +31,7 @@ const STATUS: Record<Delivery["status"], { text: string; tone: DotTone }> = {
 };
 
 /** The account's webhook: its URL, signing secret, a test event, and what was sent lately. */
-export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
+export function WebhookPanel({ readOnly, bare = false }: { readOnly: boolean; bare?: boolean }) {
   const { data, error, reload } = usePoll(() => api<{ webhook: Webhook | null; deliveries: Delivery[] }>("/api/me/webhook"), 5_000);
   const hook = data?.webhook ?? null;
   const [url, setUrl] = useState("");
@@ -70,25 +70,21 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
   };
 
   return (
-    <Panel className="min-w-0" label="Webhook" right={hook ? <Tag tone="ok">On</Tag> : <Tag tone="idle">Off</Tag>}>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        We POST signed JSON to your URL when a project is funded, results are released, an item needs your review, and the refund is
-        on its way. Only events from the moment you set it are sent.
-      </p>
+    <Block bare={bare} className={bare ? "min-w-0 border-t-0 pt-0" : "min-w-0"} label="Your webhook" right={hook ? <StatusBadge tone="ok">On</StatusBadge> : <StatusBadge tone="idle">Off</StatusBadge>}>
       {error && (
-        <Notice tone="error" className="mt-4">
+        <Notice tone="error" className="mb-4">
           Could not load the webhook: {error}. Trying again every 5 seconds.
         </Notice>
       )}
       {!readOnly && (
         <form
-          className="mt-5 space-y-3"
+          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <Field label="Endpoint URL" hint="https only. Addresses on private networks are refused.">
+          <Field label="Endpoint URL" hint="https only. Only events from the moment you save it are sent. Testing locally? Use a tunnel: TaskFiber cannot reach localhost.">
             <Input
               type="url"
               inputMode="url"
@@ -153,16 +149,11 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
                   {d.lastError && d.status !== "delivered" ? ` · ${d.lastError}` : ""}
                 </div>
               </div>
-              <Tag tone={STATUS[d.status].tone}>{STATUS[d.status].text}</Tag>
+              <StatusBadge tone={STATUS[d.status].tone}>{STATUS[d.status].text}</StatusBadge>
             </li>
           ))}
         </ul>
       </div>
-      {!hook && !readOnly && (
-        <Notice className="mt-5">
-          Testing on your laptop? Use a tunnel or a request bin with an https URL; TaskFiber cannot reach localhost.
-        </Notice>
-      )}
-    </Panel>
+    </Block>
   );
 }
