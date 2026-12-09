@@ -4,14 +4,14 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, CopyValue, Display, Dot, Eyebrow, Notice, Panel, Spinner, Tag, usePoll } from "~/components/app/kit";
+import { Btn, CopyValue, Display, Dot, Eyebrow, Notice, Panel, Spinner, StatusBadge, usePoll } from "~/components/app/kit";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
-import { ProjectAbout } from "~/components/work/project-facts";
+import { ProjectAbout, ProjectProgress } from "~/components/work/project-facts";
 import { api, errorText } from "~/lib/api";
-import { ckb, pct, plural, short } from "~/lib/format";
+import { ckb, pct, short } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
 
 interface Qualification {
@@ -51,8 +51,20 @@ export default function ProjectWorkPage({ params }: { params: Promise<{ projectI
   );
 }
 
+/**
+ * Where the worker's payouts stand before a batch: whether the node runs and the payout channel is open. A worker can
+ * label before either is ready (the batch's payout waits, docs/ARCHITECTURE.md "Batch payout"), but should know that
+ * the money waits for them.
+ */
+function useNodeReadiness(): "no-node" | "no-channel" | "ready" {
+  const n = useFiberNode();
+  if (n.state.phase !== "running") return "no-node";
+  return n.setup.worker?.step === "ready" ? "ready" : "no-channel";
+}
+
 function ProjectWork({ projectId }: { projectId: string }) {
   const { kickInvoices } = useFiberNode();
+  const readiness = useNodeReadiness();
   // One project by id, so the link of an unlisted project works too.
   const projectQ = usePoll(() => api<{ project: WorkerProject }>(`/api/work/projects/${projectId}`).then((r) => r.project), 10_000, [projectId]);
   const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 1_000);
@@ -149,7 +161,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
   }
 
   let main: React.ReactNode;
-  if (result) main = <BatchResultView result={result} earnings={earnings.data} onNext={nextBatch} busy={busy} />;
+  if (result) main = <BatchResultView result={result} earnings={earnings.data} readiness={readiness} onNext={nextBatch} busy={busy} />;
   else if (batch)
     main = (
       <Labeler
@@ -170,8 +182,8 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <Eyebrow>Qualification</Eyebrow>
         <Display className="text-4xl md:text-5xl">PROVE IT ONCE</Display>
         <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-          {project.rules.qualificationItems} items with known answers. Get at least {project.rules.qualificationPass} right to unlock paid batches. 9 or 10
-          makes you a high-trust worker: your labels count on their own, with a 20% random audit.
+          {project.rules.qualificationItems} items with known answers. Get at least {project.rules.qualificationPass} right to unlock paid batches; the test
+          itself is not paid. 9 or 10 makes you a high-trust worker: your labels count on their own, with a 20% random audit.
         </p>
         <Panel label="Instructions">
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{project.instructions}</p>
@@ -219,14 +231,38 @@ function ProjectWork({ projectId }: { projectId: string }) {
       <div className="space-y-6 tf-in">
         <Eyebrow>Batches</Eyebrow>
         <Display className="text-4xl md:text-5xl">READY FOR A BATCH</Display>
-        <div className="flex flex-wrap gap-2">
-          <Tag tone="ok">accuracy {pct(project.standing.accuracy)}</Tag>
-          {project.standing.tier && <Tag>{project.standing.tier} trust</Tag>}
-          <Tag>{plural(project.itemsForYou, "item")} left for you</Tag>
-          <Tag>
-            <CkbAmount value={ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} /> per full batch
-          </Tag>
-        </div>
+        <dl className="grid max-w-xl grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <dt>
+              <Eyebrow tone="muted">Accuracy</Eyebrow>
+            </dt>
+            <dd className="text-lg font-semibold tabular text-white">{pct(project.standing.accuracy)}</dd>
+          </div>
+          <div className="space-y-1">
+            <dt>
+              <Eyebrow tone="muted">Trust</Eyebrow>
+            </dt>
+            <dd className="text-lg font-semibold capitalize text-white">{project.standing.tier ?? "—"}</dd>
+          </div>
+          <div className="space-y-1">
+            <dt>
+              <Eyebrow tone="muted">Full batch pays</Eyebrow>
+            </dt>
+            <dd className="text-lg font-semibold tabular text-white">
+              <CkbAmount value={ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} />
+            </dd>
+          </div>
+        </dl>
+        <ProjectProgress progress={project.progress} itemsForYou={project.itemsForYou} className="max-w-xl" />
+        {readiness === "no-node" && (
+          <Notice tone="warn">
+            Start your Fiber node first, in the &quot;Your Fiber node&quot; panel: payouts are sent to it. You can label now, but a
+            batch you pass waits for the node (up to 24 hours) before it is paid.
+          </Notice>
+        )}
+        {readiness === "no-channel" && (
+          <Notice>Your payout channel is being set up (1–3 minutes the first time). A batch you pass now is paid as soon as it is open.</Notice>
+        )}
         {refusal && <Notice tone="warn">{refusal}</Notice>}
         <Btn tone="primary" size="lg" onClick={() => void nextBatch()} disabled={busy} chevron>
           {project.openBatchId ? "Continue your batch" : "Get a batch"}
@@ -244,28 +280,37 @@ function ProjectWork({ projectId }: { projectId: string }) {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
-        <Link href="/work" className="-my-3 inline-flex min-h-11 items-center font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
+        <Link href="/work" className="-my-3 inline-flex min-h-11 items-center font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
         <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-white/10 pb-4">
-          <div className="font-display text-2xl">{project.title}</div>
-          <span className="inline-flex items-center gap-2 font-display text-[10px] uppercase tracking-wider text-muted-foreground">
-            <Dot tone={STANDING[project.standing.status].tone} />
-            {STANDING[project.standing.status].text}
-          </span>
+          <div className="font-sans font-semibold tracking-tight text-2xl">{project.title}</div>
+          <StatusBadge tone={STANDING[project.standing.status].tone}>{STANDING[project.standing.status].text}</StatusBadge>
         </div>
         {main}
       </div>
       <aside className="space-y-4">
         <NodePanel purpose="worker" compact />
+        <PayoutSetupPanel qualified={status === "active" || status === "blocked"} earnings={earnings.data} />
         <EarningsPanel data={earnings.data} />
-        <PayoutSetupPanel qualified={status === "active" || status === "blocked"} />
       </aside>
     </div>
   );
 }
 
-function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResult; earnings: EarningsData | null; onNext: () => void; busy: boolean }) {
+function BatchResultView({
+  result,
+  earnings,
+  readiness,
+  onNext,
+  busy,
+}: {
+  result: BatchResult;
+  earnings: EarningsData | null;
+  readiness: ReturnType<typeof useNodeReadiness>;
+  onNext: () => void;
+  busy: boolean;
+}) {
   const payout = result.payout ? earnings?.transfers.find((t) => t.id === result.payout!.id) : null;
   const paid = payout?.status === "paid";
   const [paidIn, setPaidIn] = useState<number | null>(null);
@@ -294,7 +339,7 @@ function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResu
   return (
     <div className="space-y-6 tf-in">
       <Eyebrow>Batch result · checks {result.goldCorrect}/{result.goldTotal} · accuracy {pct(result.accuracy)}</Eyebrow>
-      <Display className={paid ? "text-5xl text-accent md:text-7xl" : "text-5xl md:text-7xl"}>
+      <Display className={paid ? "text-5xl text-emerald-300 md:text-7xl" : "text-5xl md:text-7xl"}>
         {paid ? (
           <>
             PAID <CkbAmount value={ckb(result.payout?.amount, 4)} />
@@ -311,6 +356,13 @@ function BatchResultView({ result, earnings, onNext, busy }: { result: BatchResu
             {paidIn !== null && <span className="text-muted-foreground">· {(paidIn / 1000).toFixed(1)} s after you submitted</span>}
           </div>
           {payout?.lastError && !paid && <p className="text-xs text-muted-foreground">{payout.lastError}</p>}
+          {payout && !paid && readiness === "no-node" && (
+            <Notice tone="warn">
+              Your Fiber node is not running, so this payout waits. Start it in the &quot;Your Fiber node&quot; panel: it is sent once your
+              payout channel is open (unclaimed payouts are voided after 24 hours).
+            </Notice>
+          )}
+          {payout && !paid && readiness === "no-channel" && <Notice>Sent as soon as your payout channel is open (1–3 minutes the first time).</Notice>}
           {payout?.paymentHash && (
             <div className="grid gap-1">
               <Eyebrow tone="muted">Payment hash</Eyebrow>

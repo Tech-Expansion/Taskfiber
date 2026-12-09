@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner } from "~/components/app/kit";
-import { nodeTone } from "~/components/app/app-header";
+import { Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner, useHydrated } from "~/components/app/kit";
+import { nodeTone } from "~/components/app/node-badge";
 import { useFiberNode } from "~/components/node/node-provider";
 import { NodeWallet } from "~/components/node/node-wallet";
 import { short } from "~/lib/format";
@@ -16,7 +16,8 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const hasKey = !!n.key.record;
+  // After hydration only: the key is read from localStorage on the client's first render, which the server cannot see.
+  const hasKey = useHydrated() && !!n.key.record;
 
   const start = async () => {
     setBusy(true);
@@ -30,7 +31,7 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
   };
 
   const right = (
-    <span className="inline-flex items-center gap-2 font-display text-[10px] uppercase tracking-wider text-muted-foreground">
+    <span className="inline-flex items-center gap-2 font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground">
       <Dot tone={nodeTone(n.state.phase, n.connected)} />
       {n.state.phase}
     </span>
@@ -81,7 +82,7 @@ export function NodePanel({ compact = false, purpose, suggestShareCkb }: { compa
             </p>
           )}
           {n.responderError && <Notice tone="warn">Invoice: {n.responderError}</Notice>}
-          <NodeWallet suggestShareCkb={suggestShareCkb} />
+          <NodeWallet purpose={purpose} suggestShareCkb={suggestShareCkb} />
         </div>
       </Panel>
     );

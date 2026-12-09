@@ -18,7 +18,7 @@ function Group({ title, note, open, children }: { title: string; note: string; o
     <details open={open} className="group glass rounded-2xl [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3">
         <span>
-          <span className="block font-display text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{title}</span>
+          <span className="block font-sans font-semibold text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{title}</span>
           <span className="mt-1 block text-xs text-muted-foreground">{note}</span>
         </span>
         <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180" aria-hidden="true" />
@@ -126,7 +126,7 @@ export function ProjectFields({ draft, set }: { draft: FieldsDraft; set: (patch:
           </Field>
         </div>
         <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <legend className="mb-2 font-display text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Visibility</legend>
+          <legend className="mb-2 font-sans font-semibold text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Visibility</legend>
           {(
             [
               ["public", "Public", "Listed for every worker."],

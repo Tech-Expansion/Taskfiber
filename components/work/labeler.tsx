@@ -127,7 +127,7 @@ export function Labeler({
   // Sits on the option's top border, so it takes no width from the label (long labels on a phone). Last in the button,
   // so the button's accessible name starts with the label ("neutral 3 Model's guess").
   const guessTag = (
-    <span className="absolute -top-2.5 right-3 rounded-md border border-dashed border-sky-300/70 bg-background px-1.5 py-0.5 font-display text-[10px] uppercase tracking-wider text-sky-200">
+    <span className="absolute -top-2.5 right-3 rounded-md border border-dashed border-sky-300/70 bg-background px-1.5 py-0.5 font-sans font-semibold text-[10px] uppercase tracking-wider text-sky-200">
       Model&apos;s guess
     </span>
   );
@@ -147,7 +147,7 @@ export function Labeler({
       {item.suggestion && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-sky-300/50 bg-sky-400/5 px-4 py-3" data-suggestion={item.suggestion}>
           <span className="text-sm">
-            The requester&apos;s model guesses <strong className="font-display uppercase tracking-wide">{taskType === "pairwise" ? `Response ${item.suggestion}` : item.suggestion}</strong>. Check it: some guesses are wrong.
+            The requester&apos;s model guesses <strong className="font-sans font-semibold uppercase tracking-wide">{taskType === "pairwise" ? `Response ${item.suggestion}` : item.suggestion}</strong>. Check it: some guesses are wrong.
           </span>
           <Btn size="sm" onClick={() => choose(item.suggestion!)} aria-keyshortcuts="S">
             Accept <span className="ml-1 rounded border border-white/30 px-1 text-[10px]">S</span>
@@ -176,7 +176,7 @@ export function Labeler({
                   )}
                 >
                   <span className="flex items-center justify-between">
-                    <span className={cn("font-display text-2xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
+                    <span className={cn("font-sans font-semibold text-2xl", picked ? "text-accent" : "text-foreground")}>Response {side}</span>
                     <span className="border border-white/15 px-2 py-0.5 text-xs text-muted-foreground rounded-lg">{side}</span>
                   </span>
                   <span className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{text}</span>
@@ -188,7 +188,7 @@ export function Labeler({
           <button
             type="button"
             onClick={toggleError}
-            className="inline-flex min-h-11 items-center gap-3 text-left font-display text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-3 text-left font-sans font-semibold text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
           >
             <span className="border border-white/15 px-2 py-0.5 text-[10px] rounded-lg">E</span>
             Contains a factual error?{" "}
@@ -225,7 +225,7 @@ export function Labeler({
                     picked ? "border-red-400 bg-red-500/10 text-red-300 glow-red-soft" : "border-white/10 hover:border-red-400/60",
                   )}
                 >
-                  <span className="min-w-0 break-words font-display text-lg uppercase sm:text-xl">{label}</span>
+                  <span className="min-w-0 break-words font-sans font-semibold text-lg uppercase sm:text-xl">{label}</span>
                   {i < 9 && <span className="text-xs text-muted-foreground">{i + 1}</span>}
                   {item.suggestion === label && guessTag}
                 </button>
@@ -247,7 +247,7 @@ export function Labeler({
           <Btn size="sm" onClick={() => go(index + 1)} disabled={index === items.length - 1} aria-label="Next">
             <ArrowRight className="size-3" />
           </Btn>
-          <span className="hidden font-display text-[10px] uppercase tracking-wider text-muted-foreground md:inline">{shortcuts}</span>
+          <span className="hidden font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground md:inline">{shortcuts}</span>
         </div>
         <Btn tone="primary" onClick={submit} disabled={!done || busy} chevron>
           {busy ? "Submitting" : done ? submitLabel : `${answered} / ${items.length} answered`}

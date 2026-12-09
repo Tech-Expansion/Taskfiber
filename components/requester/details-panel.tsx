@@ -54,7 +54,7 @@ export function DetailsPanel({ projectId, details: d, settings: r }: { projectId
         </ul>
         {d.internalNote && (
           <div className="rounded-xl border-l-2 border-white/30 bg-card/80 px-3 py-2">
-            <div className="mb-1 font-display text-[10px] uppercase tracking-wider">Internal note (only you)</div>
+            <div className="mb-1 font-sans font-semibold text-[10px] uppercase tracking-wider">Internal note (only you)</div>
             <p className="whitespace-pre-wrap text-white/85">{d.internalNote}</p>
           </div>
         )}

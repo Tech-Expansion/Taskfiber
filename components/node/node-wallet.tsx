@@ -13,6 +13,7 @@ import type { NodeChannel } from "@/lib/wallets/fiber-browser/node-port";
 import { Btn, CopyValue, Dot, Eyebrow, Field, Input, Notice, Spinner, usePoll } from "~/components/app/kit";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { useFiberNode } from "~/components/node/node-provider";
+import { LiquidityBar } from "~/components/node/liquidity-bar";
 import { Qr } from "~/components/requester/qr";
 import { ckb } from "~/lib/format";
 import { defaultShare, parseShare, shareProblem } from "~/server/domain/own-channel";
@@ -46,18 +47,23 @@ export function usePlatformChannels() {
 
 /**
  * Under "Your Fiber node", while it runs: its on-chain address (send testnet CKB here), its on-chain balance, its
- * channels with TaskFiber, and "Open channel": TaskFiber's node opens a channel to this node, which accepts with a share
- * of its own on-chain CKB (no grant). `suggestShareCkb`: the share a page needs, such as a project's budget plus the
- * channel reserve.
+ * channels with TaskFiber (each ready one as a bar: what the node can pay, what it can receive), and, on requester
+ * pages, "Open channel": TaskFiber's node opens a channel to this node, which accepts with a share of its own on-chain
+ * CKB (no grant). `suggestShareCkb`: the share a page needs, such as a project's budget plus the channel reserve.
+ *
+ * Worker pages do not offer "Open channel": TaskFiber opens the payout channel itself after the qualification ("Payout
+ * channel"), and a second button there only raised the question of why one would need it (tester feedback,
+ * 2026-12-08). On requester pages it is the main action while the node has no channel, and a quieter "Open another
+ * channel", with the reason to, once it has one.
  */
-export function NodeWallet({ suggestShareCkb }: { suggestShareCkb?: number }) {
+export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "requester"; suggestShareCkb?: number }) {
   const n = useFiberNode();
   const config = useMemo(() => readBrowserNodeConfig(), []);
   const rpc = useMemo(() => new CkbRpcClient(config.ckbRpcUrl), [config]);
   const lock = n.state.info?.fundingLockScript ?? null;
   const address = useMemo(() => (lock ? scriptToAddress(lock, config.network) : null), [lock, config]);
   const balance = usePoll<bigint | null>(async () => (lock ? rpc.spendableCapacity(lock) : null), 15_000, [lock, rpc]);
-  const { channels, reload: reloadChannels } = usePlatformChannels();
+  const { channels, reload: reloadChannels, canPay } = usePlatformChannels();
   const [showQr, setShowQr] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [shareText, setShareText] = useState<string | null>(null);
@@ -68,6 +74,7 @@ export function NodeWallet({ suggestShareCkb }: { suggestShareCkb?: number }) {
   const [busy, setBusy] = useState(false);
 
   if (!n.node || !address) return null;
+  const hasReady = (channels ?? []).some((c) => c.state === CHANNEL_STATE.READY);
   const onChain = balance.data ?? null;
   const text = shareText ?? String(defaultShare(onChain, suggestShareCkb));
   const share = parseShare(text);
@@ -133,28 +140,39 @@ export function NodeWallet({ suggestShareCkb }: { suggestShareCkb?: number }) {
         {channels === null ? (
           <Spinner />
         ) : channels.length === 0 ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">No channel yet.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {purpose === "worker" ? "No channel yet. TaskFiber opens your payout channel after you pass a qualification test." : "No channel yet."}
+          </p>
         ) : (
-          <ul className="space-y-1.5" data-node-channels>
+          <ul className="space-y-3" data-node-channels>
             {channels.map((c) => (
-              <li key={c.channelId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs" data-channel-state={c.state}>
+              <li key={c.channelId} className="space-y-1.5 text-xs" data-channel-state={c.state}>
                 <span className="inline-flex items-center gap-2">
                   <Dot tone={c.state === CHANNEL_STATE.READY ? "ok" : c.state === CHANNEL_STATE.SHUTTING_DOWN ? "idle" : "busy"} />
                   {channelStateLabel(c.state)}
                 </span>
-                <span className="tabular text-muted-foreground">
-                  pay <CkbAmount value={ckb(c.localBalance, 2)} className="text-white" /> · receive <CkbAmount value={ckb(c.remoteBalance, 2)} className="text-white" />
-                </span>
+                {c.state === CHANNEL_STATE.READY && <LiquidityBar pay={c.localBalance} receive={c.remoteBalance} />}
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {!formOpen && !busy ? (
-        <Btn size="sm" onClick={() => setFormOpen(true)} className="w-full">
-          Open a channel
-        </Btn>
+      {purpose === "worker" ? null : !formOpen && !busy ? (
+        hasReady ? (
+          <div className="space-y-1">
+            <Btn size="sm" tone="ghost" onClick={() => setFormOpen(true)} className="-ml-4">
+              Open another channel
+            </Btn>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Only needed when your channels cannot pay what a project needs: together they can pay <CkbAmount value={ckb(canPay, 2)} className="text-white" /> now.
+            </p>
+          </div>
+        ) : (
+          <Btn size="sm" onClick={() => setFormOpen(true)} className="w-full">
+            Open a channel
+          </Btn>
+        )
       ) : (
         <form
           className="space-y-3"

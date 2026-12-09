@@ -66,7 +66,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
     <div className="max-h-[420px] overflow-auto">
       <table className="w-full font-mono text-[11px]">
         <thead className="sticky top-0 bg-card text-left text-muted-foreground">
-          <tr>{head.map((h) => <th key={h} className="font-display whitespace-nowrap px-2 py-2 font-normal uppercase tracking-wider text-[10px]">{h}</th>)}</tr>
+          <tr>{head.map((h) => <th key={h} className="font-sans font-semibold whitespace-nowrap px-2 py-2 font-normal uppercase tracking-wider text-[10px]">{h}</th>)}</tr>
         </thead>
         <tbody className="[&_td]:whitespace-nowrap [&_td]:px-2 [&_td]:py-1.5 [&_tr]:border-t [&_tr]:border-white/10">{children}</tbody>
       </table>
@@ -84,7 +84,7 @@ function Overview({ data }: { data: Overview }) {
           {data.node.info && <CopyValue className="mt-3" value={data.node.info.nodeId} display={short(data.node.info.nodeId, 8, 6)} />}
         </Panel>
         <Panel label="Can pay out now">
-          <Stat label="Across ready channels" value={<CkbAmount value={ckb(data.node.liquidity.platformCanSend, 0)} />} sub="Reserve excluded" accent />
+          <Stat label="Across ready channels" value={<CkbAmount value={ckb(data.node.liquidity.platformCanSend, 0)} />} sub="Reserve excluded" />
         </Panel>
         <Panel label="Grant wallet">
           <Stat label="Testnet balance" value={data.grantWallet ? <CkbAmount value={ckb(data.grantWallet.balance, 0)} /> : "—"} sub={data.grantWallet ? short(data.grantWallet.address, 10, 6) : "not configured"} />

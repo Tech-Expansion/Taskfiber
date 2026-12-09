@@ -156,7 +156,7 @@ function NewProject() {
                   onClick={() => switchType(t)}
                   className={cn("rounded-2xl border bg-card/85 p-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]", taskType === t ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60")}
                 >
-                  <div className={cn("font-display text-xl", taskType === t && "text-accent")}>{TASK_NAMES[t]}</div>
+                  <div className={cn("font-sans font-semibold text-xl", taskType === t && "text-accent")}>{TASK_NAMES[t]}</div>
                   <div className="mt-1 text-xs text-muted-foreground">{TASK_BLURBS[t]}</div>
                 </button>
               ))}
@@ -184,12 +184,12 @@ function NewProject() {
               <Btn type="button" onClick={() => void loadSample()} disabled={busy}>
                 Use the sample dataset
               </Btn>
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-display text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
                 Upload CSV / JSON
                 <input type="file" accept=".csv,.json,application/json,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void loadFile(e.target.files[0])} />
               </label>
               {taskType === "image" && (
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-display text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
                   Upload images
                   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className="hidden" onChange={(e) => e.target.files?.length && void uploadImages(e.target.files)} />
                 </label>
@@ -264,8 +264,8 @@ function NewProject() {
             <Row k="Platform fee (12%)" v={estimate ? <CkbAmount value={ckb(estimate.fee, 4)} /> : "—"} />
             <div className="border-t border-white/10 pt-3">
               <div className="flex items-baseline justify-between">
-                <span className="font-display uppercase tracking-wider text-[10px] text-muted-foreground">Fund once</span>
-                <span className="font-display text-3xl text-accent tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
+                <span className="font-sans font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">Fund once</span>
+                <span className="font-display text-3xl text-white tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">You pay only for labels that were paid to workers, plus 12%. The rest is refunded over Fiber when you close the project.</p>
             </div>

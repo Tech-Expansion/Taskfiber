@@ -1,25 +1,57 @@
 import { CalendarClock, ExternalLink, Languages, MessageCircle, ShieldAlert } from "lucide-react";
-import { Panel, Tag } from "~/components/app/kit";
+import { Fragment } from "react";
+import { Bar, Panel, StatusBadge } from "~/components/app/kit";
 import type { ProjectDetailsView, WorkerProject } from "~/components/work/worker-side";
 import { CATEGORY_NAMES } from "~/server/domain/categories";
 
 /** "20 Dec, 18:00" in the visitor's time zone. */
 export const closeDate = (ms: number) => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Chips for a project card: category, languages, sensitive content, close date, tags. */
-export function ProjectChips({ details }: { details: ProjectDetailsView }) {
+/**
+ * A project card's facts, each kind with its own look so a card scans fast (tester feedback, 2026-12-08): states are
+ * badges (ProjectFlags), the project's progress is a bar with its numbers (ProjectProgress), and what the project is
+ * about (category, languages, close date, tags) is quiet text (ProjectMeta).
+ */
+export function ProjectFlags({ details }: { details: ProjectDetailsView }) {
+  return details.sensitive ? <StatusBadge tone="warn">Sensitive content</StatusBadge> : null;
+}
+
+export function ProjectMeta({ details }: { details: ProjectDetailsView }) {
+  const parts = [
+    details.category ? <span className="font-medium text-white/80">{CATEGORY_NAMES[details.category]}</span> : null,
+    details.languages.length > 0 ? <span>{details.languages.join(", ")}</span> : null,
+    details.closesAt !== null ? <span>Closes {closeDate(details.closesAt)}</span> : null,
+  ].filter(Boolean);
+  if (parts.length === 0 && details.tags.length === 0) return null;
   return (
-    <>
-      {details.category && <Tag>{CATEGORY_NAMES[details.category]}</Tag>}
-      {details.languages.length > 0 && <Tag>{details.languages.join(" · ")}</Tag>}
-      {details.sensitive && <Tag tone="warn">Sensitive content</Tag>}
-      {details.closesAt !== null && <Tag>Closes {closeDate(details.closesAt)}</Tag>}
-      {details.tags.map((t) => (
-        <span key={t} className="text-xs text-muted-foreground">
-          #{t}
-        </span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span aria-hidden="true">·</span>}
+          {p}
+        </Fragment>
       ))}
-    </>
+      {details.tags.map((t) => (
+        <span key={t}>#{t}</span>
+      ))}
+    </div>
+  );
+}
+
+/** How far the project is (real items with their final label, of all), and how many are left for this worker. */
+export function ProjectProgress({ progress, itemsForYou, className }: { progress: WorkerProject["progress"]; itemsForYou: number; className?: string }) {
+  return (
+    <div className={className} data-project-progress={`${progress.done}/${progress.total}`}>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          <span className="font-medium text-white tabular">{progress.done}</span> of {progress.total} items done
+        </span>
+        <span>
+          <span className="font-medium text-white tabular">{itemsForYou}</span> {itemsForYou === 1 ? "item" : "items"} left for you
+        </span>
+      </div>
+      <Bar tone="neutral" value={progress.done} max={progress.total} />
+    </div>
   );
 }
 

@@ -19,7 +19,7 @@ const COLOUR: Record<DotTone, string> = {
   warn: "text-amber-400",
   bad: "text-red-400",
   idle: "text-white/60",
-  busy: "text-red-300 motion-safe:animate-spin",
+  busy: "text-sky-300 motion-safe:animate-spin",
 };
 
 export function NodeStateShape({ tone, className }: { tone: DotTone; className?: string }) {

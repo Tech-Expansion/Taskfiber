@@ -109,7 +109,7 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
       {hook && (
         <div className="mt-6 space-y-4 border-t border-white/10 pt-5">
           <div>
-            <div className="font-display text-[11px] uppercase tracking-wider text-white">Signing secret</div>
+            <div className="font-sans font-semibold text-[11px] uppercase tracking-wider text-white">Signing secret</div>
             {freshSecret ? (
               <Notice tone="ok" className="mt-2">
                 <span className="block">Copy it now and keep it with your endpoint. It is shown only once.</span>
@@ -140,7 +140,7 @@ export function WebhookPanel({ readOnly }: { readOnly: boolean }) {
         </div>
       )}
       <div className="mt-6 border-t border-white/10 pt-5">
-        <div className="font-display text-[11px] uppercase tracking-wider text-white">Recent deliveries</div>
+        <div className="font-sans font-semibold text-[11px] uppercase tracking-wider text-white">Recent deliveries</div>
         <ul className="mt-2 divide-y divide-white/10" data-deliveries>
           {(data?.deliveries.length ?? 0) === 0 && <li className="py-3 text-sm text-muted-foreground">Nothing sent yet.</li>}
           {data?.deliveries.map((d) => (

@@ -69,7 +69,7 @@ function RequesterHome() {
           return (
             <Link key={p.id} href={`/requester/${p.id}`} className="glass rounded-2xl group p-6 transition-all hover:-translate-y-0.5 hover:border-red-400/60 hover:glow-red">
               <Eyebrow tone="muted">{TASK_NAMES[p.taskType]}</Eyebrow>
-              <div className="mt-2 font-display text-2xl group-hover:text-accent">{p.title}</div>
+              <div className="mt-2 font-sans font-semibold tracking-tight text-2xl group-hover:text-accent">{p.title}</div>
               <div className="mt-3">
                 <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
               </div>

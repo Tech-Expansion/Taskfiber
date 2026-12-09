@@ -39,7 +39,7 @@ export function EarningsPanel({ data }: { data: EarningsData | null }) {
   return (
     <Panel label="Earnings · CKB testnet">
       <div className="grid grid-cols-2 gap-6">
-        <Stat label="Paid to your node" value={data ? <CkbAmount value={ckb(data.earnings.paid, 2)} /> : "—"} sub={data ? plural(data.earnings.payouts, "payout") : undefined} accent />
+        <Stat label="Paid to your node" value={data ? <CkbAmount value={ckb(data.earnings.paid, 2)} /> : "—"} sub={data ? plural(data.earnings.payouts, "payout") : undefined} />
         <Stat label="On its way" value={data ? <CkbAmount value={ckb(data.earnings.pending, 2)} /> : "—"} sub="0% platform fee for workers" />
       </div>
     </Panel>
@@ -55,11 +55,25 @@ const STEPS: { step: SetupStep; label: string }[] = [
   { step: "ready", label: "Ready for payouts" },
 ];
 
-/** Runs the payout channel setup once the worker has qualified, and shows where it is. */
-export function PayoutSetupPanel({ qualified }: { qualified: boolean }) {
+/** Payouts not paid yet: passed batches whose money waits for the worker's node or channel, or is on its way. */
+export function waitingPayouts(data: EarningsData | null): { count: number; amount: bigint } {
+  const rows = data?.transfers.filter((t) => t.kind === "payout" && t.status !== "paid" && t.status !== "failed") ?? [];
+  return { count: rows.length, amount: rows.reduce((s, t) => s + BigInt(t.amount), 0n) };
+}
+
+/**
+ * Runs the payout channel setup once the worker has qualified, and shows where it is: the six steps while it is being
+ * set up, one line once it is open (the steps fold away). It sits right under "Your Fiber node", so starting the node and
+ * watching the channel open happen in one place (tester feedback, 2026-12-08).
+ *
+ * Before the node runs it says what is really waiting: "Your passed batches wait for it" was shown to a worker who had
+ * only taken the (unpaid) qualification test, who then looked for a payout that never existed.
+ */
+export function PayoutSetupPanel({ qualified, earnings }: { qualified: boolean; earnings: EarningsData | null }) {
   const n = useFiberNode();
   const progress = n.setup.worker;
   const running = n.state.phase === "running" && n.registered;
+  const waiting = waitingPayouts(earnings);
   useEffect(() => {
     if (qualified && running) void n.ensureSetup("worker");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,7 +83,7 @@ export function PayoutSetupPanel({ qualified }: { qualified: boolean }) {
       <Panel label="Payout channel">
         <p className="text-xs leading-relaxed text-muted-foreground">
           Pass a qualification test and TaskFiber sends your node a small testnet CKB grant for its channel reserve, then opens a
-          payment channel to it. Payouts arrive through that channel.
+          payment channel to it. Payouts arrive through that channel. The test itself is not paid.
         </p>
       </Panel>
     );
@@ -77,23 +91,75 @@ export function PayoutSetupPanel({ qualified }: { qualified: boolean }) {
   if (!running) {
     return (
       <Panel label="Payout channel">
-        <Notice tone="warn">Start your Fiber node to set up the payout channel. Your passed batches wait for it.</Notice>
+        {waiting.count > 0 ? (
+          <Notice tone="warn">
+            <CkbAmount value={ckb(waiting.amount, 2)} /> from {plural(waiting.count, "passed batch", "passed batches")} is waiting for you. Start your Fiber node
+            above: TaskFiber then opens your payout channel (1–3 minutes the first time) and sends it. Unclaimed payouts are
+            voided after 24 hours.
+          </Notice>
+        ) : (
+          <Notice tone="warn">
+            Start your Fiber node above: TaskFiber then opens your payout channel to it (1–3 minutes the first time). A batch you
+            pass before that waits, and is paid once the channel is open.
+          </Notice>
+        )}
       </Panel>
     );
   }
+  const ready = progress?.step === "ready";
   const at = STEPS.findIndex((s) => s.step === progress?.step);
+  const steps = (
+    <ol className="space-y-2">
+      {STEPS.map((s, i) => (
+        <li key={s.step} className="flex items-center gap-3 text-xs">
+          <Dot tone={ready || i < at ? "ok" : i === at ? "busy" : "idle"} />
+          <span className={i <= at || ready ? "text-foreground" : "text-muted-foreground"}>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+  if (ready) {
+    return (
+      <Panel
+        label="Payout channel"
+        right={
+          <span className="inline-flex items-center gap-2 font-sans text-[11px] font-semibold uppercase tracking-wider text-emerald-300" data-payout-channel="open">
+            <Dot tone="ok" /> Open
+          </span>
+        }
+      >
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {waiting.count > 0 ? (
+            <>
+              Open. Sending <CkbAmount value={ckb(waiting.amount, 2)} className="text-white" /> to your node now.
+            </>
+          ) : (
+            "Open. Each batch you pass is paid into it within seconds."
+          )}
+        </p>
+        <details className="group mt-3">
+          <summary className="-my-2 inline-flex min-h-9 cursor-pointer list-none items-center text-xs text-muted-foreground hover:text-white pointer-coarse:min-h-11">
+            <span className="group-open:hidden">Show setup steps</span>
+            <span className="hidden group-open:inline">Hide setup steps</span>
+          </summary>
+          <div className="mt-2">{steps}</div>
+        </details>
+      </Panel>
+    );
+  }
   return (
-    <Panel label="Payout channel" right={progress?.step === "ready" ? <span className="font-display text-[10px] uppercase tracking-wider text-emerald-400">Ready</span> : <Spinner />}>
-      <ol className="space-y-2">
-        {STEPS.map((s, i) => (
-          <li key={s.step} className="flex items-center gap-3 text-xs">
-            <Dot tone={progress?.step === "ready" || i < at ? "ok" : i === at ? "busy" : "idle"} />
-            <span className={i <= at || progress?.step === "ready" ? "text-foreground" : "text-muted-foreground"}>{s.label}</span>
-          </li>
-        ))}
-      </ol>
+    <Panel label="Payout channel" right={<Spinner />}>
+      {steps}
       {progress?.detail && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{progress.detail}</p>}
       {progress?.step === "error" && <Notice tone="error" className="mt-3">{progress.detail}</Notice>}
+      {waiting.count > 0 ? (
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          <CkbAmount value={ckb(waiting.amount, 2)} className="text-white" /> from {plural(waiting.count, "passed batch", "passed batches")} is sent as soon as the channel is
+          ready.
+        </p>
+      ) : (
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">You can label meanwhile: a batch you pass now is paid once the channel is ready.</p>
+      )}
     </Panel>
   );
 }
@@ -136,6 +202,8 @@ export interface WorkerProject {
   price: string;
   standing: { status: "none" | "qualifying" | "failed" | "active" | "blocked"; accuracy: number | null; tier: "high" | "medium" | "blocked" | null };
   itemsForYou: number;
+  /** The project's real items with their final label, of all (server/services/views.ts). */
+  progress: { done: number; total: number };
   openBatchId: string | null;
   batchSize: number;
   requester: { name: string; fundedProjects: number; paidToWorkers: string; payouts: number };

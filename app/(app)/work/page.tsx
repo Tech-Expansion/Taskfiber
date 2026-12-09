@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { AccountGate } from "~/components/app/account-gate";
-import { Display, Eyebrow, Tag, usePoll } from "~/components/app/kit";
+import { Display, Eyebrow, StatusBadge, usePoll } from "~/components/app/kit";
 import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
 import { EarningsPanel, HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ckb, pct, plural } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
-import { ProjectChips } from "~/components/work/project-facts";
+import { ProjectFlags, ProjectMeta, ProjectProgress } from "~/components/work/project-facts";
 import { TASK_NAMES } from "~/server/domain/categories";
 
 export default function WorkPage() {
@@ -51,21 +51,32 @@ function WorkHome() {
                   <Eyebrow tone="muted">
                     {String(i + 1).padStart(2, "0")} / {TASK_NAMES[p.taskType]}
                   </Eyebrow>
-                  <div className="mt-2 font-display text-2xl transition-colors group-hover:text-accent md:text-3xl">{p.title}</div>
+                  <div className="mt-2 font-sans font-semibold tracking-tight text-2xl transition-colors group-hover:text-accent md:text-3xl">{p.title}</div>
                   {p.details.summary && <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85">{p.details.summary}</p>}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Tag tone={s.tone}>{s.text}</Tag>
-                    {p.standing.accuracy !== null && <Tag>accuracy {pct(p.standing.accuracy)}</Tag>}
-                    {p.standing.tier && p.standing.tier !== "blocked" && <Tag>{p.standing.tier} trust</Tag>}
-                    <Tag>{plural(p.itemsForYou, "item")} left for you</Tag>
-                    <ProjectChips details={p.details} />
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <StatusBadge tone={s.tone}>{s.text}</StatusBadge>
+                    <ProjectFlags details={p.details} />
+                    {p.standing.accuracy !== null && (
+                      <span className="text-xs text-muted-foreground">
+                        Accuracy <span className="font-medium text-white tabular">{pct(p.standing.accuracy)}</span>
+                      </span>
+                    )}
+                    {p.standing.tier && p.standing.tier !== "blocked" && (
+                      <span className="text-xs text-muted-foreground">
+                        <span className="font-medium capitalize text-white">{p.standing.tier}</span> trust
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-3 text-xs text-muted-foreground">
+                  <ProjectProgress progress={p.progress} itemsForYou={p.itemsForYou} className="mt-4 max-w-xl" />
+                  <div className="mt-3">
+                    <ProjectMeta details={p.details} />
+                  </div>
+                  <div className="mt-2 text-xs text-muted-foreground">
                     by {p.details.organization || p.requester.name} · {p.requester.fundedProjects} funded project{p.requester.fundedProjects === 1 ? "" : "s"} · <CkbAmount value={ckb(p.requester.paidToWorkers, 2)} /> paid to workers in {plural(p.requester.payouts, "payout")}
                   </div>
                 </div>
                 <div className="text-left md:text-right">
-                  <div className="font-display text-3xl tabular text-accent">
+                  <div className="font-display text-3xl tabular text-white">
                     <CkbAmount value={ckb(p.price, 4)} />
                   </div>
                   <Eyebrow tone="muted">per label</Eyebrow>
@@ -80,8 +91,8 @@ function WorkHome() {
       {/* On phones the node comes first: a new worker has to start it before anything is paid. */}
       <aside className="order-first space-y-4 lg:order-none">
         <NodePanel purpose="worker" />
+        <PayoutSetupPanel qualified={qualified} earnings={earnings.data} />
         <EarningsPanel data={earnings.data} />
-        <PayoutSetupPanel qualified={qualified} />
         <CashOutPanel />
       </aside>
     </div>

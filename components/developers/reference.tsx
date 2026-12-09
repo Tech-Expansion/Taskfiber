@@ -159,7 +159,7 @@ export function Reference({ origin }: { origin: string }) {
               <div className="flex gap-4">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-red-400/60 font-display text-xs text-red-300 tabular">{i + 1}</span>
                 <div>
-                  <h3 className="font-display text-base uppercase tracking-wide text-white">{s.title}</h3>
+                  <h3 className="font-sans font-semibold text-base uppercase tracking-wide text-white">{s.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
                 </div>
               </div>

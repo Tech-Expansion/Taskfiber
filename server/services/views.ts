@@ -17,6 +17,8 @@ export interface WorkerProjectCard {
   standing: WorkerStanding;
   /** Real items that still want a label and that this worker has not seen. */
   itemsForYou: number;
+  /** The project's real items: how many have their final label (or wait for the requester's review), of all. */
+  progress: { done: number; total: number };
   openBatchId: string | null;
   batchSize: number;
   /** Requester reputation: who pays, and what they have paid workers so far on TaskFiber. */
@@ -61,6 +63,11 @@ function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard
     accountId,
   )!.n;
   const open = one<{ id: string }>(ctx.db, "SELECT id FROM batches WHERE project_id = ? AND account_id = ? AND status = 'open' AND expires_at > ?", p.id, accountId, ctx.now());
+  const progress = one<{ done: number | null; total: number }>(
+    ctx.db,
+    "SELECT SUM(state != 'open') done, COUNT(*) total FROM items WHERE project_id = ? AND is_gold = 0",
+    p.id,
+  )!;
   return {
     id: p.id,
     title: p.title,
@@ -70,6 +77,7 @@ function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard
     price: p.price,
     standing: standing(ctx, accountId, p.id),
     itemsForYou,
+    progress: { done: progress.done ?? 0, total: progress.total },
     openBatchId: open?.id ?? null,
     batchSize: p.settings.batchSize,
     requester: requesterStats(ctx, p.requesterId),
@@ -82,6 +90,54 @@ function card(ctx: AppContext, accountId: string, p: Project): WorkerProjectCard
       suggestions: isAssisted(ctx, p.id),
     },
   };
+}
+
+/** A project the account has worked on (qualification taken), for the dashboard: open, closed or paused alike. */
+export interface MyWorkRow {
+  projectId: string;
+  title: string;
+  taskType: Project["taskType"];
+  projectStatus: Project["status"];
+  standing: WorkerStanding;
+  batchesPassed: number;
+  batchesFailed: number;
+  /** Paid to the account for this project's batches. */
+  earned: bigint;
+  lastActiveAt: number;
+}
+
+export function myWork(ctx: AppContext, accountId: string): MyWorkRow[] {
+  const rows = all<{ project_id: string; title: string; task_type: Project["taskType"]; status: Project["status"]; started_at: number }>(
+    ctx.db,
+    `SELECT q.project_id, p.title, p.task_type, p.status, q.started_at FROM qualifications q JOIN projects p ON p.id = q.project_id
+     WHERE q.account_id = ? ORDER BY q.started_at DESC`,
+    accountId,
+  );
+  return rows.map((r) => {
+    const b = one<{ passed: number | null; failed: number | null; last: number | null }>(
+      ctx.db,
+      "SELECT SUM(status = 'passed') passed, SUM(status = 'failed') failed, MAX(COALESCE(submitted_at, issued_at)) last FROM batches WHERE account_id = ? AND project_id = ?",
+      accountId,
+      r.project_id,
+    )!;
+    const paid = one<{ s: number | null }>(
+      ctx.db,
+      "SELECT SUM(CAST(amount AS INTEGER)) s FROM transfers WHERE kind = 'payout' AND status = 'paid' AND account_id = ? AND project_id = ?",
+      accountId,
+      r.project_id,
+    )!;
+    return {
+      projectId: r.project_id,
+      title: r.title,
+      taskType: r.task_type,
+      projectStatus: r.status,
+      standing: standing(ctx, accountId, r.project_id),
+      batchesPassed: b.passed ?? 0,
+      batchesFailed: b.failed ?? 0,
+      earned: BigInt(paid.s ?? 0),
+      lastActiveAt: Math.max(r.started_at, b.last ?? 0),
+    };
+  });
 }
 
 export interface PublicStats {

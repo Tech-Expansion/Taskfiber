@@ -89,7 +89,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/requester" className="-my-3 inline-flex min-h-11 items-center font-display text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
+        <Link href="/requester" className="-my-3 inline-flex min-h-11 items-center font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
           ← Projects
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
@@ -113,8 +113,8 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
 
       <div className="grid gap-4 md:grid-cols-4">
         <Panel label="Results released">
-          <Stat label="Paid & verified" value={`${d.counts.released}/${d.counts.items}`} accent sub={`${d.counts.final} final · ${d.counts.needsReview} need review`} />
-          <Bar className="mt-4" value={d.counts.released} max={d.counts.items} />
+          <Stat label="Paid & verified" value={`${d.counts.released}/${d.counts.items}`} sub={`${d.counts.final} final · ${d.counts.needsReview} need review`} />
+          <Bar className="mt-4" tone="neutral" value={d.counts.released} max={d.counts.items} />
           {d.model && (
             <p className="mt-3 text-xs text-muted-foreground" data-model-agreement>
               {d.model.compared === 0
@@ -140,7 +140,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           <Panel
             label="Released results · paid first, released after"
             right={
-              <span className="-my-3 flex font-display text-[10px] uppercase tracking-wider">
+              <span className="-my-3 flex font-sans font-semibold text-[10px] uppercase tracking-wider">
                 <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
                 <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
                 <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
@@ -306,7 +306,7 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
   return (
     <Panel label="Fund the project">
       <div className="space-y-4" data-funding-panel>
-        <div className="font-display text-4xl text-accent tabular">
+        <div className="font-display text-4xl text-white tabular">
           <CkbAmount value={ckb(d.estimate.total, 4)} />
         </div>
         <div className="space-y-1 text-xs text-muted-foreground">

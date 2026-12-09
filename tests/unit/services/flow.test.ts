@@ -209,6 +209,37 @@ describe("end-to-end flow with the fake Fiber node", () => {
     expect(getTransfer(w.ctx, payout!.id).status).toBe("paid");
   });
 
+  it("pays a batch passed before the worker had a node or a channel, once the channel is ready", async () => {
+    const w = world(12);
+    const { requester, project } = requesterWithProject(w);
+    await fund(w, requester.id, project.id);
+    const { account } = createAccount(w.ctx, "Fay");
+    qualify(w, account.id, project.id);
+    const batch = requestBatch(w.ctx, account.id, project.id);
+    const { payout } = submitBatch(w.ctx, account.id, batch.id, answer(w, batch));
+    // No node yet: the payout waits for an invoice, and the engine leaves it alone.
+    await sendTransfers(w.ctx);
+    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "awaiting_invoice", attempts: 0 });
+    expect(earnings(w.ctx, account.id).pending).toBe(payout!.amount);
+
+    // Minutes later the worker starts the node: it registers, connects and answers the invoice request, but its channel
+    // is still being set up. No payment is tried, so no retry backoff builds up.
+    w.advance(5 * 60_000);
+    const nodeId = "02" + "f".repeat(64);
+    await registerNode(w.ctx, account.id, { nodeId, kind: "external" });
+    w.payments.connected.add(nodeId);
+    await payAll(w, account.id, nodeId);
+    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "ready", attempts: 0, lastError: "waiting for a channel with enough capacity" });
+
+    // The channel becomes ready: the next check, within 10 s, pays.
+    const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: 500n * CKB });
+    w.payments.readyChannel(temporaryChannelId, 100n * CKB);
+    w.advance(10_000);
+    await sendTransfers(w.ctx);
+    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "paid", attempts: 1 });
+    expect(earnings(w.ctx, account.id)).toMatchObject({ paid: payout!.amount, pending: 0n, payouts: 1 });
+  });
+
   it("checks the payee's invoice before accepting it", async () => {
     const w = world(12);
     const { requester, project } = requesterWithProject(w);
