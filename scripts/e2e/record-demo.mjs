@@ -167,7 +167,7 @@ try {
   await caption(wrk, "Qualified. TaskFiber now opens a payment channel to the worker's browser node");
   await pause(wrk, 4000);
   keep(wrk, k);
-  await wrk.page.locator("text=Payout channel").locator("..").getByText("Ready", { exact: true }).waitFor({ timeout: 8 * 60_000 }); // cut
+  await wrk.page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 }); // cut
   k = wrk.at();
   await caption(wrk, "The payout channel is ready");
   await pause(wrk, 2500);

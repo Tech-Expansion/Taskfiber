@@ -117,9 +117,8 @@ try {
   step("qualified");
   await shot("e2e-1-qualified");
 
-  await page.getByText("Ready for payouts").waitFor({ timeout: 15_000 });
-  const ready = page.locator("text=Payout channel").locator("..").getByText("Ready", { exact: true });
-  await ready.waitFor({ timeout: 8 * 60_000 });
+  // The payout channel panel folds to one line, "Open", once the channel is ready (components/work/worker-side.tsx).
+  await page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
   step("payout channel ready (grant confirmed, channel opened by the platform, accepted by the browser node)");
   await shot("e2e-2-channel-ready");
 

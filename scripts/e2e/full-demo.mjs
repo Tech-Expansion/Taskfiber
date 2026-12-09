@@ -97,7 +97,7 @@ try {
   await answerAll(wrk, project.labelSet);
   await wrk.getByText("READY FOR A BATCH").waitFor({ timeout: 30_000 });
   step("qualified", "worker qualified in the browser");
-  await wrk.locator("text=Payout channel").locator("..").getByText("Ready", { exact: true }).waitFor({ timeout: 8 * 60_000 });
+  await wrk.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
   step("channel", "worker's payout channel ready (grant + platform channel accepted by the browser node)");
   await wrk.getByRole("button", { name: /get a batch|continue your batch/i }).click();
   await wrk.locator("[data-item-id]").waitFor();

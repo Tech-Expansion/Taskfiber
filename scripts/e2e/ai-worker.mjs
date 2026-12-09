@@ -154,8 +154,7 @@ try {
       } else await page.getByText("READY FOR A BATCH").waitFor({ timeout: 30_000 });
       current = project;
       if (!channelReady) {
-        await page.getByText("Ready for payouts").waitFor({ timeout: 15_000 });
-        await page.locator("text=Payout channel").locator("..").getByText("Ready", { exact: true }).waitFor({ timeout: 8 * 60_000 });
+        await page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
         step("payout channel ready (grant confirmed, channel opened by the platform, accepted by the browser node)");
         channelReady = true;
       }
