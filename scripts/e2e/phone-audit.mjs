@@ -121,12 +121,12 @@ try {
   }
   // The developer page with data: a key just made (shown once) and a webhook (its secret, buttons and deliveries).
   await page.goto(`${base}/developers`);
-  // "Create new key" opens the name form; the webhook lives in the folded "Webhooks" section.
+  // "Create new key" opens a dialog that asks for a name, then shows the key once.
   await page.getByRole("button", { name: /create new key/i }).click();
   await page.getByLabel("Key name").fill("phone audit");
   await page.getByRole("button", { name: "Create key" }).click();
   await page.getByText(/shown only once/).waitFor({ timeout: 10_000 }).catch(() => undefined);
-  await page.locator("details#webhooks > summary").click();
+  await page.getByRole("button", { name: "Done" }).click().catch(() => undefined);
   await page.getByPlaceholder("https://example.com/hooks/taskfiber").fill("https://example.com/taskfiber-phone-audit");
   await page.getByRole("button", { name: "Save webhook" }).click();
   await page.getByRole("button", { name: "Send test event" }).waitFor({ timeout: 10_000 }).catch(() => undefined);

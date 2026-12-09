@@ -34,12 +34,12 @@ export function AppHeader() {
     // pt: below the status bar of a phone with a notch (viewport-fit=cover); zero elsewhere.
     <header className="sticky top-0 z-40 border-b border-white/10 bg-background/55 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-6 sm:px-4 md:px-8 lg:gap-8">
-        {/* Under 390 px (small Android phones, iPhone SE) the name is "TF", so the links, the node and Exit fit. */}
+        {/* Phones show "TF", so the four links, the theme switch, the node and Exit fit. */}
         <Link href="/" aria-label="TaskFiber home" className="flex min-h-11 min-w-11 items-center gap-2">
-          <span aria-hidden className="font-display text-base text-white min-[390px]:hidden">
+          <span aria-hidden className="font-display text-base text-white sm:hidden">
             TF
           </span>
-          <span aria-hidden className="hidden font-display text-base text-white min-[390px]:inline sm:text-xl">
+          <span aria-hidden className="hidden font-display text-xl text-white sm:inline">
             TASKFIBER
           </span>
           <span className="hidden font-display text-[9px] uppercase tracking-[0.2em] text-red-200/90 sm:inline">testnet</span>
