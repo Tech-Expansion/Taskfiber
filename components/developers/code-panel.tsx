@@ -61,7 +61,8 @@ function Frame({ head, code, json = false, className }: { head: ReactNode; code:
         {head}
         <CopyButton text={code} />
       </div>
-      <pre tabIndex={0} className="max-h-[28rem] overflow-auto p-4 font-mono text-[12.5px] leading-relaxed text-[#dfe3ee] focus-visible:outline-2 focus-visible:outline-[#8cc8ff]">
+      {/* Long lines wrap (an invoice, a message): nothing is cut off at the panel's edge. */}
+      <pre tabIndex={0} className="max-h-[30rem] overflow-y-auto whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed text-[#dfe3ee] [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-[#8cc8ff]">
         <code>{highlight(code, json)}</code>
       </pre>
     </div>

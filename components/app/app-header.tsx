@@ -32,7 +32,9 @@ export function AppHeader() {
   const showNode = hydrated && (!!key.record || state.phase !== "locked");
   return (
     // pt: below the status bar of a phone with a notch (viewport-fit=cover); zero elsewhere.
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-background/55 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    // Opaque enough that a sticky panel passing under it (the API page's dark code) does not show through; solid in the light
+    // CKB theme, where a dark panel would show through any transparency.
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md [.ckb_&]:bg-background">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-6 sm:px-4 md:px-8 lg:gap-8">
         {/* Phones show "TF", so the four links, the theme switch, the node and Exit fit. */}
         <Link href="/" aria-label="TaskFiber home" className="flex min-h-11 min-w-11 items-center gap-2">

@@ -143,21 +143,19 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
           {keys}
         </Section>
 
-        <Section id="errors" code={<SamplePanel label="error · 409" json code={JSON.stringify({ error: { code: "not_connected", message: "Your node is not connected to TaskFiber's node yet." } }, null, 2)} />}>
+        <Section id="errors" code={<SamplePanel label="error · 404" json code={JSON.stringify({ error: { code: "not_found", message: "Project not found." } }, null, 2)} />}>
           <H2>Errors</H2>
           <p className="text-sm text-muted-foreground">
             An error answers <Code>{"{ error: { code, message } }"}</Code> with its HTTP status. The message is written for people.
           </p>
-          <table className="w-full text-left text-sm">
-            <tbody>
-              {ERRORS.map(([status, what]) => (
-                <tr key={status} className="border-b border-white/10 last:border-0">
-                  <td className="w-16 py-2 font-mono text-xs text-white">{status}</td>
-                  <td className="py-2 text-muted-foreground">{what}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="divide-y divide-white/10 rounded-xl border border-white/10" aria-label="HTTP statuses">
+            {ERRORS.map(([status, what]) => (
+              <li key={status} className="flex min-w-0 gap-4 px-4 py-2.5 text-sm">
+                <code className="w-10 shrink-0 font-mono text-[13px] font-semibold text-white">{status}</code>
+                <span className="min-w-0 text-muted-foreground">{what}</span>
+              </li>
+            ))}
+          </ul>
         </Section>
 
         {GROUPS.map((g) => (
@@ -180,26 +178,27 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
         </Section>
         <Section id="webhook-events">
           <H3>Events</H3>
-          <div className="overflow-x-auto rounded-xl border border-white/10" tabIndex={0} role="region" aria-label="Webhook events">
-            <table className="w-full min-w-[34rem] text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                <tr className="border-b border-white/10">
-                  <th className="px-4 py-2.5 font-semibold">Event</th>
-                  <th className="py-2.5 pr-4 font-semibold">When</th>
-                  <th className="py-2.5 pr-4 font-semibold">data</th>
-                </tr>
-              </thead>
-              <tbody>
-                {WEBHOOK_EVENTS.map(([type, when, data]) => (
-                  <tr key={type} className="border-b border-white/10 last:border-0">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-white">{type}</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">{when}</td>
-                    <td className="py-2.5 pr-4 font-mono text-xs text-white/70">{data}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Each event carries <Code>id</Code>, <Code>type</Code>, <Code>createdAt</Code>, <Code>projectId</Code> and the <Code>data</Code> below.
+          </p>
+          {/* Rows, not a table: each fact wraps in its own line, so no column is ever cut off. */}
+          <ul className="divide-y divide-white/10 rounded-xl border border-white/10" aria-label="Webhook events">
+            {WEBHOOK_EVENTS.map(([type, when, data]) => (
+              <li key={type} className="grid min-w-0 gap-1 px-4 py-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-6">
+                <code className="break-all font-mono text-[13px] font-semibold text-white">{type}</code>
+                <div className="min-w-0 space-y-1">
+                  <div className="text-sm text-muted-foreground">{when}</div>
+                  {data !== "—" && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {data.split(", ").map((d) => (
+                        <Code key={d}>{d}</Code>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </Section>
         <Section id="webhook-signatures" code={<SamplePanel label="node" code={VERIFY_SAMPLE} />}>
           <H3>Verify signatures</H3>
@@ -221,7 +220,12 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
 
 function Section({ id, children, code, first = false }: { id: string; children: ReactNode; code?: ReactNode; first?: boolean }) {
   return (
-    <section id={id} data-api-section className={cn("scroll-mt-24 py-10 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-10", first ? "pt-2" : "border-t border-white/10")} >
+    <section
+      id={id}
+      data-api-section
+      // Two columns only when there is code beside the text; a section without code uses the whole width.
+      className={cn("min-w-0 scroll-mt-24 py-10", code && "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-10", first ? "pt-2" : "border-t border-white/10")}
+    >
       <div className="min-w-0 space-y-4">{children}</div>
       {code && <div className="mt-6 min-w-0 space-y-3 xl:sticky xl:top-24 xl:mt-0 xl:self-start">{code}</div>}
     </section>

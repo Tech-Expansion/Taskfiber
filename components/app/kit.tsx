@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, HelpCircle } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, HelpCircle, X } from "lucide-react";
 import { cn } from "~/lib/utils";
 
 /**
@@ -433,5 +433,49 @@ export function Select({ value, onChange, label, children, className }: { value:
     >
       {children}
     </select>
+  );
+}
+
+/**
+ * A modal dialog on the browser's own <dialog> (showModal): the page behind is inert and focus stays inside, Escape and a
+ * click on the backdrop close it. Not Radix's dialog: its scroll lock sets overflow: hidden on <body>, which makes body a
+ * scroll container and unsticks every sticky element behind it (LESSONS N9; the API page's sidebar vanished, 2026-12-09).
+ */
+export function Modal({ open, onClose, title, children, className }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={typeof title === "string" ? title : undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+      className={cn(
+        "m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-white/15 bg-card p-0 text-white shadow-2xl shadow-black/50 [text-shadow:none] backdrop:bg-black/55 backdrop:backdrop-blur-[2px]",
+        className,
+      )}
+    >
+      {open && (
+        <div className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto p-6">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 className="text-lg font-semibold text-white">{title}</h2>
+            <button type="button" aria-label="Close" onClick={onClose} className="-m-2 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-white/10 hover:text-white">
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          {children}
+        </div>
+      )}
+    </dialog>
   );
 }

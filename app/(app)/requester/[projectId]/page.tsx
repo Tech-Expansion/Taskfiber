@@ -42,7 +42,7 @@ interface Dashboard {
 interface ResultRow {
   itemId: string;
   seq: number;
-  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string };
+  payload: { prompt?: string; responseA?: string; responseB?: string; image?: string; caption?: string; text?: string };
   state: "final" | "needs_review";
   finalLabel: string | null;
   agreement: string | null;
@@ -152,30 +152,32 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               <p className="text-xs text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>
             ) : (
               <div className="max-h-[480px] overflow-auto">
-                <table className="w-full font-mono text-[11px]">
+                {/* Fixed columns: the item takes what is left and truncates, so the table never needs to scroll sideways; the
+                    agreement column is left out on phones. */}
+                <table className="w-full table-fixed font-mono text-[11px]">
                   <thead className="sticky top-0 bg-card text-left text-muted-foreground">
                     <tr>
-                      <th className="px-2 py-2">#</th>
+                      <th className="w-9 px-2 py-2">#</th>
                       <th className="px-2 py-2">Item</th>
-                      <th className="px-2 py-2">Label</th>
-                      <th className="px-2 py-2">Agreement</th>
-                      <th className="px-2 py-2 text-right">Conf.</th>
+                      <th className="w-24 px-2 py-2">Label</th>
+                      <th className="hidden w-28 px-2 py-2 sm:table-cell">Agreement</th>
+                      <th className="w-14 px-2 py-2 text-right">Conf.</th>
                     </tr>
                   </thead>
                   <tbody>
                     {results.data.slice(0, 200).map((r) => (
                       <tr key={r.itemId} className="border-t border-white/10">
                         <td className="px-2 py-1.5 text-muted-foreground">{r.seq + 1}</td>
-                        <td className="max-w-[280px] truncate px-2 py-1.5">
+                        <td className="truncate px-2 py-1.5" title={r.payload.prompt ?? r.payload.text ?? r.payload.caption}>
                           {r.payload.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={r.payload.image} alt="" className="h-9 w-auto" />
                           ) : (
-                            r.payload.prompt
+                            (r.payload.prompt ?? r.payload.text)
                           )}
                         </td>
-                        <td className="px-2 py-1.5 text-accent">{r.finalLabel ?? "—"}</td>
-                        <td className="px-2 py-1.5">{r.agreement}</td>
+                        <td className="truncate px-2 py-1.5 text-accent">{r.finalLabel ?? "—"}</td>
+                        <td className="hidden truncate px-2 py-1.5 sm:table-cell">{r.agreement}</td>
                         <td className="px-2 py-1.5 text-right tabular">{r.confidence === null ? "—" : pct(r.confidence)}</td>
                       </tr>
                     ))}
@@ -188,10 +190,13 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
           <Panel label="Activity">
             <ul className="max-h-80 space-y-1.5 overflow-auto font-mono text-[11px]">
               {data.events.map((e) => (
-                <li key={e.id} className="flex gap-3">
-                  <span className="w-[5.5rem] shrink-0 whitespace-nowrap text-muted-foreground">{ago(e.at)}</span>
-                  <Dot tone={e.level === "error" ? "bad" : e.level === "warn" ? "warn" : e.kind.endsWith(".paid") ? "ok" : "idle"} />
-                  <span className="truncate">{describe(e)}</span>
+                <li key={e.id} className="flex items-baseline gap-3">
+                  <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-muted-foreground sm:w-[5.5rem]">{ago(e.at)}</span>
+                  <span className="translate-y-[-1px] self-center">
+                    <Dot tone={e.level === "error" ? "bad" : e.level === "warn" ? "warn" : e.kind.endsWith(".paid") ? "ok" : "idle"} />
+                  </span>
+                  {/* Wraps rather than cuts: on a phone a line is longer than the panel. */}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{describe(e)}</span>
                 </li>
               ))}
             </ul>
