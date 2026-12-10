@@ -299,7 +299,7 @@ function paceOf(points: Insights["throughput"], expected: number, status: Dashbo
   const recent = points.filter((x) => x.at >= since).reduce((s, x) => s + x.labels, 0);
   const hours = Math.max((now - since) / HOUR, 0.25);
   const rate = recent / hours;
-  if (rate <= 0) return { eta: "—", note: `${left} labels left, no work in 24 h`, rateText: "no paid batch in the last 24 h" };
+  if (rate <= 0) return { eta: "—", note: `${left} labels left · idle 24 h`, rateText: "no paid batch in the last 24 h" };
   const h = left / rate;
   const eta = h < 1 ? `~${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `~${Math.round(h)} h` : `~${Math.round(h / 24)} days`;
   return { eta, note: `${left} labels left at this pace`, rateText: `${rate < 10 ? rate.toFixed(1) : Math.round(rate)} labels an hour` };
@@ -310,7 +310,11 @@ function Kpi({ label, value, sub, children }: { label: string; value: React.Reac
     <div className="min-w-0 rounded-xl border border-white/10 bg-card/60 px-4 py-3">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 truncate text-2xl font-semibold tabular text-white">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
+      {sub && (
+        <div className="mt-0.5 truncate text-xs text-muted-foreground" title={typeof sub === "string" ? sub : undefined}>
+          {sub}
+        </div>
+      )}
       {children}
     </div>
   );
