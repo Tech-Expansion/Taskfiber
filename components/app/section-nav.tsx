@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Dot, type DotTone } from "~/components/app/kit";
 import { cn } from "~/lib/utils";
 
@@ -116,4 +116,30 @@ export function Crumb({ href, children }: { href: string; children: ReactNode })
       {children}
     </Link>
   );
+}
+
+/** Underlined tabs (GitHub, Labelbox): the classes for Radix's TabsList and TabsTrigger (components/ui/tabs.tsx). */
+export const tabListClass = "h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-white/10 bg-transparent p-0";
+export const tabTriggerClass =
+  "h-auto flex-none rounded-none border-0 bg-transparent px-0 pb-2.5 pt-0 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-[inset_0_-2px_0_var(--accent)] dark:data-[state=active]:bg-transparent";
+
+/** The open tab, kept in the address (#results), so a link or a reload opens the same tab. */
+export function useHashTab<K extends string>(keys: readonly K[], fallback: K): [K, (k: K) => void] {
+  const [tab, setTab] = useState<K>(fallback);
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.slice(1) as K;
+      setTab(keys.includes(h) ? h : fallback);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [keys, fallback]);
+  return [
+    tab,
+    (k: K) => {
+      setTab(k);
+      window.history.replaceState(null, "", k === fallback ? window.location.pathname : `#${k}`);
+    },
+  ];
 }

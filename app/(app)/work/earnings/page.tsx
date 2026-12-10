@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Download } from "lucide-react";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, CopyValue, Dot, Help, Pager, Panel, usePaged, usePoll } from "~/components/app/kit";
+import { Btn, Help, Panel, usePoll } from "~/components/app/kit";
+import { PayoutsTable } from "~/components/work/payouts-table";
 import { PageHeader } from "~/components/app/section-nav";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { CashOutPanel } from "~/components/node/cashout-panel";
-import { TRANSFER_TEXT, type EarningsData, type TransferRow, type WorkerProject } from "~/components/work/worker-side";
+import { type EarningsData, type TransferRow, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
-import { ckb, plural, pct, short } from "~/lib/format";
+import { ckb, plural, pct } from "~/lib/format";
 
 export default function EarningsPage() {
   return (
@@ -19,9 +20,6 @@ export default function EarningsPage() {
     </AccountGate>
   );
 }
-
-const when = (ms: number | null) =>
-  ms === null ? "—" : new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** The payouts as CSV, one row each, for the worker's own records. */
 function toCsv(rows: TransferRow[], title: (id: string) => string): string {
@@ -43,8 +41,6 @@ function Earnings() {
   const byId = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p])), [projects.data]);
   const title = (id: string) => byId.get(id)?.title ?? id;
   const payouts = useMemo(() => earnings.data?.transfers.filter((t) => t.kind === "payout") ?? null, [earnings.data]);
-  const paged = usePaged(payouts, 10);
-  const [open, setOpen] = useState<string | null>(null);
   const e = earnings.data?.earnings;
   const mine = (projects.data ?? []).filter((p) => p.standing.status !== "none");
 
@@ -102,53 +98,8 @@ function Earnings() {
             No payouts yet. <Link href="/work" className="text-white underline underline-offset-4">Find work</Link> and pass a batch: it is paid here within seconds.
           </p>
         ) : (
-          <div className="-mx-1 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-left text-xs text-muted-foreground">
-                  <th className="px-1 py-2 font-medium">Paid</th>
-                  <th className="px-1 py-2 font-medium">Project</th>
-                  <th className="px-1 py-2 text-right font-medium">Amount</th>
-                  <th className="px-1 py-2 font-medium">Status</th>
-                  <th className="px-1 py-2 font-medium">Receipt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paged.rows.map((t) => (
-                  <tr key={t.id} className="border-b border-white/10 align-top last:border-0">
-                    <td className="whitespace-nowrap px-1 py-2.5 text-muted-foreground">{when(t.paidAt ?? t.createdAt)}</td>
-                    <td className="max-w-56 truncate px-1 py-2.5 text-white">{title(t.projectId)}</td>
-                    <td className="whitespace-nowrap px-1 py-2.5 text-right font-medium tabular text-white">
-                      <CkbAmount value={ckb(t.amount, 2)} />
-                    </td>
-                    <td className="whitespace-nowrap px-1 py-2.5">
-                      <span className="inline-flex items-center gap-2 text-xs">
-                        <Dot tone={TRANSFER_TEXT[t.status].tone} />
-                        {TRANSFER_TEXT[t.status].text}
-                      </span>
-                    </td>
-                    <td className="px-1 py-2.5">
-                      {t.paymentHash ? (
-                        <div className="space-y-1">
-                          <CopyValue value={t.paymentHash} display={short(t.paymentHash, 8, 6)} />
-                          {t.preimage && (
-                            <button type="button" className="block text-xs text-muted-foreground underline underline-offset-4 hover:text-white" onClick={() => setOpen(open === t.id ? null : t.id)}>
-                              {open === t.id ? "Hide preimage" : "Show preimage"}
-                            </button>
-                          )}
-                          {open === t.id && t.preimage && <CopyValue value={t.preimage} display={short(t.preimage, 8, 6)} />}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">{t.lastError ?? "—"}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PayoutsTable payouts={payouts ?? []} title={title} />
         )}
-        <Pager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
       </Panel>
 
       <Panel label="Qualifications">

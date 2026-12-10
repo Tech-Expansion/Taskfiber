@@ -1,11 +1,11 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
 import { Bar, Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner, Tag, usePoll, type DotTone } from "~/components/app/kit";
-import { Crumb, PageHeader } from "~/components/app/section-nav";
+import { Crumb, PageHeader, tabListClass, tabTriggerClass, useHashTab } from "~/components/app/section-nav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
@@ -139,12 +139,12 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="gap-5">
-        <TabsList aria-label="Project" className="h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-white/10 bg-transparent p-0">
+        <TabsList aria-label="Project" className={tabListClass}>
           {TABS.map((k) => (
             <TabsTrigger
               key={k}
               value={k}
-              className="h-auto flex-none rounded-none border-0 bg-transparent px-0 pb-2.5 pt-0 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-[inset_0_-2px_0_var(--accent)] dark:data-[state=active]:bg-transparent"
+              className={tabTriggerClass}
             >
               {TAB_NAMES[k]}
               {k === "results" && d.counts.needsReview > 0 && <span className="rounded-full bg-amber-400/20 px-1.5 text-[11px] text-amber-100 tabular">{d.counts.needsReview}</span>}
@@ -244,27 +244,6 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
 const TABS = ["overview", "results", "workers", "activity", "settings"] as const;
 type TabKey = (typeof TABS)[number];
 const TAB_NAMES: Record<TabKey, string> = { overview: "Overview", results: "Results", workers: "Workers", activity: "Activity", settings: "Settings" };
-
-/** The open tab, kept in the address (#results), so a link or a reload opens the same tab. */
-function useHashTab<K extends string>(keys: readonly K[], fallback: K): [K, (k: K) => void] {
-  const [tab, setTab] = useState<K>(fallback);
-  useEffect(() => {
-    const read = () => {
-      const h = window.location.hash.slice(1) as K;
-      setTab(keys.includes(h) ? h : fallback);
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [keys, fallback]);
-  return [
-    tab,
-    (k: K) => {
-      setTab(k);
-      window.history.replaceState(null, "", k === fallback ? window.location.pathname : `#${k}`);
-    },
-  ];
-}
 
 interface Insights {
   workers: {

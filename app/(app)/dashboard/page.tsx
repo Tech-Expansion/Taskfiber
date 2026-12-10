@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
-import { BtnLink, Pager, Panel, Segmented, StatusBadge, stickyAside, usePaged, usePoll, type DotTone } from "~/components/app/kit";
-import { PageHeader } from "~/components/app/section-nav";
+import { BtnLink, Pager, StatusBadge, stickyAside, usePaged, usePoll, type DotTone } from "~/components/app/kit";
+import { PageHeader, SectionNav, tabListClass, tabTriggerClass, useHashTab, type SectionNavGroup } from "~/components/app/section-nav";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { PayoutsTable } from "~/components/work/payouts-table";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
-import { HistoryPanel, PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ago, ckb, plural } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -45,9 +47,6 @@ const REQUEST_STATUS: Record<RequestRow["status"], { text: string; tone: DotTone
   closed: { text: "Closed", tone: "idle" },
 };
 
-type Tab = "work" | "requests" | "payouts";
-const PAGE = 6;
-
 export default function DashboardPage() {
   return (
     <AccountGate role="worker">
@@ -57,188 +56,253 @@ export default function DashboardPage() {
 }
 
 /**
- * One account at a glance (after testers' feedback, 2026-12-08/09): totals; the projects it worked on, the projects it
- * requested and its payouts, as tabs with pages; and on the right, everything about its Fiber node in one card (the node,
- * its wallet and channels, the payout channel, cash-out), which stays in view while the lists scroll.
+ * One account at a glance (after testers' feedback, 2026-12-08/09; laid out like the other pages on 2026-12-10): a column at
+ * the left with the account's places and everything about its Fiber node in one card (the node, its wallet and
+ * channels, the payout channel, cash-out); totals; then the projects it worked on, the projects it requested and its
+ * payouts, as underlined tabs with tables.
  */
 function Dashboard() {
-  const { account } = useAccount();
+  const { account, demo } = useAccount();
   const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 4_000);
   const work = usePoll(() => api<{ work: WorkRow[] }>("/api/me/work").then((r) => r.work), 8_000);
   const requests = usePoll(() => api<{ projects: RequestRow[] }>("/api/projects").then((r) => r.projects), 8_000);
-  const [picked, setPicked] = useState<Tab | null>(null);
+  const [picked, setPicked] = useHashTab<Tab>(TABS, "work");
+  const [chosen, setChosen] = useState(false);
   const qualified = !!work.data?.some((w) => w.standing.status === "active" || w.standing.status === "blocked");
   const requester = (requests.data?.length ?? 0) > 0;
   const spent = (requests.data ?? []).reduce((s, p) => s + BigInt(p.escrow.rewards) + BigInt(p.escrow.fees), 0n);
-  const payouts = earnings.data?.transfers.filter((t) => t.kind === "payout").length ?? 0;
-  // The first tab with something in it, until the visitor picks one.
-  const tab: Tab = picked ?? ((work.data?.length ?? 0) > 0 ? "work" : requester ? "requests" : "work");
+  const payouts = useMemo(() => earnings.data?.transfers.filter((t) => t.kind === "payout") ?? [], [earnings.data]);
+  // The first tab with something in it, until the visitor picks one (or opens a link to a tab).
+  const tab: Tab = chosen || picked !== "work" ? picked : (work.data?.length ?? 0) > 0 ? "work" : requester ? "requests" : "work";
+  const titles = useMemo(() => new Map((work.data ?? []).map((w) => [w.projectId, w.title])), [work.data]);
+
+  const groups: SectionNavGroup[] = [
+    { title: "Account", items: [{ href: "/dashboard", label: "Overview", exact: true }, { href: "/work/earnings", label: "Earnings" }] },
+    { title: "Work", items: [{ href: "/work", label: "Find work", exact: true }] },
+    { title: "Request", items: [{ href: "/requester", label: "Your projects", exact: true }, ...(demo ? [] : [{ href: "/requester/new", label: "New project" }])] },
+    { title: "Developers", items: [{ href: "/developers", label: "API and webhooks" }] },
+  ];
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        className="mb-0 tf-in"
-        title="Dashboard"
-        description={`${account ? `${account.name} · ` : ""}your work, your requests and your Fiber node in one place.`}
-        actions={
-          <>
-            <BtnLink href="/work" tone="outline" size="sm">
-              Find work
-            </BtnLink>
-            <BtnLink href="/requester" tone="outline" size="sm">
-              Your projects
-            </BtnLink>
-          </>
-        }
-      />
-
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Totals">
-        <Total label="Paid to your node" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"} sub={earnings.data ? plural(earnings.data.earnings.payouts, "payout") : undefined} />
-        <Total label="On its way" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"} sub="0% fee for workers" />
-        <Total label="Projects worked on" value={work.data ? work.data.length : "—"} sub={work.data ? plural(work.data.reduce((s, w) => s + w.batchesPassed, 0), "batch passed", "batches passed") : undefined} />
-        <Total label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={requests.data ? <>paid out <CkbAmount value={ckb(spent, 2)} /></> : undefined} />
-      </section>
-
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="min-w-0 space-y-4">
-          <Segmented<Tab>
-            label="Show"
-            value={tab}
-            onChange={setPicked}
-            options={[
-              { value: "work", label: "Work you did", count: work.data?.length },
-              { value: "requests", label: "Your requests", count: requests.data?.length },
-              { value: "payouts", label: "Payouts", count: payouts },
-            ]}
-          />
-          {tab === "work" && <WorkList rows={work.data} />}
-          {tab === "requests" && <RequestList rows={requests.data} />}
-          {tab === "payouts" && <HistoryPanel data={earnings.data} pageSize={PAGE} />}
-        </div>
-
-        <aside className={cn("order-first lg:order-none", stickyAside)}>
-          <NodePanel purpose={requester && !qualified ? "requester" : "worker"}>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-10">
+      {/* As in the Work section: the node first on phones, a new worker has to start it before anything is paid. */}
+      <aside className={cn("min-w-0 space-y-4", stickyAside)}>
+        <SectionNav label="Account" groups={groups} />
+        <div className="lg:border-t lg:border-white/10 lg:pt-4">
+          <NodePanel purpose={requester && !qualified ? "requester" : "worker"} compact>
             {qualified && <PayoutSetupPanel bare qualified earnings={earnings.data} />}
             <CashOutPanel bare />
           </NodePanel>
-        </aside>
+        </div>
+      </aside>
+
+      <div className="min-w-0 space-y-6">
+        <PageHeader
+          className="mb-0 tf-in"
+          title="Dashboard"
+          description={`${account ? `${account.name} · ` : ""}your work, your requests and your Fiber node in one place.`}
+          actions={
+            <>
+              <BtnLink href="/work" tone="outline" size="sm">
+                Find work
+              </BtnLink>
+              <BtnLink href="/requester" tone="outline" size="sm">
+                Your projects
+              </BtnLink>
+            </>
+          }
+        />
+
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Totals">
+          <Total label="Paid to your node" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"} sub={earnings.data ? plural(earnings.data.earnings.payouts, "payout") : undefined} />
+          <Total label="On its way" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"} sub="0% fee for workers" />
+          <Total label="Projects worked on" value={work.data ? work.data.length : "—"} sub={work.data ? plural(work.data.reduce((s, w) => s + w.batchesPassed, 0), "batch passed", "batches passed") : undefined} />
+          <Total label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={requests.data ? <>paid out <CkbAmount value={ckb(spent, 2)} /></> : undefined} />
+        </section>
+
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            setChosen(true);
+            setPicked(v as Tab);
+          }}
+          className="gap-5"
+        >
+          <TabsList aria-label="Dashboard" className={tabListClass}>
+            {TABS.map((k) => {
+              const n = k === "work" ? work.data?.length : k === "requests" ? requests.data?.length : earnings.data ? payouts.length : undefined;
+              return (
+                <TabsTrigger key={k} value={k} className={tabTriggerClass}>
+                  {TAB_NAMES[k]}
+                  {n !== undefined && <span className="text-xs text-muted-foreground tabular">{n}</span>}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+          <TabsContent value="work">
+            <WorkTable rows={work.data} />
+          </TabsContent>
+          <TabsContent value="requests">
+            <RequestTable rows={requests.data} demo={demo} />
+          </TabsContent>
+          <TabsContent value="payouts">
+            {payouts.length === 0 ? (
+              <Empty>
+                No payouts yet. <Link href="/work" className="text-white underline underline-offset-4">Find work</Link> and pass a batch: it is paid within seconds.
+              </Empty>
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-card/60 px-4 py-2">
+                <PayoutsTable payouts={payouts} title={(id) => titles.get(id) ?? id} pageSize={PAGE} />
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
 }
 
-function WorkList({ rows }: { rows: WorkRow[] | null }) {
+const TABS = ["work", "requests", "payouts"] as const;
+type Tab = (typeof TABS)[number];
+const TAB_NAMES: Record<Tab, string> = { work: "Work you did", requests: "Your requests", payouts: "Payouts" };
+const PAGE = 8;
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl border border-white/10 bg-card/60 px-4 py-6 text-sm text-muted-foreground">{children}</p>;
+}
+
+/** The list's columns on a laptop: project, standing, batches, earned, last active. */
+const WORK_COLS = "xl:grid-cols-[minmax(0,1fr)_9.5rem_9rem_7rem_7rem]";
+
+function WorkTable({ rows }: { rows: WorkRow[] | null }) {
   const paged = usePaged(rows, PAGE);
+  if (rows === null) return <Empty>Loading…</Empty>;
+  if (rows.length === 0)
+    return (
+      <Empty>
+        None yet.{" "}
+        <Link href="/work" className="text-white underline decoration-white/30 underline-offset-4 hover:text-red-300">
+          Find a project
+        </Link>{" "}
+        and pass its qualification test to start.
+      </Empty>
+    );
   return (
-    <Panel label="Work you did">
-      {rows === null ? (
-        <p className="text-xs text-muted-foreground">Loading…</p>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          None yet.{" "}
-          <Link href="/work" className="text-white underline decoration-white/30 underline-offset-4 hover:text-red-300">
-            Pick a project
-          </Link>{" "}
-          and pass its qualification test to start.
-        </p>
-      ) : (
-        <ul className="divide-y divide-white/10" data-dashboard-work>
+    <>
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-card/60" data-dashboard-work>
+        <div className={cn("hidden gap-4 border-b border-white/10 px-4 py-2.5 text-xs font-medium text-muted-foreground xl:grid", WORK_COLS)}>
+          <span>Project</span>
+          <span>Your status</span>
+          <span className="text-right">Batches</span>
+          <span className="text-right">Earned</span>
+          <span className="text-right">Last active</span>
+        </div>
+        <ul className="divide-y divide-white/10">
           {paged.rows.map((w) => {
             const s = STANDING[w.standing.status];
             const open = w.projectStatus === "active";
             return (
-              <li key={w.projectId} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {open ? (
-                      <Link href={`/work/${w.projectId}`} className="truncate font-semibold text-white hover:text-red-300">
-                        {w.title}
-                      </Link>
-                    ) : (
-                      <span className="truncate font-semibold text-white/80">{w.title}</span>
-                    )}
-                    <span className="text-xs text-muted-foreground">
-                      {TASK_NAMES[w.taskType]}
-                      {open ? "" : " · closed"}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <StatusBadge tone={s.tone}>{s.text}</StatusBadge>
-                    <span>{plural(w.batchesPassed, "batch passed", "batches passed")}</span>
-                    {w.batchesFailed > 0 && <span>{w.batchesFailed} not paid</span>}
-                    <span>{ago(w.lastActiveAt)}</span>
+              <li key={w.projectId} className={cn("grid gap-2 px-4 py-3.5 xl:items-center xl:gap-4", WORK_COLS)}>
+                <div className="min-w-0">
+                  {open ? (
+                    <Link href={`/work/${w.projectId}`} className="block truncate text-[15px] font-semibold text-white hover:text-accent">
+                      {w.title}
+                    </Link>
+                  ) : (
+                    <span className="block truncate text-[15px] font-semibold text-white/80">{w.title}</span>
+                  )}
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {TASK_NAMES[w.taskType]}
+                    {open ? "" : " · closed"}
                   </div>
                 </div>
-                <div className="text-xs text-muted-foreground sm:text-right">
-                  <div className="font-display text-xl tabular text-white">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 xl:contents">
+                  <div>
+                    <StatusBadge tone={s.tone}>{s.text}</StatusBadge>
+                  </div>
+                  <div className="text-sm tabular text-white xl:text-right">
+                    {w.batchesPassed} <span className="text-muted-foreground">passed{w.batchesFailed > 0 ? ` · ${w.batchesFailed} not paid` : ""}</span>
+                  </div>
+                  <div className="text-sm font-medium tabular text-white xl:text-right">
                     <CkbAmount value={ckb(w.earned, 2)} />
                   </div>
-                  earned
+                  <div className="text-xs text-muted-foreground xl:text-right">{ago(w.lastActiveAt)}</div>
                 </div>
               </li>
             );
           })}
         </ul>
-      )}
-      <Pager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
-    </Panel>
+      </div>
+      <Pager className="mt-3" page={paged.page} pages={paged.pages} onPage={paged.setPage} />
+    </>
   );
 }
 
-function RequestList({ rows }: { rows: RequestRow[] | null }) {
-  const sorted = rows ? [...rows].sort((a, b) => b.createdAt - a.createdAt) : null;
+/** The list's columns on a laptop: project, state, funded, paid out, available or refunded. */
+const REQUEST_COLS = "xl:grid-cols-[minmax(0,1fr)_9.5rem_6.5rem_6.5rem_6.5rem]";
+
+function RequestTable({ rows, demo }: { rows: RequestRow[] | null; demo: boolean }) {
+  const sorted = useMemo(() => (rows ? [...rows].sort((a, b) => b.createdAt - a.createdAt) : null), [rows]);
   const paged = usePaged(sorted, PAGE);
+  if (sorted === null) return <Empty>Loading…</Empty>;
+  if (sorted.length === 0)
+    return (
+      <Empty>
+        None yet.{" "}
+        {!demo && (
+          <Link href="/requester/new" className="text-white underline decoration-white/30 underline-offset-4 hover:text-red-300">
+            Start a project
+          </Link>
+        )}{" "}
+        to have work labelled.
+      </Empty>
+    );
   return (
-    <Panel
-      label="Your requests"
-      right={
-        <BtnLink href="/requester/new" size="sm" tone="ghost" className="-my-2 -mr-3">
-          New project
-        </BtnLink>
-      }
-    >
-      {sorted === null ? (
-        <p className="text-xs text-muted-foreground">Loading…</p>
-      ) : sorted.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None yet. Start a project to have work labelled.</p>
-      ) : (
-        <ul className="divide-y divide-white/10" data-dashboard-requests>
+    <>
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-card/60" data-dashboard-requests>
+        <div className={cn("hidden gap-4 border-b border-white/10 px-4 py-2.5 text-xs font-medium text-muted-foreground xl:grid", REQUEST_COLS)}>
+          <span>Project</span>
+          <span>State</span>
+          <span className="text-right">Funded</span>
+          <span className="text-right">Paid out</span>
+          <span className="text-right">Left</span>
+        </div>
+        <ul className="divide-y divide-white/10">
           {paged.rows.map((p) => {
             const st = REQUEST_STATUS[p.status];
             const paidOut = BigInt(p.escrow.rewards) + BigInt(p.escrow.fees);
             const refunded = BigInt(p.escrow.refunded) > 0n;
+            const money = (label: string, v: bigint | string) => (
+              <div className="xl:text-right">
+                <span className="block text-xs text-muted-foreground xl:hidden">{label}</span>
+                <span className="text-sm font-medium tabular text-white">
+                  <CkbAmount value={ckb(v, 2)} />
+                </span>
+              </div>
+            );
             return (
-              <li key={p.id} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <Link href={`/requester/${p.id}`} className="truncate font-semibold text-white hover:text-red-300">
-                      {p.title}
-                    </Link>
-                    <span className="text-xs text-muted-foreground">{TASK_NAMES[p.taskType]}</span>
-                  </div>
+              <li key={p.id} className={cn("grid gap-2 px-4 py-3.5 xl:items-center xl:gap-4", REQUEST_COLS)}>
+                <div className="min-w-0">
+                  <Link href={`/requester/${p.id}`} className="block truncate text-[15px] font-semibold text-white hover:text-accent">
+                    {p.title}
+                  </Link>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{TASK_NAMES[p.taskType]}</div>
+                </div>
+                <div>
                   <StatusBadge tone={st.tone}>{st.text}</StatusBadge>
                 </div>
-                <div className="grid grid-cols-3 gap-4 text-xs text-muted-foreground sm:text-right">
-                  <div>
-                    <div className="font-display text-base tabular text-white">{ckb(p.escrow.funded, 2)}</div>
-                    funded
-                  </div>
-                  <div>
-                    <div className="font-display text-base tabular text-white">{ckb(paidOut, 2)}</div>
-                    paid out
-                  </div>
-                  <div>
-                    <div className="font-display text-base tabular text-white">{ckb(refunded ? p.escrow.refunded : p.escrow.available, 2)}</div>
-                    {refunded ? "refunded" : "available"}
-                  </div>
+                <div className="grid grid-cols-3 gap-4 xl:contents">
+                  {money("Funded", p.escrow.funded)}
+                  {money("Paid out", paidOut)}
+                  {money(refunded ? "Refunded" : "Left", refunded ? p.escrow.refunded : p.escrow.available)}
                 </div>
               </li>
             );
           })}
         </ul>
-      )}
-      <Pager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
-    </Panel>
+      </div>
+      <Pager className="mt-3" page={paged.page} pages={paged.pages} onPage={paged.setPage} />
+    </>
   );
 }
 
