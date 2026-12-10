@@ -8,6 +8,7 @@ import { Bar, Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner, Tag, 
 import { Crumb, PageHeader, tabListClass, tabTriggerClass, useHashTab } from "~/components/app/section-nav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { NodePanel } from "~/components/node/node-panel";
+import { openNodeMenu } from "~/components/app/node-badge";
 import { useFiberNode } from "~/components/node/node-provider";
 import { usePlatformChannels } from "~/components/node/node-wallet";
 import { Qr } from "~/components/requester/qr";
@@ -228,7 +229,6 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               </Panel>
             ) : (
               <>
-                {p.status !== "funding" && <NodePanel purpose="requester" compact />}
                 {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
                 <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
               </>
@@ -706,7 +706,14 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
                 Refund <CkbAmount value={ckb(r.amount, 4)} /> · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
               </div>
               {r.paymentHash && <CopyValue value={r.paymentHash} display={short(r.paymentHash, 10, 6)} />}
-              {r.status !== "paid" && n.state.phase !== "running" && <Notice tone="warn">Start your Fiber node: the refund is paid to it.</Notice>}
+              {r.status !== "paid" && n.state.phase !== "running" && (
+                <Notice tone="warn">
+                  Start your Fiber node: the refund is paid to it.{" "}
+                  <button type="button" onClick={openNodeMenu} className="ml-1 inline-flex min-h-8 items-center rounded-full border border-current/40 px-3 text-xs font-medium hover:bg-white/10">
+                    Open your node
+                  </button>
+                </Notice>
+              )}
             </div>
           ))}
         </div>

@@ -1,60 +1,56 @@
 "use client";
 
-import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
-// Vendored CKBolt code: channel state names.
-import { CHANNEL_STATE } from "@/lib/wallets/fiber-browser/constants";
-import { CopyValue, Dot, Eyebrow, Spinner, type DotTone } from "~/components/app/kit";
+import { ChevronDown } from "lucide-react";
+import { useAccount } from "~/components/app/account-provider";
+import { Dot, navLinkClass, usePoll } from "~/components/app/kit";
+import { nodeText, nodeTone } from "~/components/app/node-state";
 import { NodeStateShape } from "~/components/app/node-state-shape";
-import { LiquidityBar } from "~/components/node/liquidity-bar";
+import { CashOutPanel } from "~/components/node/cashout-panel";
+import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
-import { usePlatformChannels } from "~/components/node/node-wallet";
-import { short } from "~/lib/format";
+import { PayoutSetupPanel, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { api } from "~/lib/api";
+import { cn } from "~/lib/utils";
 
-export function nodeTone(phase: string, connected: boolean): DotTone {
-  if (phase === "running") return connected ? "ok" : "warn";
-  if (phase === "starting") return "busy";
-  if (phase === "failed") return "bad";
-  return "idle";
-}
+const OPEN_EVENT = "tf:open-node-menu";
 
-export function nodeText(phase: string, connected: boolean): string {
-  if (phase === "running") return connected ? "Node online" : "Node connecting";
-  if (phase === "starting") return "Node starting";
-  if (phase === "other-tab") return "Node in other tab";
-  if (phase === "failed") return "Node failed";
-  return "Node locked";
+/** Opens the header's node menu from anywhere on the page ("Start your Fiber node" notices). */
+export function openNodeMenu(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
 /**
- * The header's node state. Hovering it (or tapping it, on a phone) opens a card with the node's id, whether it is
- * connected to TaskFiber's node, and its channels' balance, with a link to the dashboard (tester feedback, 2026-12-08).
- * The card polls the node's channels only while it is open.
+ * The browser Fiber node, from the header. The button shows the node's state; a click opens the whole node card under it: create or unlock, the
+ * wallet and channels, the payout channel and cash-out. It closes on a click outside or Escape. Pages that need the node
+ * (a payout waiting, a refund) open it with openNodeMenu().
+ *
+ * data-payout-channel says when the worker's payout channel is open, as the card's own panel did, so a test can wait
+ * for it without opening the menu.
  */
 export function NodeBadge() {
-  const { state, connected } = useFiberNode();
-  const [hovered, setHovered] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const n = useFiberNode();
+  const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const open = hovered || pinned;
-  const tone = nodeTone(state.phase, connected);
-  const text = nodeText(state.phase, connected);
+  const hasKey = !!n.key.record;
+  const tone = nodeTone(n.state.phase, n.connected);
+  const text = !hasKey && n.state.phase === "locked" ? "Set up node" : nodeText(n.state.phase, n.connected);
+  const payout = n.setup.worker?.step === "ready" ? "open" : n.setup.worker ? "opening" : undefined;
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) {
-        setPinned(false);
-        setHovered(false);
-      }
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setPinned(false);
-        setHovered(false);
-      }
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
@@ -65,30 +61,26 @@ export function NodeBadge() {
   }, [open]);
 
   return (
-    <div
-      ref={box}
-      className="relative"
-      // Mouse only: a tap also fires pointerenter, and the click that follows would close the card at once.
-      onPointerEnter={(e) => {
-        if (e.pointerType !== "mouse") return;
-        if (leave.current) clearTimeout(leave.current);
-        setHovered(true);
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType !== "mouse") return;
-        leave.current = setTimeout(() => setHovered(false), 250);
-      }}
-    >
+    <div ref={box} className="relative">
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="node-quick-info"
-        onClick={() => setPinned((p) => !(p || hovered))}
+        aria-controls="node-menu"
+        aria-label={`Your Fiber node: ${text}`}
+        data-node-menu
+        data-payout-channel={payout}
+        onClick={() => setOpen((o) => !o)}
         className="inline-flex min-h-11 min-w-11 items-center justify-center md:min-w-0"
       >
-        <span className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-white/80 transition-colors hover:border-white/30 hover:text-white md:inline-flex">
+        <span
+          className={cn(
+            "hidden items-center gap-2 rounded-full border px-3 py-1 font-sans text-[11px] font-semibold uppercase tracking-wider transition-colors md:inline-flex",
+            open ? "border-white/40 bg-white/10 text-white" : "border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:text-white",
+          )}
+        >
           <Dot tone={tone} />
           {text}
+          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
         </span>
         {/* Phones: the node's state as a shape and a colour (no room for words); the words for screen readers. */}
         <span className="inline-flex items-center md:hidden">
@@ -96,81 +88,43 @@ export function NodeBadge() {
         </span>
         <span className="sr-only md:hidden">{text}</span>
       </button>
-      {open && <NodeQuickInfo onNavigate={() => (setPinned(false), setHovered(false))} />}
+      {open && <NodeMenu />}
     </div>
   );
 }
 
-function NodeQuickInfo({ onNavigate }: { onNavigate: () => void }) {
-  const n = useFiberNode();
-  const running = n.state.phase === "running";
+/** The menu's card: the node, and for a worker the payout channel; cash-out for anyone whose node holds CKB. */
+function NodeMenu() {
+  const { account, signOut } = useAccount();
+  const pathname = usePathname();
+  const purpose = pathname.startsWith("/requester") ? "requester" : "worker";
+  const id = account?.id ?? null;
+  // Read only while the menu is open: whether the worker has qualified anywhere, and payouts waiting for the node.
+  const projects = usePoll(() => (id && purpose === "worker" ? api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id, purpose]);
+  const earnings = usePoll(() => (id && purpose === "worker" ? api<EarningsData>("/api/me/earnings") : Promise.resolve(null)), 5_000, [id, purpose]);
+  const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");
   return (
     <div
-      id="node-quick-info"
+      id="node-menu"
       role="dialog"
       aria-label="Your Fiber node"
-      className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 space-y-3 rounded-2xl border border-white/15 bg-card p-4 shadow-2xl shadow-black/70 [text-shadow:none] tf-in md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-1 md:w-80"
+      className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 rounded-2xl bg-card max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-2xl shadow-2xl shadow-black/70 [text-shadow:none] tf-in md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[400px] md:max-h-[calc(100dvh-6rem)]"
     >
-      <div className="flex items-center justify-between gap-3">
-        <Eyebrow tone="muted">Your Fiber node</Eyebrow>
-        <span className="inline-flex items-center gap-2 text-xs text-white/80">
-          <Dot tone={nodeTone(n.state.phase, n.connected)} />
-          {capitalize(nodeText(n.state.phase, n.connected).replace(/^Node /, ""))}
-        </span>
-      </div>
-      {running ? <RunningInfo /> : <p className="text-xs leading-relaxed text-muted-foreground">{lockedText(n.state.phase)}</p>}
-      <Link
-        href="/dashboard"
-        onClick={onNavigate}
-        className="-mb-2 inline-flex min-h-11 items-center gap-1 text-xs font-semibold uppercase tracking-wider text-white hover:text-red-300"
-      >
-        Open dashboard <ArrowUpRight className="size-3.5" aria-hidden="true" />
-      </Link>
-    </div>
-  );
-}
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function lockedText(phase: string): string {
-  if (phase === "starting") return "Starting the node in this tab.";
-  if (phase === "other-tab") return "Your node runs in another tab of this browser. Use that tab, or close it and reload this one.";
-  if (phase === "failed") return "The node stopped with an error. Reload the page and unlock it again.";
-  return "Your node is locked. Unlock it with its password on the dashboard or the Work page to receive payouts.";
-}
-
-function RunningInfo() {
-  const n = useFiberNode();
-  const { channels, canPay, canReceive } = usePlatformChannels();
-  const ready = (channels ?? []).filter((c) => c.state === CHANNEL_STATE.READY).length;
-  const opening = (channels ?? []).filter((c) => c.state !== CHANNEL_STATE.READY && c.state !== CHANNEL_STATE.SHUTTING_DOWN).length;
-  return (
-    <div className="space-y-3 text-xs">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">Node id</span>
-        <CopyValue value={n.state.info?.nodeId ?? ""} display={short(n.state.info?.nodeId, 8, 6)} />
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">TaskFiber node</span>
-        <span className="inline-flex items-center gap-2">
-          <Dot tone={n.connected ? "ok" : "busy"} />
-          {n.connected ? "Connected" : "Connecting"}
-        </span>
-      </div>
-      <div className="space-y-2 border-t border-white/10 pt-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">Channels with TaskFiber</span>
-          {channels === null ? (
-            <Spinner />
-          ) : (
-            <span className="inline-flex items-center gap-2">
-              <Dot tone={ready > 0 ? "ok" : opening > 0 ? "busy" : "idle"} />
-              {ready > 0 ? `${ready} open` : opening > 0 ? "Opening" : "None yet"}
-            </span>
-          )}
+      <NodePanel purpose={purpose}>
+        {account && purpose === "worker" && <PayoutSetupPanel bare qualified={qualified} earnings={earnings.data} />}
+        {account && <CashOutPanel bare />}
+      </NodePanel>
+      {/* Phones only: the header has no room for the account (app-header.tsx). */}
+      {account && (
+        <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-3 text-sm sm:hidden">
+          <span className="min-w-0 truncate text-muted-foreground">
+            Signed in as <span className="text-white">{account.name}</span>
+          </span>
+          <button type="button" onClick={() => void signOut()} className={cn(navLinkClass, "inline-flex min-h-11 items-center px-2 text-[11px] text-white")}>
+            Exit
+          </button>
         </div>
-        {ready > 0 && <LiquidityBar pay={canPay} receive={canReceive} />}
-      </div>
+      )}
     </div>
   );
 }

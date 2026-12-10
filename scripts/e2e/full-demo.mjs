@@ -45,6 +45,8 @@ const errors = [];
 for (const p of [req, wrk]) p.on("pageerror", (e) => errors.push(String(e)));
 
 async function startNode(page) {
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
   await page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-demo-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
@@ -101,7 +103,7 @@ try {
   await answerAll(wrk, project.labelSet);
   await wrk.getByText("READY FOR A BATCH").waitFor({ timeout: 30_000 });
   step("qualified", "worker qualified in the browser");
-  await wrk.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
+  await wrk.locator("[data-payout-channel=open]").first().waitFor({ timeout: 8 * 60_000 });
   step("channel", "worker's payout channel ready (grant + platform channel accepted by the browser node)");
   await wrk.getByRole("button", { name: /get a batch|continue your batch/i }).click();
   await wrk.locator("[data-item-id]").waitFor();
@@ -146,7 +148,11 @@ try {
 async function startNodeIfLocked(page) {
   const unlock = page.getByRole("button", { name: /unlock & start node/i });
   await page.waitForTimeout(1500);
+  // The unlock form is in the header's node menu: open it unless the node already runs.
+  if ((await page.getByText("Node online").filter({ visible: true }).count()) === 0 && (await unlock.count()) === 0) await page.locator("[data-node-menu]").click();
   if (await unlock.count()) {
+    // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+    if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
     await page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
     await unlock.click();
     await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });

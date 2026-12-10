@@ -83,6 +83,8 @@ try {
     step("the project's details are on its dashboard");
   }
 
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
   await page.getByPlaceholder("Node password").fill("taskfiber-e2e-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-e2e-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();

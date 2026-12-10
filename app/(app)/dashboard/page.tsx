@@ -9,9 +9,7 @@ import { PageHeader, SectionNav, tabListClass, tabTriggerClass, useHashTab, type
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { PayoutsTable } from "~/components/work/payouts-table";
 import { CkbAmount } from "~/components/app/ckb-mark";
-import { CashOutPanel } from "~/components/node/cashout-panel";
-import { NodePanel } from "~/components/node/node-panel";
-import { PayoutSetupPanel, STANDING, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { STANDING, useAutoPayoutSetup, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ago, ckb, plural } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -57,9 +55,9 @@ export default function DashboardPage() {
 
 /**
  * One account at a glance (after testers' feedback, 2026-12-08/09; laid out like the other pages on 2026-12-10): a column at
- * the left with the account's places and everything about its Fiber node in one card (the node, its wallet and
- * channels, the payout channel, cash-out); totals; then the projects it worked on, the projects it requested and its
- * payouts, as underlined tabs with tables.
+ * the left with the account's places; totals; then the projects it worked on, the projects it requested and its payouts,
+ * as underlined tabs with tables. The Fiber node is in the header's node menu; the payout channel setup still starts
+ * here once the account has qualified (useAutoPayoutSetup).
  */
 function Dashboard() {
   const { account, demo } = useAccount();
@@ -69,6 +67,7 @@ function Dashboard() {
   const [picked, setPicked] = useHashTab<Tab>(TABS, "work");
   const [chosen, setChosen] = useState(false);
   const qualified = !!work.data?.some((w) => w.standing.status === "active" || w.standing.status === "blocked");
+  useAutoPayoutSetup(qualified);
   const requester = (requests.data?.length ?? 0) > 0;
   const spent = (requests.data ?? []).reduce((s, p) => s + BigInt(p.escrow.rewards) + BigInt(p.escrow.fees), 0n);
   const payouts = useMemo(() => earnings.data?.transfers.filter((t) => t.kind === "payout") ?? [], [earnings.data]);
@@ -85,22 +84,15 @@ function Dashboard() {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-10">
-      {/* As in the Work section: the node first on phones, a new worker has to start it before anything is paid. */}
-      <aside className={cn("min-w-0 space-y-4", stickyAside)}>
+      <aside className={cn("min-w-0", stickyAside)}>
         <SectionNav label="Account" groups={groups} />
-        <div className="lg:border-t lg:border-white/10 lg:pt-4">
-          <NodePanel purpose={requester && !qualified ? "requester" : "worker"} compact>
-            {qualified && <PayoutSetupPanel bare qualified earnings={earnings.data} />}
-            <CashOutPanel bare />
-          </NodePanel>
-        </div>
       </aside>
 
       <div className="min-w-0 space-y-6">
         <PageHeader
           className="mb-0 tf-in"
           title="Dashboard"
-          description={`${account ? `${account.name} · ` : ""}your work, your requests and your Fiber node in one place.`}
+          description={`${account ? `${account.name} · ` : ""}your work, your requests and your payouts in one place. Your Fiber node is behind the node button at the top.`}
           actions={
             <>
               <BtnLink href="/work" tone="outline" size="sm">

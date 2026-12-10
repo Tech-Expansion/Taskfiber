@@ -108,6 +108,8 @@ try {
   await page.goto(`${base}/work`);
   await page.getByPlaceholder("Display name").fill(`AI worker · ${model}`);
   await page.getByRole("button", { name: /continue/i }).click();
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
   await page.getByPlaceholder("Node password").fill("ai-worker-test-pass");
   await page.getByPlaceholder("Repeat password").fill("ai-worker-test-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
@@ -156,7 +158,7 @@ try {
       } else await page.getByText("READY FOR A BATCH").waitFor({ timeout: 30_000 });
       current = project;
       if (!channelReady) {
-        await page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
+        await page.locator("[data-payout-channel=open]").first().waitFor({ timeout: 8 * 60_000 });
         step("payout channel ready (grant confirmed, channel opened by the platform, accepted by the browser node)");
         channelReady = true;
       }

@@ -116,6 +116,8 @@ try {
   const projectId = req.page.url().split("/").pop();
   log(`project ${projectId}`);
   await caption(req, "The requester starts a Fiber node in this browser tab: its key never leaves the browser");
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await req.page.getByPlaceholder("Node password").isVisible())) await req.page.locator("[data-node-menu]").click();
   await req.page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
   await req.page.getByPlaceholder("Repeat password").fill("taskfiber-demo-pass");
   await req.page.getByRole("button", { name: /create & start node/i }).click();
@@ -141,6 +143,8 @@ try {
   await pause(wrk, 1200);
   await wrk.page.getByRole("button", { name: /continue/i }).click();
   await caption(wrk, "The worker's own Fiber node starts in the browser: TaskFiber never holds worker pay");
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await wrk.page.getByPlaceholder("Node password").isVisible())) await wrk.page.locator("[data-node-menu]").click();
   await wrk.page.getByPlaceholder("Node password").fill("taskfiber-demo-pass");
   await wrk.page.getByPlaceholder("Repeat password").fill("taskfiber-demo-pass");
   await wrk.page.getByRole("button", { name: /create & start node/i }).click();
@@ -171,7 +175,7 @@ try {
   await caption(wrk, "Qualified. TaskFiber now opens a payment channel to the worker's browser node");
   await pause(wrk, 4000);
   keep(wrk, k);
-  await wrk.page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 }); // cut
+  await wrk.page.locator("[data-payout-channel=open]").first().waitFor({ timeout: 8 * 60_000 }); // cut
   k = wrk.at();
   await caption(wrk, "The payout channel is ready");
   await pause(wrk, 2500);

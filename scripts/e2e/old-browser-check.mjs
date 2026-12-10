@@ -17,6 +17,8 @@ const page = await context.newPage();
 await page.goto(`${base}/work`);
 await page.getByPlaceholder("Display name").fill(`Old browser ${Date.now() % 10_000}`);
 await page.getByRole("button", { name: /continue/i }).click();
+// The node card is in the header's node menu (since 2026-12-10).
+await page.locator("[data-node-menu]").click();
 const ok = await page
   .getByText("Update your browser to run a Fiber node: Chrome or Edge, Firefox 145+, or Safari 16.4+.")
   .waitFor({ timeout: 30_000 })

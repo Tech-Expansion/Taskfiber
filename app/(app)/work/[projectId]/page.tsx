@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Help, Notice, Panel, Spinner, StatusBadge, usePoll } from "~/components/app/kit";
 import { Crumb, PageHeader } from "~/components/app/section-nav";
+import { openNodeMenu } from "~/components/app/node-badge";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
@@ -258,9 +259,12 @@ function ProjectWork({ projectId }: { projectId: string }) {
         <ProjectProgress progress={project.progress} itemsForYou={project.itemsForYou} className="max-w-xl" />
         {readiness === "no-node" && (
           <Notice tone="warn">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
               Start your Fiber node first: payouts are sent to it.
               <Help>You can label now, but a batch you pass waits for your node (up to 24 hours) before it is paid.</Help>
+              <button type="button" onClick={openNodeMenu} className="ml-1 inline-flex min-h-8 items-center rounded-full border border-current/40 px-3 text-xs font-medium hover:bg-white/10">
+                Open your node
+              </button>
             </span>
           </Notice>
         )}
@@ -281,7 +285,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
       </div>
     );
 
-  // The node and the payout channel are in the Work section's column (WorkShell), once for every Work page.
+  // The node and the payout channel are in the header's node menu (components/app/node-badge.tsx).
   return (
     <div className="min-w-0">
       <PageHeader
@@ -355,8 +359,11 @@ function BatchResultView({
           {payout?.lastError && !paid && <p className="text-xs text-muted-foreground">{payout.lastError}</p>}
           {payout && !paid && readiness === "no-node" && (
             <Notice tone="warn">
-              Your Fiber node is not running, so this payout waits. Start it in the &quot;Your Fiber node&quot; panel: it is sent once your
-              payout channel is open (unclaimed payouts are voided after 24 hours).
+              Your Fiber node is not running, so this payout waits. Start it from the node button at the top: it is sent once your payout
+              channel is open (unclaimed payouts are voided after 24 hours).{" "}
+              <button type="button" onClick={openNodeMenu} className="ml-1 inline-flex min-h-8 items-center rounded-full border border-current/40 px-3 text-xs font-medium hover:bg-white/10">
+                Open your node
+              </button>
             </Notice>
           )}
           {payout && !paid && readiness === "no-channel" && <Notice>Sent as soon as your payout channel is open (1–3 minutes the first time).</Notice>}

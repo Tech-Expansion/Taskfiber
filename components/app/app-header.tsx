@@ -20,16 +20,17 @@ const NAV = [
 ];
 
 /**
- * The site's one header, on every page (root layout): the logo, the four places, the browser node's state (NodeBadge:
- * hover or tap it for the node's details) and the account. A visitor with no node in this browser sees no node state
- * ("Node locked" would mean nothing to them yet).
+ * The site's one header, on every page (root layout): the logo, the four places, the browser node (NodeBadge: a button
+ * that opens the whole node card) and the account. A visitor with no account and no node in this browser
+ * sees no node button ("Node locked" would mean nothing to them yet); with an account it reads "Set up node".
  */
 export function AppHeader() {
   const pathname = usePathname();
   const { account, signOut } = useAccount();
   const { state, key } = useFiberNode();
   const hydrated = useHydrated();
-  const showNode = hydrated && (!!key.record || state.phase !== "locked");
+  // The node menu once there is an account (a new worker sets the node up from it), or whenever this browser has a node.
+  const showNode = hydrated && (!!account || !!key.record || state.phase !== "locked");
   return (
     // pt: below the status bar of a phone with a notch (viewport-fit=cover); zero elsewhere.
     // Opaque enough that a sticky panel passing under it (the API page's dark code) does not show through; solid in the light
@@ -77,8 +78,9 @@ export function AppHeader() {
         <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-4">
           <ThemeToggle />
           {showNode && <NodeBadge />}
+          {/* Phones: Exit sits at the bottom of the node menu, so the four places, the theme and the node fit 360 px. */}
           {account && (
-            <span className="flex items-center gap-1 border-l border-white/15 pl-1 sm:gap-3 sm:pl-4">
+            <span className={cn("items-center gap-1 border-l border-white/15 pl-1 sm:flex sm:gap-3 sm:pl-4", showNode ? "hidden" : "flex")}>
               <span className="hidden max-w-32 truncate text-sm text-white sm:inline">{account.name}</span>
               <button onClick={() => void signOut()} className={cn(navLinkClass, "inline-flex min-h-11 min-w-11 items-center justify-center text-[10px] text-muted-foreground")}>
                 Exit

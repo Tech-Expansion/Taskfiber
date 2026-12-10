@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Btn, CopyValue, Dot, Eyebrow, Help, Input, Notice, Panel, Spinner, useHydrated } from "~/components/app/kit";
-import { nodeTone } from "~/components/app/node-badge";
+import { nodeTone } from "~/components/app/node-state";
 import { useFiberNode } from "~/components/node/node-provider";
 import { NodeWallet } from "~/components/node/node-wallet";
 import { short } from "~/lib/format";

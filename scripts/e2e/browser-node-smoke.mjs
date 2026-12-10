@@ -27,6 +27,8 @@ const t0 = Date.now();
 await page.goto(`${base}/work`);
 await page.getByPlaceholder("Display name").fill(`Smoke ${Date.now() % 10000}`);
 await page.getByRole("button", { name: /continue/i }).click();
+// The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
 await page.getByPlaceholder("Node password").fill("taskfiber-smoke-pass");
 await page.getByPlaceholder("Repeat password").fill("taskfiber-smoke-pass");
 await page.getByRole("button", { name: /create & start node/i }).click();

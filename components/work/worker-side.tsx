@@ -62,9 +62,23 @@ export function waitingPayouts(data: EarningsData | null): { count: number; amou
 }
 
 /**
- * Runs the payout channel setup once the worker has qualified, and shows where it is: the six steps while it is being
- * set up, one line once it is open (the steps fold away). It sits right under "Your Fiber node", so starting the node and
- * watching the channel open happen in one place (tester feedback, 2026-12-08).
+ * Starts the payout channel setup once the worker has qualified and the node runs. Mounted by the Work pages and the
+ * dashboard (WorkShell, Dashboard), so the channel opens whether or not the header's node menu is open (it used to live
+ * in PayoutSetupPanel, which moved into that menu on 2026-12-10).
+ */
+export function useAutoPayoutSetup(qualified: boolean): void {
+  const n = useFiberNode();
+  const running = n.state.phase === "running" && n.registered;
+  useEffect(() => {
+    if (qualified && running) void n.ensureSetup("worker");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qualified, running]);
+}
+
+/**
+ * Shows where the payout channel setup is: the six steps while it is being set up, one line once it is open (the steps
+ * fold away). It sits right under "Your Fiber node", so starting the node and watching the channel open happen in one
+ * place (tester feedback, 2026-12-08). The setup itself runs from useAutoPayoutSetup.
  *
  * Before the node runs it says what is really waiting: "Your passed batches wait for it" was shown to a worker who had
  * only taken the (unpaid) qualification test, who then looked for a payout that never existed.
@@ -74,10 +88,6 @@ export function PayoutSetupPanel({ qualified, earnings, bare = false }: { qualif
   const progress = n.setup.worker;
   const running = n.state.phase === "running" && n.registered;
   const waiting = waitingPayouts(earnings);
-  useEffect(() => {
-    if (qualified && running) void n.ensureSetup("worker");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qualified, running]);
   const label = (help: ReactNode) => (
     <span className="inline-flex items-center gap-1.5">
       Payout channel <Help align="left">{help}</Help>

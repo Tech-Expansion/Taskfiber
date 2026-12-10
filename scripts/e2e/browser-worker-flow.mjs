@@ -99,6 +99,8 @@ try {
   await page.goto(`${base}/work`);
   await page.getByPlaceholder("Display name").fill(`E2E worker ${Date.now() % 10000}`);
   await page.getByRole("button", { name: /continue/i }).click();
+  // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
+  if (!(await page.getByPlaceholder("Node password").isVisible())) await page.locator("[data-node-menu]").click();
   await page.getByPlaceholder("Node password").fill("taskfiber-e2e-pass");
   await page.getByPlaceholder("Repeat password").fill("taskfiber-e2e-pass");
   await page.getByRole("button", { name: /create & start node/i }).click();
@@ -120,7 +122,7 @@ try {
   await shot("e2e-1-qualified");
 
   // The payout channel panel folds to one line, "Open", once the channel is ready (components/work/worker-side.tsx).
-  await page.locator("[data-payout-channel=open]").waitFor({ timeout: 8 * 60_000 });
+  await page.locator("[data-payout-channel=open]").first().waitFor({ timeout: 8 * 60_000 });
   step("payout channel ready (grant confirmed, channel opened by the platform, accepted by the browser node)");
   await shot("e2e-2-channel-ready");
 
