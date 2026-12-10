@@ -13,9 +13,9 @@ import { cn } from "~/lib/utils";
  * groups, so the form stays short on a phone; every field has a default.
  */
 
-function Group({ title, note, open, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
+function Group({ title, note, open, id, children }: { title: string; note: string; open?: boolean; id?: string; children: ReactNode }) {
   return (
-    <details open={open} className="group glass rounded-2xl [&_summary::-webkit-details-marker]:hidden">
+    <details id={id} open={open} className="group glass scroll-mt-24 rounded-2xl [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-3">
         <span>
           <span className="block font-sans font-semibold text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{title}</span>
@@ -36,10 +36,11 @@ function Select({ value, onChange, children, label }: { value: string | number; 
   );
 }
 
-export function ProjectFields({ draft, set }: { draft: FieldsDraft; set: (patch: Partial<FieldsDraft>) => void }) {
+/** `steps` numbers the two groups when they are steps of a longer form (New project: "3 · About the project"). */
+export function ProjectFields({ draft, set, steps }: { draft: FieldsDraft; set: (patch: Partial<FieldsDraft>) => void; steps?: { about: number; quality: number } }) {
   return (
     <div className="space-y-4">
-      <Group title="About the project" note="What workers see in the task list and on the project page. All optional." open>
+      <Group id="step-about" title={`${steps ? `${steps.about} · ` : ""}About the project`} note="What workers see in the task list and on the project page. All optional." open>
         <Field label="One-line summary" hint="Shown in the task list. At most 160 characters.">
           <Input value={draft.summary} onChange={(e) => set({ summary: e.target.value })} maxLength={160} placeholder="e.g. Pick the more helpful of two chatbot answers" />
         </Field>
@@ -77,7 +78,7 @@ export function ProjectFields({ draft, set }: { draft: FieldsDraft; set: (patch:
         </Field>
       </Group>
 
-      <Group title="Workers, quality and limits" note="Defaults: 8 of 10 to qualify, 80% accuracy, 30 minutes a batch, public, no end date.">
+      <Group id="step-quality" title={`${steps ? `${steps.quality} · ` : ""}Workers, quality and limits`} note="Defaults: 8 of 10 to qualify, 80% accuracy, 30 minutes a batch, public, no end date.">
         <Field label="Languages workers need" hint="Separated by commas. Shown to workers.">
           <Input value={draft.languages} onChange={(e) => set({ languages: e.target.value })} placeholder="e.g. English" />
         </Field>

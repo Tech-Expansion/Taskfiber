@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { useAccount } from "~/components/app/account-provider";
 import { stickyAside, usePoll } from "~/components/app/kit";
 import { SectionNav, type SectionNavGroup } from "~/components/app/section-nav";
@@ -16,7 +17,9 @@ import { cn } from "~/lib/utils";
 export function RequesterShell({ children }: { children: ReactNode }) {
   const { account, demo } = useAccount();
   const id = account?.id ?? null;
-  const projects = usePoll(() => (id ? api<{ projects: ProjectRow[] }>("/api/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id]);
+  // Read again on every page change too, so a project created a moment ago is listed when its page opens.
+  const pathname = usePathname();
+  const projects = usePoll(() => (id ? api<{ projects: ProjectRow[] }>("/api/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id, pathname]);
   const list = [...(projects.data ?? [])].sort((a, b) => b.createdAt - a.createdAt);
 
   const groups: SectionNavGroup[] = [

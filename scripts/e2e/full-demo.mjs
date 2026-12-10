@@ -79,6 +79,8 @@ try {
   await req.getByText(/Sample dataset:/).waitFor();
   await req.locator("input[inputmode=decimal]").fill(price);
   await req.getByRole("button", { name: /create project/i }).click();
+  // New project asks for a confirmation with the total before it creates anything.
+  await req.getByRole("button", { name: /confirm and create/i }).click();
   await req.waitForURL(/\/requester\/prj_/);
   projectId = req.url().split("/").pop();
   await startNode(req);

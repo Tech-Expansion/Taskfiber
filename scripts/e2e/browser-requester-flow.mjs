@@ -70,6 +70,8 @@ try {
   }
   await shot("req-1-new-project");
   await page.getByRole("button", { name: /create project/i }).click();
+  // New project asks for a confirmation with the total before it creates anything.
+  await page.getByRole("button", { name: /confirm and create/i }).click();
   await page.waitForURL(/\/requester\/prj_/);
   step(`project created: ${page.url()}`);
   if (withDetails) {

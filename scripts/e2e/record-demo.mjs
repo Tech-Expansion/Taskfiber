@@ -110,6 +110,8 @@ try {
   await req.page.getByRole("button", { name: /create project/i }).scrollIntoViewIfNeeded();
   await pause(req, 2500);
   await req.page.getByRole("button", { name: /create project/i }).click();
+  // New project asks for a confirmation with the total before it creates anything.
+  await req.page.getByRole("button", { name: /confirm and create/i }).click();
   await req.page.waitForURL(/\/requester\/prj_/);
   const projectId = req.page.url().split("/").pop();
   log(`project ${projectId}`);

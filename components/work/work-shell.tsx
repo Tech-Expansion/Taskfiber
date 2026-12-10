@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { useAccount } from "~/components/app/account-provider";
 import { stickyAside, usePoll } from "~/components/app/kit";
 import { SectionNav, type SectionNavGroup } from "~/components/app/section-nav";
@@ -21,7 +22,9 @@ import { cn } from "~/lib/utils";
 export function WorkShell({ children }: { children: ReactNode }) {
   const { account } = useAccount();
   const id = account?.id ?? null;
-  const projects = usePoll(() => (id ? api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id]);
+  // Read again on every page change too, so a project qualified for a moment ago is listed at once.
+  const pathname = usePathname();
+  const projects = usePoll(() => (id ? api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id, pathname]);
   const earnings = usePoll(() => (id ? api<EarningsData>("/api/me/earnings") : Promise.resolve(null)), 4_000, [id]);
   const mine = (projects.data ?? []).filter((p) => p.standing.status === "active" || p.standing.status === "qualifying");
   const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");

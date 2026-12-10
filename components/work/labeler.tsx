@@ -41,6 +41,7 @@ export function Labeler({
   onSubmit,
   expiresAt,
   instructionsKey,
+  keyboard = true,
 }: {
   items: ShownItem[];
   taskType: TaskType;
@@ -54,6 +55,8 @@ export function Labeler({
   expiresAt?: number;
   /** Opens the instructions by themselves the first time this key is seen in this browser (one per project). */
   instructionsKey?: string;
+  /** False inside another dialog (New project's preview), where the page's keys do not reach the labeler. */
+  keyboard?: boolean;
 }) {
   const [showHelp, setShowHelp] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
@@ -126,6 +129,7 @@ export function Labeler({
   }, [done, busy, leave, items, answers, item.id, onSubmit]);
 
   useEffect(() => {
+    if (!keyboard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
@@ -152,7 +156,7 @@ export function Labeler({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, index, done, submit, taskType, choose, toggleError, labelSet, item.suggestion]);
+  }, [keyboard, go, index, done, submit, taskType, choose, toggleError, labelSet, item.suggestion]);
 
   const current = answers[item.id];
   const assisted = items.some((i) => i.suggestion);
@@ -204,7 +208,7 @@ export function Labeler({
           <button type="button" onClick={() => setShowHelp(true)} className={barButton} aria-keyshortcuts="I">
             <BookOpen className="size-3.5" aria-hidden="true" /> Instructions <Key>I</Key>
           </button>
-          <button type="button" onClick={() => setShowKeys(true)} className={cn(barButton, "hidden pointer-fine:inline-flex")} aria-keyshortcuts="?">
+          <button type="button" onClick={() => setShowKeys(true)} className={cn(barButton, keyboard ? "hidden pointer-fine:inline-flex" : "hidden")} aria-keyshortcuts="?">
             <Keyboard className="size-3.5" aria-hidden="true" /> Shortcuts <Key>?</Key>
           </button>
         </div>
@@ -332,7 +336,7 @@ export function Labeler({
           <Btn size="sm" onClick={() => go(index + 1)} disabled={index === items.length - 1} aria-label="Next">
             <ArrowRight className="size-3" />
           </Btn>
-          <span className="hidden text-xs text-muted-foreground pointer-fine:md:inline">
+          <span className={cn("hidden text-xs text-muted-foreground", keyboard && "pointer-fine:md:inline")}>
             Press <Key>?</Key> for shortcuts
           </span>
         </div>

@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
+import { Check, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, Field, Input, Notice, Panel, TextArea } from "~/components/app/kit";
+import { Btn, Field, Input, Modal, Notice, Panel, TextArea } from "~/components/app/kit";
 import { Crumb, PageHeader } from "~/components/app/section-nav";
 import { parseItems, type DraftItem } from "~/components/requester/items-input";
 import { api, errorText } from "~/lib/api";
-import { ckb } from "~/lib/format";
+import { ckb, pct } from "~/lib/format";
+import { Labeler, type ShownItem } from "~/components/work/labeler";
 import { cn } from "~/lib/utils";
 import { DEFAULT_SETTINGS, minGoldItems } from "~/server/domain/config";
 import { estimateBudget, parseCkb } from "~/server/domain/money";
@@ -51,6 +53,8 @@ function NewProject() {
   const [sample, setSample] = useState<{ name: string; items: number; gold: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<FieldsDraft>(EMPTY_DRAFT);
+  const [confirming, setConfirming] = useState(false);
+  const [preview, setPreview] = useState<ShownItem[] | null>(null);
   const setField = (patch: Partial<FieldsDraft>) => setFields((f) => ({ ...f, ...patch }));
 
   const labelSet = taskType === "pairwise" ? ["A", "B"] : labels.split(",").map((l) => l.trim()).filter(Boolean);
@@ -116,6 +120,21 @@ function NewProject() {
 
   const setGold = (index: number, answer: string | null) => setItems((cur) => cur.map((it, i) => (i === index ? { ...it, goldAnswer: answer } : it)));
 
+  /** What a worker will see: three real items (a sample's come from the server, without any gold item). */
+  const openPreview = async () => {
+    try {
+      if (sample) {
+        const r = await api<{ items: ShownItem[] }>(`/api/samples/${sample.name}/preview`);
+        setPreview(r.items);
+      } else {
+        const real = items.filter((i) => !i.goldAnswer).slice(0, 3);
+        setPreview(real.map((i, n) => ({ id: `preview-${n + 1}`, payload: i.payload, ...(i.suggestion ? { suggestion: i.suggestion } : {}) })));
+      }
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+
   const create = async () => {
     setBusy(true);
     try {
@@ -148,115 +167,132 @@ function NewProject() {
           title="New project"
           description="Describe the work, add the items, set the price. You fund it once over Fiber and pay only for labels that pass their checks; the rest comes back when you close it."
         />
-        <Panel label="Task">
-          <div className="grid gap-5">
-            {/* One column on phones: "classification" is wider than half a phone in Audiowide; three only when they fit. */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {TASK_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => switchType(t)}
-                  className={cn("rounded-2xl border bg-card/85 p-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]", taskType === t ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60")}
-                >
-                  <div className={cn("font-sans font-semibold text-xl", taskType === t && "text-accent")}>{TASK_NAMES[t]}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">{TASK_BLURBS[t]}</div>
-                </button>
-              ))}
-            </div>
-            <Field label="Title">
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Rate assistant answers" maxLength={120} />
-            </Field>
-            <Field label="Instructions for workers">
-              <TextArea value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-            </Field>
-            {taskType !== "pairwise" && (
-              <Field label="Labels" hint="Comma-separated. Workers press 1–9 for them.">
-                <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
+        <div id="step-task" className="scroll-mt-24">
+          <Panel label="1 · Task">
+            <div className="grid gap-5">
+              {/* One column on phones: "classification" is wider than half a phone in Audiowide; three only when they fit. */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                {TASK_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => switchType(t)}
+                    className={cn("rounded-2xl border bg-card/85 p-4 text-left backdrop-blur-md transition-all duration-300 [text-shadow:none]", taskType === t ? "border-red-400 bg-red-500/10 glow-red-soft" : "border-white/10 hover:border-red-400/60")}
+                  >
+                    <div className={cn("font-sans font-semibold text-xl", taskType === t && "text-accent")}>{TASK_NAMES[t]}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{TASK_BLURBS[t]}</div>
+                  </button>
+                ))}
+              </div>
+              <Field label="Title">
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Rate assistant answers" maxLength={120} />
               </Field>
-            )}
+              <Field label="Instructions for workers">
+                <TextArea value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+              </Field>
+              {taskType !== "pairwise" && (
+                <Field label="Labels" hint="Comma-separated. Workers press 1–9 for them.">
+                  <Input value={labels} onChange={(e) => setLabels(e.target.value)} />
+                </Field>
+              )}
+            </div>
+          </Panel>
+        </div>
+
+        <div id="step-items" className="scroll-mt-24">
+          <Panel label="2 · Items" right={source ? <span className="text-xs text-muted-foreground">{source}</span> : null}>
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-3">
+                <Btn type="button" onClick={() => void loadSample()} disabled={busy}>
+                  Use the sample dataset
+                </Btn>
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
+                  Upload CSV / JSON
+                  <input type="file" accept=".csv,.json,application/json,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void loadFile(e.target.files[0])} />
+                </label>
+                {taskType === "image" && (
+                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
+                    Upload images
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className="hidden" onChange={(e) => e.target.files?.length && void uploadImages(e.target.files)} />
+                  </label>
+                )}
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {taskType === "pairwise"
+                  ? "CSV or JSON with prompt, response_a, response_b and an optional gold column (A or B). Rows with a gold answer are hidden check items."
+                  : taskType === "text"
+                    ? "CSV or JSON with text, an optional context (a product, a conversation) and an optional gold column (one of the labels). Rows with a gold answer are hidden check items."
+                    : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}{" "}
+                An optional suggestion column (your model&apos;s guess) lets workers confirm instead of labelling from scratch: give it on every real item.
+              </p>
+              {items.length > 0 && (
+                <div className="max-h-[420px] overflow-auto border border-white/10">
+                  <table className="w-full font-mono text-[11px]">
+                    <thead className="sticky top-0 bg-card text-left text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">#</th>
+                        <th className="px-3 py-2">{taskType === "pairwise" ? "Prompt" : taskType === "text" ? "Text" : "Image"}</th>
+                        <th className="px-3 py-2">Gold</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((it, i) => (
+                        <tr key={i} className="border-t border-white/10">
+                          <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
+                          <td className="max-w-md truncate px-3 py-1.5">
+                            {taskType === "pairwise" ? (
+                              it.payload.prompt
+                            ) : taskType === "text" ? (
+                              it.payload.text
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={it.payload.image} alt="" className="h-10 w-auto" />
+                            )}
+                          </td>
+                          <td className="px-3 py-1.5">
+                            <select
+                              value={it.goldAnswer ?? ""}
+                              onChange={(e) => setGold(i, e.target.value || null)}
+                              className="min-h-11 rounded-lg border border-white/15 bg-input/60 px-2 py-1 text-base outline-none focus:border-accent sm:pointer-fine:min-h-0 sm:pointer-fine:text-[11px]"
+                            >
+                              <option value="">real item</option>
+                              {labelSet.map((l) => (
+                                <option key={l} value={l}>
+                                  gold: {l}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Panel>
+        </div>
+        {/* Optional groups after the required task and items. */}
+        <ProjectFields draft={fields} set={setField} steps={{ about: 3, quality: 4 }} />
+        <div id="step-price" className="scroll-mt-24">
+          <Panel label="5 · Price">
             <Field label={<span className="inline-flex items-center gap-2">Price per label <CkbMark /></span>} hint="Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top.">
               <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
             </Field>
-          </div>
-        </Panel>
-
-        <Panel label="Items" right={source ? <span className="text-xs text-muted-foreground">{source}</span> : null}>
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-3">
-              <Btn type="button" onClick={() => void loadSample()} disabled={busy}>
-                Use the sample dataset
-              </Btn>
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
-                Upload CSV / JSON
-                <input type="file" accept=".csv,.json,application/json,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void loadFile(e.target.files[0])} />
-              </label>
-              {taskType === "image" && (
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-white/90 px-6 py-2.5 font-sans font-semibold text-xs uppercase tracking-wide transition-all duration-300 hover:border-red-400 hover:bg-white/10 hover:text-red-400 hover:glow-red">
-                  Upload images
-                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple className="hidden" onChange={(e) => e.target.files?.length && void uploadImages(e.target.files)} />
-                </label>
-              )}
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {taskType === "pairwise"
-                ? "CSV or JSON with prompt, response_a, response_b and an optional gold column (A or B). Rows with a gold answer are hidden check items."
-                : taskType === "text"
-                  ? "CSV or JSON with text, an optional context (a product, a conversation) and an optional gold column (one of the labels). Rows with a gold answer are hidden check items."
-                  : "Upload images, then mark at least " + need + " of them as gold by choosing their known label below. Or upload CSV / JSON with image (a path on this site) and gold."}{" "}
-              An optional suggestion column (your model&apos;s guess) lets workers confirm instead of labelling from scratch: give it on every real item.
-            </p>
-            {items.length > 0 && (
-              <div className="max-h-[420px] overflow-auto border border-white/10">
-                <table className="w-full font-mono text-[11px]">
-                  <thead className="sticky top-0 bg-card text-left text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">#</th>
-                      <th className="px-3 py-2">{taskType === "pairwise" ? "Prompt" : taskType === "text" ? "Text" : "Image"}</th>
-                      <th className="px-3 py-2">Gold</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((it, i) => (
-                      <tr key={i} className="border-t border-white/10">
-                        <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
-                        <td className="max-w-md truncate px-3 py-1.5">
-                          {taskType === "pairwise" ? (
-                            it.payload.prompt
-                          ) : taskType === "text" ? (
-                            it.payload.text
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={it.payload.image} alt="" className="h-10 w-auto" />
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          <select
-                            value={it.goldAnswer ?? ""}
-                            onChange={(e) => setGold(i, e.target.value || null)}
-                            className="min-h-11 rounded-lg border border-white/15 bg-input/60 px-2 py-1 text-base outline-none focus:border-accent sm:pointer-fine:min-h-0 sm:pointer-fine:text-[11px]"
-                          >
-                            <option value="">real item</option>
-                            {labelSet.map((l) => (
-                              <option key={l} value={l}>
-                                gold: {l}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </Panel>
-        {/* Optional groups after the required task and items. */}
-        <ProjectFields draft={fields} set={setField} />
+          </Panel>
+        </div>
       </div>
 
       <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+        <Steps
+          steps={[
+            { id: "step-task", label: "Task", done: !!title.trim() && !!instructions.trim() && labelSet.length > 1 },
+            { id: "step-items", label: "Items", done: real > 0 && gold >= need },
+            { id: "step-about", label: "About the project", done: true, optional: true },
+            { id: "step-quality", label: "Workers, quality and limits", done: true, optional: true },
+            { id: "step-price", label: "Price", done: !!priceShannons },
+          ]}
+        />
         <Panel label="Budget estimate">
           <div className="space-y-2 text-xs">
             <Row k="Items to label" v={String(real)} />
@@ -275,11 +311,97 @@ function NewProject() {
           </div>
         </Panel>
         {gold < need && (items.length > 0 || sample) && <Notice tone="warn">Mark at least {need} gold items: {DEFAULT_SETTINGS.qualificationItems} for the qualification test and 2 per batch. About 50 is better.</Notice>}
-        <Btn tone="primary" size="lg" className="w-full" disabled={busy || !title.trim() || real === 0 || gold < need || !priceShannons} onClick={() => void create()} chevron>
+        <Btn tone="outline" className="w-full" disabled={real === 0} onClick={() => void openPreview()}>
+          <Eye className="size-4" aria-hidden="true" /> Preview as worker
+        </Btn>
+        <Btn tone="primary" size="lg" className="w-full" disabled={busy || !title.trim() || real === 0 || gold < need || !priceShannons} onClick={() => setConfirming(true)} chevron>
           {busy ? "Creating" : "Create project"}
         </Btn>
       </aside>
+
+      {/* Prolific's and MTurk's last step: everything in one place, with the money, before anything is created. */}
+      <Modal open={confirming} onClose={() => setConfirming(false)} title="Create this project?">
+        <dl className="divide-y divide-white/10 text-sm">
+          {(
+            [
+              ["Task", `${TASK_NAMES[taskType]}${taskType !== "pairwise" ? ` · ${labelSet.join(", ")}` : ""}`],
+              ["Title", title.trim()],
+              ["Items", `${real} to label · ${gold} hidden check items`],
+              ["Workers", `${fields.qualificationPass} of ${DEFAULT_SETTINGS.qualificationItems} to qualify · ${pct(fields.minAccuracy)} minimum accuracy · ${fields.batchMinutes} minutes a batch`],
+              ["Visibility", fields.visibility === "public" ? "Public: in every worker's list" : "Unlisted: only people with the link"],
+              ["Price", priceShannons ? `${ckb(priceShannons, 4)} CKB per label · 12% platform fee on top` : "—"],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 py-2.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words text-white">{v}</dd>
+            </div>
+          ))}
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-4 py-3">
+            <dt className="text-muted-foreground">Fund once</dt>
+            <dd className="text-2xl font-semibold tabular text-white">{estimate ? <CkbAmount value={ckb(estimate.total, 2)} /> : "—"}</dd>
+          </div>
+        </dl>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Next you fund it over Fiber, from the node in this browser or your own. You pay only for labels that pass their checks; the rest comes back when you close the project.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Btn tone="ghost" size="sm" onClick={() => setConfirming(false)}>
+            Back to edit
+          </Btn>
+          <Btn tone="primary" size="sm" disabled={busy} onClick={() => void create()}>
+            {busy ? "Creating" : "Confirm and create"}
+          </Btn>
+        </div>
+      </Modal>
+
+      <Modal open={preview !== null} onClose={() => setPreview(null)} title="Preview as worker" className="w-[min(60rem,calc(100vw-2rem))]">
+        <p className="mb-4 text-xs text-muted-foreground">Three of your real items, as a worker sees them. Nothing is saved or paid; check items are left out.</p>
+        {preview && preview.length > 0 ? (
+          <Labeler
+            items={preview}
+            taskType={taskType}
+            labelSet={labelSet}
+            instructions={instructions}
+            heading={`${title.trim() || "Your project"} · preview`}
+            submitLabel="End preview"
+            keyboard={false}
+            onSubmit={() => {
+              setPreview(null);
+              toast("That was a preview: nothing was saved.");
+            }}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">No real item to show yet.</p>
+        )}
+      </Modal>
     </div>
+  );
+}
+
+/** The form's five parts with their state: a checkmark once a required part is filled; a click scrolls to it. */
+function Steps({ steps }: { steps: { id: string; label: string; done: boolean; optional?: boolean }[] }) {
+  return (
+    <Panel label="Steps">
+      <ol className="-my-1 space-y-0.5">
+        {steps.map((s, i) => (
+          <li key={s.id}>
+            <a href={`#${s.id}`} className="flex min-h-9 items-center gap-3 rounded-md px-1 text-sm text-white/85 hover:bg-white/5 hover:text-white">
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] tabular",
+                  s.done && !s.optional ? "border-emerald-400/60 bg-emerald-400/15 text-emerald-200" : "border-white/20 text-muted-foreground",
+                )}
+              >
+                {s.done && !s.optional ? <Check className="size-3.5" aria-hidden="true" /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{s.label}</span>
+              {s.optional && <span className="text-xs text-muted-foreground">optional</span>}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </Panel>
   );
 }
 

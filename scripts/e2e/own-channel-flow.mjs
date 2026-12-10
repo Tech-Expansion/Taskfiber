@@ -57,6 +57,8 @@ try {
   await page.getByPlaceholder("e.g. Rate assistant answers").fill("E2E: own channel");
   await page.locator("input[inputmode=decimal]").fill("0.2");
   await page.getByRole("button", { name: /create project/i }).click();
+  // New project asks for a confirmation with the total before it creates anything.
+  await page.getByRole("button", { name: /confirm and create/i }).click();
   await page.waitForURL(/\/requester\/prj_/);
   const projectId = page.url().split("/").pop();
   step(`project created: ${projectId}`);
