@@ -80,6 +80,8 @@ async function labelAll(project) {
   const answered = new Map();
   const submit = page.getByRole("button", { name: /^submit (test|batch)/i });
   for (let guard = 0; guard < 100; guard++) {
+    // The labeler opens the instructions by themselves the first time on a project; close them so the keys reach it.
+    if ((await page.getByRole("button", { name: "Start labelling" }).count()) > 0) await page.getByRole("button", { name: "Start labelling" }).click();
     const id = await page.locator("[data-item-id]").getAttribute("data-item-id");
     if (answered.has(id)) {
       if ((await submit.count()) > 0 && (await submit.isEnabled())) {

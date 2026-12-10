@@ -51,7 +51,7 @@ if (demo && demo.ok()) {
   await link.waitFor({ timeout: 15_000 }).catch(() => undefined);
   if (await link.count()) {
     await link.click();
-    await desktop.getByText("Released results").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    await desktop.getByText("Results released").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
     await desktop.waitForTimeout(2000);
     await desktop.screenshot({ path: `${dir}/shot-requester-dashboard.png`, fullPage: true });
   }

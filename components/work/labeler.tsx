@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Bar, Btn, Eyebrow } from "~/components/app/kit";
+import { ArrowLeft, ArrowRight, BookOpen, Keyboard, Timer } from "lucide-react";
+import { Bar, Btn, Eyebrow, Modal } from "~/components/app/kit";
 import { cn } from "~/lib/utils";
 import type { TaskType } from "~/server/domain/categories";
 
@@ -22,8 +22,13 @@ export interface Answer {
 
 /**
  * Labels a list of items one at a time. Keyboard: pairwise A/B (or 1/2), E toggles "contains a factual error";
- * images and texts 1–9 for the labels; S accepts the model's guess; ← → move; Enter goes on. Large tap targets on mobile. Time per item is measured for the
- * too-fast signal (never shown to the worker as a rule).
+ * images and texts 1–9 for the labels; S accepts the model's guess; ← → move; Enter goes on; I opens the instructions
+ * and ? the list of keys. Large tap targets on mobile. Time per item is measured for the too-fast signal (never shown to
+ * the worker as a rule).
+ *
+ * Laid out like the big labelling tools (Labelbox, Label Studio, MTurk): a bar with the place in the
+ * batch, the time left and the instructions; a strip of every item to jump between them; the instructions open by
+ * themselves the first time on a project, and the shortcut sheet opens with ?.
  */
 export function Labeler({
   items,
@@ -34,6 +39,8 @@ export function Labeler({
   submitLabel,
   busy,
   onSubmit,
+  expiresAt,
+  instructionsKey,
 }: {
   items: ShownItem[];
   taskType: TaskType;
@@ -43,7 +50,30 @@ export function Labeler({
   submitLabel: string;
   busy?: boolean;
   onSubmit: (answers: Answer[]) => void;
+  /** When the batch expires (ms): shows a countdown. Left out for the qualification test, which has no time limit. */
+  expiresAt?: number;
+  /** Opens the instructions by themselves the first time this key is seen in this browser (one per project). */
+  instructionsKey?: string;
 }) {
+  const [showHelp, setShowHelp] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
+  const left = useTimeLeft(expiresAt);
+  useEffect(() => {
+    if (!instructionsKey) return;
+    try {
+      if (!localStorage.getItem(`tf-instructions:${instructionsKey}`)) setShowHelp(true);
+    } catch {
+      // Private mode: no memory of having read them, so they are simply not opened by themselves.
+    }
+  }, [instructionsKey]);
+  const closeHelp = () => {
+    setShowHelp(false);
+    try {
+      if (instructionsKey) localStorage.setItem(`tf-instructions:${instructionsKey}`, "1");
+    } catch {
+      // As above.
+    }
+  };
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, { value: string; extra?: Record<string, string>; ms: number }>>({});
   const shownAt = useRef(Date.now());
@@ -99,7 +129,15 @@ export function Labeler({
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "arrowright") go(index + 1);
+      if (k === "?") {
+        setShowKeys((s) => !s);
+        e.preventDefault();
+        return;
+      }
+      // While the instructions or the shortcut sheet are open, the keys belong to the dialog (Escape closes it).
+      if (document.querySelector("dialog[open]")) return;
+      if (k === "i") setShowHelp(true);
+      else if (k === "arrowright") go(index + 1);
       else if (k === "arrowleft") go(index - 1);
       else if (k === "enter") {
         if (done) submit();
@@ -118,10 +156,21 @@ export function Labeler({
 
   const current = answers[item.id];
   const assisted = items.some((i) => i.suggestion);
-  const shortcuts = useMemo(
-    () =>
-      (taskType === "pairwise" ? "A / B choose · E factual error · ← → move · Enter next" : `${labelSet.map((l, i) => `${i + 1} ${l}`).join(" · ")} · ← → move`) +
-      (assisted ? " · S accept the guess" : ""),
+  const shortcuts = useMemo<[string, string][]>(
+    () => [
+      ...(taskType === "pairwise"
+        ? ([
+            ["A or 1", "Response A is better"],
+            ["B or 2", "Response B is better"],
+            ["E", "Contains a factual error: yes, no, not answered"],
+          ] as [string, string][])
+        : labelSet.slice(0, 9).map((l, i): [string, string] => [String(i + 1), l])),
+      ...(assisted ? ([["S", "Accept the model's guess"]] as [string, string][]) : []),
+      ["← →", "Previous and next item"],
+      ["Enter", "Next item; submits once every item is answered"],
+      ["I", "Instructions"],
+      ["?", "This list"],
+    ],
     [taskType, labelSet, assisted],
   );
   // Sits on the option's top border, so it takes no width from the label (long labels on a phone). Last in the button,
@@ -134,16 +183,52 @@ export function Labeler({
 
   return (
     <div className="space-y-6 tf-in" data-item-id={item.id} data-answered={answered}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Eyebrow>{heading}</Eyebrow>
-          <div className="mt-2 font-display text-4xl tabular leading-none">
-            {String(index + 1).padStart(2, "0")} <span className="text-muted-foreground/50">/ {String(items.length).padStart(2, "0")}</span>
-          </div>
+      <div className="space-y-3 rounded-xl border border-white/10 bg-card/60 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="min-w-0 text-sm font-medium text-white">{heading}</span>
+          <span className="ml-auto text-sm tabular text-white" aria-label={`Item ${index + 1} of ${items.length}`}>
+            {index + 1} <span className="text-muted-foreground">/ {items.length}</span>
+          </span>
+          {left !== null && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs tabular",
+                left <= 0 ? "border-rose-400/50 text-rose-200" : left < 5 * 60_000 ? "border-amber-400/50 text-amber-200" : "border-white/15 text-white/85",
+              )}
+              data-time-left={Math.max(0, Math.round(left / 1000))}
+            >
+              <Timer className="size-3.5" aria-hidden="true" />
+              {left <= 0 ? "Time is up: get a new batch" : `${clock(left)} left`}
+            </span>
+          )}
+          <button type="button" onClick={() => setShowHelp(true)} className={barButton} aria-keyshortcuts="I">
+            <BookOpen className="size-3.5" aria-hidden="true" /> Instructions <Key>I</Key>
+          </button>
+          <button type="button" onClick={() => setShowKeys(true)} className={cn(barButton, "hidden pointer-fine:inline-flex")} aria-keyshortcuts="?">
+            <Keyboard className="size-3.5" aria-hidden="true" /> Shortcuts <Key>?</Key>
+          </button>
         </div>
-        <div className="max-w-md text-xs leading-relaxed text-muted-foreground">{instructions}</div>
+        <Bar value={answered} max={items.length} />
+        {/* Every item of the batch: answered, the current one, still open. A click jumps to it. Not on phones, where it
+            would push the item below the fold; "4 / 20" and the bar say the same there. */}
+        <div className="hidden flex-wrap gap-1 md:flex" aria-label="Items">
+          {items.map((it, i) => (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => go(i)}
+              aria-label={`Item ${i + 1}${answers[it.id]?.value ? ", answered" : ""}`}
+              aria-current={i === index ? "step" : undefined}
+              className={cn(
+                "size-6 rounded-md border text-[11px] tabular transition-colors",
+                i === index ? "border-red-400 text-white" : answers[it.id]?.value ? "border-transparent bg-white/20 text-white" : "border-white/15 text-muted-foreground hover:border-white/35",
+              )}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
       </div>
-      <Bar value={answered} max={items.length} />
       {item.suggestion && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-sky-300/50 bg-sky-400/5 px-4 py-3" data-suggestion={item.suggestion}>
           <span className="text-sm">
@@ -247,12 +332,63 @@ export function Labeler({
           <Btn size="sm" onClick={() => go(index + 1)} disabled={index === items.length - 1} aria-label="Next">
             <ArrowRight className="size-3" />
           </Btn>
-          <span className="hidden font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground md:inline">{shortcuts}</span>
+          <span className="hidden text-xs text-muted-foreground pointer-fine:md:inline">
+            Press <Key>?</Key> for shortcuts
+          </span>
         </div>
         <Btn tone="primary" onClick={submit} disabled={!done || busy} chevron>
           {busy ? "Submitting" : done ? submitLabel : `${answered} / ${items.length} answered`}
         </Btn>
       </div>
+
+      <Modal open={showHelp} onClose={closeHelp} title="Instructions">
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/90">{instructions}</p>
+        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+          Some items are hidden checks with known answers. Get them right and keep your accuracy at 80% or more, and the batch is paid. Open this again with{" "}
+          <Key>I</Key>.
+        </p>
+        <div className="mt-5 flex justify-end">
+          <Btn tone="primary" size="sm" onClick={closeHelp}>
+            Start labelling
+          </Btn>
+        </div>
+      </Modal>
+      <Modal open={showKeys} onClose={() => setShowKeys(false)} title="Keyboard shortcuts">
+        <dl className="divide-y divide-white/10">
+          {shortcuts.map(([k, what]) => (
+            <div key={k} className="flex items-center justify-between gap-6 py-2 text-sm">
+              <dt className="text-white/90">{what}</dt>
+              <dd>
+                <Key>{k}</Key>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
     </div>
   );
+}
+
+const barButton =
+  "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/15 px-2.5 text-xs text-white/85 transition-colors hover:border-white/35 hover:text-white pointer-coarse:min-h-10";
+
+/** A key as printed on a keycap. */
+function Key({ children }: { children: string }) {
+  return <kbd className="rounded border border-white/25 border-b-2 px-1.5 py-px font-mono text-[11px] text-white/90">{children}</kbd>;
+}
+
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** Milliseconds until `expiresAt`, updated every second; null when there is no deadline. */
+function useTimeLeft(expiresAt: number | undefined): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const id = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+  return expiresAt === undefined ? null : expiresAt - now;
 }

@@ -48,7 +48,7 @@ try {
   await page.goto(`${base}/requester`);
   await page.getByPlaceholder("Display name").fill(labName);
   await page.getByRole("button", { name: /continue/i }).click();
-  await page.getByRole("link", { name: /new project/i }).click();
+  await page.getByRole("link", { name: /new project/i }).first().click();
   // --image: an image classification project (the pets sample) instead of pairwise.
   if (process.argv.includes("--image")) await page.getByRole("button", { name: /image classification/i }).click();
   await page.getByRole("button", { name: /use the sample dataset/i }).click();
@@ -73,6 +73,8 @@ try {
   await page.waitForURL(/\/requester\/prj_/);
   step(`project created: ${page.url()}`);
   if (withDetails) {
+    // The project page is in tabs: details, the node, top-up and closing are under Settings.
+    await page.getByRole("tab", { name: /^Settings/ }).click();
     await page.getByText("Pick the more helpful of two chatbot answers").first().waitFor({ timeout: 15_000 });
     await page.getByText("45 minutes per batch").waitFor({ timeout: 5_000 });
     await page.getByText("Up to 3 per worker").waitFor({ timeout: 5_000 });
@@ -91,6 +93,7 @@ try {
   await shot("req-2-funded");
 
   if (topup) {
+    await page.getByRole("tab", { name: /^Settings/ }).click();
     await page.locator("input[inputmode=decimal]").fill(topup);
     await page.getByRole("button", { name: /add ckb/i }).click();
     await page.getByText(/Topped up .* over Fiber/).waitFor({ timeout: 10 * 60_000 });
@@ -101,6 +104,7 @@ try {
   if (keepOpen) {
     step(`left open for workers (--keep-open): ${page.url().split("/").pop()}`);
   } else {
+    await page.getByRole("tab", { name: /^Settings/ }).click();
     await page.getByRole("button", { name: /close project/i }).click();
     await page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });
     step("unspent budget refunded to the browser node over Fiber");

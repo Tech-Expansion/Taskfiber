@@ -53,6 +53,8 @@ async function startNode(page) {
 
 async function answerAll(page, labels) {
   for (let guard = 0; guard < 60; guard++) {
+    // The labeler opens the instructions by themselves the first time on a project; close them so the keys reach it.
+    if ((await page.getByRole("button", { name: "Start labelling" }).count()) > 0) await page.getByRole("button", { name: "Start labelling" }).click();
     const id = await page.locator("[data-item-id]").getAttribute("data-item-id");
     const g = gold(id);
     const key = labels[0] === "A" ? g ?? "A" : String(labels.indexOf(g ?? labels[0]) + 1);
@@ -71,7 +73,7 @@ try {
   await req.goto(`${base}/requester`);
   await req.getByPlaceholder("Display name").fill(`Demo lab ${Date.now() % 10000}`);
   await req.getByRole("button", { name: /continue/i }).click();
-  await req.getByRole("link", { name: /new project/i }).click();
+  await req.getByRole("link", { name: /new project/i }).first().click();
   if (sample === "pets") await req.getByRole("button", { name: /image classification/i }).click();
   await req.getByRole("button", { name: /use the sample dataset/i }).click();
   await req.getByText(/Sample dataset:/).waitFor();
@@ -91,7 +93,7 @@ try {
   await wrk.getByRole("button", { name: /continue/i }).click();
   await startNode(wrk);
   const project = (await wrk.evaluate(async () => (await (await fetch("/api/work/projects")).json()).projects)).find((p) => p.id === projectId);
-  await wrk.locator(`a[href="/work/${projectId}"]`).click();
+  await wrk.locator(`a[href="/work/${projectId}"]`).first().click();
   await wrk.getByRole("button", { name: /start qualification/i }).click();
   await wrk.locator("[data-item-id]").waitFor();
   await answerAll(wrk, project.labelSet);
@@ -116,6 +118,8 @@ try {
 
   // 4. Released results (CSV).
   await req.reload();
+  // The project page is in tabs: details, the node, top-up and closing are under Settings.
+  await req.getByRole("tab", { name: /^Settings/ }).click();
   await startNodeIfLocked(req);
   const csv = await req.evaluate(async (id) => (await fetch(`/api/projects/${id}/results?format=csv`)).text(), projectId);
   summary.releasedRows = csv.trim().split("\n").length - 1;

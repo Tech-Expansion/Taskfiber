@@ -12,7 +12,7 @@ import { STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "
 import { TASK_NAMES } from "~/server/domain/categories";
 import { ProjectAbout, ProjectProgress } from "~/components/work/project-facts";
 import { api, errorText } from "~/lib/api";
-import { ckb, pct, short } from "~/lib/format";
+import { ckb, pct } from "~/lib/format";
 import { CkbAmount } from "~/components/app/ckb-mark";
 
 interface Qualification {
@@ -171,10 +171,12 @@ function ProjectWork({ projectId }: { projectId: string }) {
         taskType={project.taskType}
         labelSet={project.labelSet}
         instructions={project.instructions}
-        heading={`Batch ${short(batch.id.replace(/^bat_/, ""), 4, 0).replace("…", "")} · ${batch.items.length} items · 2 are hidden checks`}
+        heading={`Batch ${batch.id.replace(/^bat_/, "").slice(0, 4).toUpperCase()} · ${batch.items.length} items · 2 are hidden checks`}
         submitLabel="Submit batch"
         busy={busy}
         onSubmit={submitBatch}
+        expiresAt={batch.expiresAt}
+        instructionsKey={projectId}
       />
     );
   else if (status === "none")
@@ -211,6 +213,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
         submitLabel="Submit test"
         busy={busy}
         onSubmit={submitQualification}
+        instructionsKey={projectId}
       />
     );
   else if (status === "failed")

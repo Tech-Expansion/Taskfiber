@@ -64,6 +64,8 @@ async function shot(name) {
 /** Answers every item the labeler shows: gold items right, others with "A" (or the first label). */
 async function answerAll(labels) {
   for (let guard = 0; guard < 60; guard++) {
+    // The labeler opens the instructions by themselves the first time on a project; close them so the keys reach it.
+    if ((await page.getByRole("button", { name: "Start labelling" }).count()) > 0) await page.getByRole("button", { name: "Start labelling" }).click();
     const root = page.locator("[data-item-id]");
     const id = await root.getAttribute("data-item-id");
     const g = gold(id);
@@ -108,7 +110,7 @@ try {
   if (!project) throw new Error("no active project with items");
   step(`project ${project.title} (${project.id})`);
   // Client-side navigation, as a person clicks: a full reload would stop the node until it is unlocked again.
-  await page.locator(`a[href="/work/${project.id}"]`).click();
+  await page.locator(`a[href="/work/${project.id}"]`).first().click();
   await page.waitForURL(`**/work/${project.id}`);
   await page.getByRole("button", { name: /start qualification/i }).click();
   await page.locator("[data-item-id]").waitFor();

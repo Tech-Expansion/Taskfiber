@@ -83,7 +83,7 @@ try {
   await req.page.getByPlaceholder("Display name").fill("Open Lab");
   await pause(req, 1200);
   await req.page.getByRole("button", { name: /continue/i }).click();
-  await req.page.getByRole("link", { name: /new project/i }).click();
+  await req.page.getByRole("link", { name: /new project/i }).first().click();
   await caption(req, "New project: pairwise rating of chatbot answers, 0.2 CKB per label");
   await pause(req, 1500);
   await req.page.getByPlaceholder("e.g. Rate assistant answers").fill("Rate chatbot answers (demo)");
@@ -150,6 +150,8 @@ try {
   await caption(wrk, "Qualify once: 10 items with known answers, 8 right to pass");
   const answerAll = async (submitName) => {
     for (let guard = 0; guard < 60; guard++) {
+      // The labeler opens the instructions by themselves the first time on a project; close them so the keys reach it.
+      if ((await wrk.page.getByRole("button", { name: "Start labelling" }).count()) > 0) await wrk.page.getByRole("button", { name: "Start labelling" }).click();
       const id = await wrk.page.locator("[data-item-id]").getAttribute("data-item-id");
       await wrk.page.keyboard.press((goldOf(id) ?? "A").toLowerCase());
       await wrk.page.waitForTimeout(450);
@@ -186,10 +188,13 @@ try {
   // 3. Requester: released results, close and refund.
   k = req.at();
   // No reload: a full load stops the browser node (LESSONS F7), and the refund is paid to it. The dashboard polls.
-  await req.page.getByText(/Paid & verified/i).first().scrollIntoViewIfNeeded();
+  await req.page.getByText(/Results released/i).first().scrollIntoViewIfNeeded();
   await caption(req, "The requester sees only results whose worker has been paid");
+  // The project page is in tabs (Overview, Results, Workers, Activity, Settings): results, then closing, are a tab each.
+  await req.page.getByRole("tab", { name: /^Results/ }).click();
   await req.page.getByText("Released results").first().scrollIntoViewIfNeeded();
   await pause(req, 6000);
+  await req.page.getByRole("tab", { name: /^Settings/ }).click();
   await req.page.getByRole("button", { name: /close project/i }).scrollIntoViewIfNeeded();
   await caption(req, "Close the project: the unspent budget comes back over Fiber to the same browser node");
   await pause(req, 2000);

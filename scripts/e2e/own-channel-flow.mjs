@@ -51,7 +51,7 @@ try {
   await page.goto(`${base}/requester`);
   await page.getByPlaceholder("Display name").fill(`Own channel lab ${Date.now() % 10000}`);
   await page.getByRole("button", { name: /continue/i }).click();
-  await page.getByRole("link", { name: /new project/i }).click();
+  await page.getByRole("link", { name: /new project/i }).first().click();
   await page.getByRole("button", { name: /use the sample dataset/i }).click();
   await page.getByText(/Sample dataset:/).waitFor();
   await page.getByPlaceholder("e.g. Rate assistant answers").fill("E2E: own channel");
@@ -102,6 +102,8 @@ try {
   step("funded over the own channel, with no grant");
   await shot("own-3-live");
 
+  // The project page is in tabs: details, the node, top-up and closing are under Settings.
+  await page.getByRole("tab", { name: /^Settings/ }).click();
   await page.getByRole("button", { name: /close project/i }).click();
   await page.getByText(/Refund .* paid/).waitFor({ timeout: 5 * 60_000 });
   step("unspent budget refunded to the browser node over Fiber");
