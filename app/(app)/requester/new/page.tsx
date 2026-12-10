@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, Display, Eyebrow, Field, Input, Notice, Panel, TextArea } from "~/components/app/kit";
+import { Btn, Field, Input, Notice, Panel, TextArea } from "~/components/app/kit";
+import { Crumb, PageHeader } from "~/components/app/section-nav";
 import { parseItems, type DraftItem } from "~/components/requester/items-input";
 import { api, errorText } from "~/lib/api";
 import { ckb } from "~/lib/format";
@@ -139,16 +140,18 @@ function NewProject() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="space-y-8">
-        <div className="tf-in">
-          <Eyebrow>New project</Eyebrow>
-          <Display className="mt-3 text-4xl md:text-5xl">DESCRIBE THE WORK</Display>
-        </div>
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-8">
+        <PageHeader
+          className="mb-0 tf-in"
+          crumbs={<Crumb href="/requester">← Projects</Crumb>}
+          title="New project"
+          description="Describe the work, add the items, set the price. You fund it once over Fiber and pay only for labels that pass their checks; the rest comes back when you close it."
+        />
         <Panel label="Task">
           <div className="grid gap-5">
             {/* One column on phones: "classification" is wider than half a phone in Audiowide; three only when they fit. */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               {TASK_TYPES.map((t) => (
                 <button
                   key={t}
@@ -253,7 +256,7 @@ function NewProject() {
         <ProjectFields draft={fields} set={setField} />
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+      <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
         <Panel label="Budget estimate">
           <div className="space-y-2 text-xs">
             <Row k="Items to label" v={String(real)} />

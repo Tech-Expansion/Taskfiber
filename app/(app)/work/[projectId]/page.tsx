@@ -4,12 +4,12 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, CopyValue, Display, Dot, Eyebrow, Help, Notice, Panel, Spinner, StatusBadge, stickyAside, usePoll } from "~/components/app/kit";
-import { cn } from "~/lib/utils";
-import { NodePanel } from "~/components/node/node-panel";
+import { Btn, CopyValue, Display, Dot, Eyebrow, Help, Notice, Panel, Spinner, StatusBadge, usePoll } from "~/components/app/kit";
+import { Crumb, PageHeader } from "~/components/app/section-nav";
 import { useFiberNode } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
-import { EarningsPanel, PayoutSetupPanel, STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { TASK_NAMES } from "~/server/domain/categories";
 import { ProjectAbout, ProjectProgress } from "~/components/work/project-facts";
 import { api, errorText } from "~/lib/api";
 import { ckb, pct, short } from "~/lib/format";
@@ -180,9 +180,8 @@ function ProjectWork({ projectId }: { projectId: string }) {
   else if (status === "none")
     main = (
       <div className="space-y-6 tf-in">
-        <Eyebrow>Qualification</Eyebrow>
-        <Display className="text-4xl md:text-5xl">PROVE IT ONCE</Display>
-        <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+        <h2 className="text-xl font-semibold tracking-tight text-white">Qualification test</h2>
+        <p className="-mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
           {project.rules.qualificationItems} items with known answers. Get at least {project.rules.qualificationPass} right to unlock paid batches; the test
           itself is not paid. 9 or 10 makes you a high-trust worker: your labels count on their own, with a 20% random audit.
         </p>
@@ -230,8 +229,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
   else if (status === "active")
     main = (
       <div className="space-y-6 tf-in">
-        <Eyebrow>Batches</Eyebrow>
-        <Display className="text-4xl md:text-5xl">READY FOR A BATCH</Display>
+        <h2 className="text-xl font-semibold tracking-tight text-white">Ready for a batch</h2>
         <dl className="grid max-w-xl grid-cols-3 gap-4">
           <div className="space-y-1">
             <dt>
@@ -280,23 +278,16 @@ function ProjectWork({ projectId }: { projectId: string }) {
       </div>
     );
 
+  // The node and the payout channel are in the Work section's column (WorkShell), once for every Work page.
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0">
-        <Link href="/work" className="-my-3 inline-flex min-h-11 items-center font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
-          ← Projects
-        </Link>
-        <div className="mt-3 mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-white/10 pb-4">
-          <div className="font-sans font-semibold tracking-tight text-2xl">{project.title}</div>
-          <StatusBadge tone={STANDING[project.standing.status].tone}>{STANDING[project.standing.status].text}</StatusBadge>
-        </div>
-        {main}
-      </div>
-      <aside className={cn("space-y-4", stickyAside)}>
-        <NodePanel purpose="worker" compact />
-        <PayoutSetupPanel qualified={status === "active" || status === "blocked"} earnings={earnings.data} />
-        <EarningsPanel data={earnings.data} />
-      </aside>
+    <div className="min-w-0">
+      <PageHeader
+        crumbs={<Crumb href="/work">← Find work</Crumb>}
+        title={project.title}
+        description={`${TASK_NAMES[project.taskType]} · by ${project.details.organization || project.requester.name}`}
+        actions={<StatusBadge tone={STANDING[project.standing.status].tone}>{STANDING[project.standing.status].text}</StatusBadge>}
+      />
+      {main}
     </div>
   );
 }
