@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
-import { BtnLink, Display, Eyebrow, Pager, Panel, Segmented, Stat, StatusBadge, stickyAside, usePaged, usePoll, type DotTone } from "~/components/app/kit";
+import { BtnLink, Pager, Panel, Segmented, StatusBadge, stickyAside, usePaged, usePoll, type DotTone } from "~/components/app/kit";
+import { PageHeader } from "~/components/app/section-nav";
 import { CkbAmount } from "~/components/app/ckb-mark";
 import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
@@ -75,16 +76,27 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div className="tf-in">
-        <Eyebrow>Dashboard{account ? ` · ${account.name}` : ""}</Eyebrow>
-        <Display className="mt-3 text-4xl md:text-5xl">YOUR ACCOUNT</Display>
-      </div>
+      <PageHeader
+        className="mb-0 tf-in"
+        title="Dashboard"
+        description={`${account ? `${account.name} · ` : ""}your work, your requests and your Fiber node in one place.`}
+        actions={
+          <>
+            <BtnLink href="/work" tone="outline" size="sm">
+              Find work
+            </BtnLink>
+            <BtnLink href="/requester" tone="outline" size="sm">
+              Your projects
+            </BtnLink>
+          </>
+        }
+      />
 
-      <section className="glass grid grid-cols-2 gap-6 rounded-2xl p-5 md:grid-cols-4" aria-label="Totals">
-        <Stat label="Paid to your node" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"} sub={earnings.data ? plural(earnings.data.earnings.payouts, "payout") : undefined} />
-        <Stat label="On its way" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"} sub="0% fee for workers" />
-        <Stat label="Projects worked on" value={work.data ? work.data.length : "—"} sub={work.data ? plural(work.data.reduce((s, w) => s + w.batchesPassed, 0), "batch passed", "batches passed") : undefined} />
-        <Stat label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={requests.data ? <>paid out <CkbAmount value={ckb(spent, 2)} /></> : undefined} />
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Totals">
+        <Total label="Paid to your node" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"} sub={earnings.data ? plural(earnings.data.earnings.payouts, "payout") : undefined} />
+        <Total label="On its way" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"} sub="0% fee for workers" />
+        <Total label="Projects worked on" value={work.data ? work.data.length : "—"} sub={work.data ? plural(work.data.reduce((s, w) => s + w.batchesPassed, 0), "batch passed", "batches passed") : undefined} />
+        <Total label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={requests.data ? <>paid out <CkbAmount value={ckb(spent, 2)} /></> : undefined} />
       </section>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -227,5 +239,16 @@ function RequestList({ rows }: { rows: RequestRow[] | null }) {
       )}
       <Pager page={paged.page} pages={paged.pages} onPage={paged.setPage} />
     </Panel>
+  );
+}
+
+/** One total in the row at the top, as on the project and earnings pages. */
+function Total({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/10 bg-card/60 px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate text-2xl font-semibold tabular text-white">{value}</div>
+      {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
+    </div>
   );
 }

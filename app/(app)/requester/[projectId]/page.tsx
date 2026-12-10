@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
-import { Bar, Btn, CopyValue, Display, Dot, Eyebrow, Input, Notice, Panel, Spinner, Stat, Tag, stickyAside, usePoll, type DotTone } from "~/components/app/kit";
+import { Bar, Btn, CopyValue, Dot, Eyebrow, Input, Notice, Panel, Spinner, Tag, usePoll, type DotTone } from "~/components/app/kit";
+import { Crumb, PageHeader } from "~/components/app/section-nav";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { NodePanel } from "~/components/node/node-panel";
-import { cn } from "~/lib/utils";
 import { useFiberNode } from "~/components/node/node-provider";
 import { usePlatformChannels } from "~/components/node/node-wallet";
 import { Qr } from "~/components/requester/qr";
@@ -77,6 +77,8 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
   const { demo } = useAccount();
   const { data, error, reload } = usePoll(() => api<ProjectData>(`/api/projects/${projectId}`), 3_000, [projectId]);
   const results = usePoll(() => api<{ results: ResultRow[] }>(`/api/projects/${projectId}/results`).then((r) => r.results), 6_000, [projectId]);
+  const insights = usePoll(() => api<Insights>(`/api/projects/${projectId}/insights`), 10_000, [projectId]);
+  const [tab, setTab] = useHashTab(TABS, "overview");
   if (error && !data) return <Notice tone="error">{error}</Notice>;
   if (!data)
     return (
@@ -87,108 +89,118 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
   const d = data.dashboard;
   const p = d.project;
   const spent = BigInt(d.escrow.rewards) + BigInt(d.escrow.fees);
+  const pace = paceOf(insights.data?.throughput ?? [], d.estimate.expectedLabels, p.status);
+  const exportLink = (href: string, label: string) => (
+    <a href={href} className="inline-flex min-h-9 items-center rounded-full border border-white/15 px-3 text-xs text-white/85 transition-colors hover:border-white/35 hover:text-white">
+      {label}
+    </a>
+  );
   return (
-    <div className="space-y-8">
-      <div>
-        <Link href="/requester" className="-my-3 inline-flex min-h-11 items-center font-sans font-semibold text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent">
-          ← Projects
-        </Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">
-          <div>
-            <Eyebrow>{TASK_NAMES[p.taskType]} · <CkbAmount value={ckb(p.price, 4)} /> per label</Eyebrow>
-            <Display className="mt-2 text-4xl md:text-5xl">{p.title}</Display>
-          </div>
-          <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        className="mb-0"
+        crumbs={<Crumb href="/requester">← Projects</Crumb>}
+        title={p.title}
+        description={
+          <>
+            {TASK_NAMES[p.taskType]} · <CkbAmount value={ckb(p.price, 4)} /> per label
+          </>
+        }
+        actions={
+          <>
+            <Tag tone={STATUS[p.status].tone}>{STATUS[p.status].text}</Tag>
+            {exportLink(`/api/projects/${projectId}/results?format=csv`, "CSV")}
+            {exportLink(`/api/projects/${projectId}/results?download=1`, "JSON")}
+          </>
+        }
+      />
 
       {p.status === "funding" && (
         // Everything needed to fund, together at the top (one above the other on a phone): the budget and the node that
-        // pays it. The node's panel moves back to the side once the project is live.
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        // pays it. The node's panel moves to Settings once the project is live.
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <FundingPanel d={d} onChange={reload} />
           {/* A channel that can pay this budget: the budget, plus the reserve the channel keeps (about 100 CKB) and some room. */}
-          {!demo &&<NodePanel purpose="requester" suggestShareCkb={Math.ceil(Number(BigInt(d.estimate.total)) / 1e8 + 105)} />}
+          {!demo && <NodePanel purpose="requester" suggestShareCkb={Math.ceil(Number(BigInt(d.estimate.total)) / 1e8 + 105)} />}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Panel label="Results released">
-          <Stat label="Paid & verified" value={`${d.counts.released}/${d.counts.items}`} sub={`${d.counts.final} final · ${d.counts.needsReview} need review`} />
-          <Bar className="mt-4" tone="neutral" value={d.counts.released} max={d.counts.items} />
-          {d.model && (
-            <p className="mt-3 text-xs text-muted-foreground" data-model-agreement>
-              {d.model.compared === 0
-                ? "Your model's guesses are compared once results are released."
-                : `Your model agreed on ${d.model.agreed} of ${d.model.compared} (${Math.round((d.model.agreed / d.model.compared) * 100)}%).`}
-            </p>
-          )}
-        </Panel>
-        <Panel label="Labels">
-          <Stat label="Paid to workers" value={d.counts.labelsPaid} sub={`${plural(d.payouts.paid, "payout")} · ${d.payouts.pending} on the way`} />
-        </Panel>
-        <Panel label="Workers">
-          <Stat label="Qualified" value={d.workers.active} sub={`${d.workers.blocked} blocked · ${d.workers.failed} failed test`} />
-        </Panel>
-        <Panel label={<span className="inline-flex items-center gap-2">Budget <CkbMark /></span>}>
-          <Stat label="Spent / funded" value={<CkbAmount value={ckb(spent, 2)} />} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} available · ${ckb(d.escrow.reserved, 2)} reserved`} />
-          <Bar className="mt-4" value={Number(spent)} max={Number(BigInt(d.escrow.funded) || 1n)} />
-        </Panel>
+      {/* The figures a requester checks first, on every tab (Labelbox's and Label Studio's project headers). */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Kpi label="Results released" value={`${d.counts.released}/${d.counts.items}`} sub={`${d.counts.needsReview} need your review`}>
+          <Bar className="mt-2" tone="neutral" value={d.counts.released} max={d.counts.items} />
+        </Kpi>
+        <Kpi label="Labels paid" value={d.counts.labelsPaid} sub={`${plural(d.payouts.paid, "payout")} · ${d.payouts.pending} on the way`} />
+        <Kpi label="Workers" value={d.workers.active} sub={`qualified · ${d.workers.blocked} blocked`} />
+        <Kpi label="Budget spent" value={<CkbAmount value={ckb(spent, 2)} />} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} left`}>
+          <Bar className="mt-2" value={Number(spent)} max={Number(BigInt(d.escrow.funded) || 1n)} />
+        </Kpi>
+        <Kpi label="Finishes in" value={pace.eta} sub={pace.note} />
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="space-y-6">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="gap-5">
+        <TabsList aria-label="Project" className="h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-white/10 bg-transparent p-0">
+          {TABS.map((k) => (
+            <TabsTrigger
+              key={k}
+              value={k}
+              className="h-auto flex-none rounded-none border-0 bg-transparent px-0 pb-2.5 pt-0 text-sm font-medium text-muted-foreground shadow-none data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-[inset_0_-2px_0_var(--accent)] dark:data-[state=active]:bg-transparent"
+            >
+              {TAB_NAMES[k]}
+              {k === "results" && d.counts.needsReview > 0 && <span className="rounded-full bg-amber-400/20 px-1.5 text-[11px] text-amber-100 tabular">{d.counts.needsReview}</span>}
+              {k === "workers" && insights.data && <span className="text-xs text-muted-foreground tabular">{insights.data.workers.length}</span>}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="overview" className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-6">
+            <Panel label="Pipeline">
+              <Pipeline counts={d.counts} />
+            </Panel>
+            <Panel label="Labels paid over time" right={<span className="text-xs text-muted-foreground">{pace.rateText}</span>}>
+              <PaceChart points={insights.data?.throughput ?? null} />
+            </Panel>
+          </div>
+          <div className="min-w-0 space-y-6">
+            <EscrowPanel d={d} />
+            {d.model && (
+              <Panel label="Your model">
+                <p className="text-sm text-muted-foreground" data-model-agreement>
+                  {d.model.compared === 0
+                    ? "Your model's guesses are compared once results are released."
+                    : `Your model agreed on ${d.model.agreed} of ${d.model.compared} released results (${Math.round((d.model.agreed / d.model.compared) * 100)}%).`}
+                </p>
+              </Panel>
+            )}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="results" className="space-y-6">
+          {data.review.length > 0 && !demo && <ReviewPanel rows={data.review} labelSet={p.labelSet} onDone={reload} />}
           <Panel
             label="Released results · paid first, released after"
             right={
-              <span className="-my-3 flex font-sans font-semibold text-[10px] uppercase tracking-wider">
-                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?format=csv`}>CSV</a>
-                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1`}>JSON</a>
-                <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1.5 hover:text-accent" href={`/api/projects/${projectId}/results?download=1&full=1`}>Full JSON</a>
+              <span className="flex flex-wrap gap-2">
+                {exportLink(`/api/projects/${projectId}/results?format=csv`, "CSV")}
+                {exportLink(`/api/projects/${projectId}/results?download=1`, "JSON")}
+                {exportLink(`/api/projects/${projectId}/results?download=1&full=1`, "Full JSON")}
               </span>
             }
           >
-            {!results.data?.length ? (
-              <p className="text-xs text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>
-            ) : (
-              <div className="max-h-[480px] overflow-auto">
-                {/* Fixed columns: the item takes what is left and truncates, so the table never needs to scroll sideways; the
-                    agreement column is left out on phones. */}
-                <table className="w-full table-fixed font-mono text-[11px]">
-                  <thead className="sticky top-0 bg-card text-left text-muted-foreground">
-                    <tr>
-                      <th className="w-9 px-2 py-2">#</th>
-                      <th className="px-2 py-2">Item</th>
-                      <th className="w-24 px-2 py-2">Label</th>
-                      <th className="hidden w-28 px-2 py-2 sm:table-cell">Agreement</th>
-                      <th className="w-14 px-2 py-2 text-right">Conf.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.data.slice(0, 200).map((r) => (
-                      <tr key={r.itemId} className="border-t border-white/10">
-                        <td className="px-2 py-1.5 text-muted-foreground">{r.seq + 1}</td>
-                        <td className="truncate px-2 py-1.5" title={r.payload.prompt ?? r.payload.text ?? r.payload.caption}>
-                          {r.payload.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={r.payload.image} alt="" className="h-9 w-auto" />
-                          ) : (
-                            (r.payload.prompt ?? r.payload.text)
-                          )}
-                        </td>
-                        <td className="truncate px-2 py-1.5 text-accent">{r.finalLabel ?? "—"}</td>
-                        <td className="hidden truncate px-2 py-1.5 sm:table-cell">{r.agreement}</td>
-                        <td className="px-2 py-1.5 text-right tabular">{r.confidence === null ? "—" : pct(r.confidence)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <ResultsTable rows={results.data} />
           </Panel>
-          {data.review.length > 0 && !demo && <ReviewPanel rows={data.review} labelSet={p.labelSet} onDone={reload} />}
+        </TabsContent>
+
+        <TabsContent value="workers">
+          <Panel label="Workers on this project" right={<span className="text-xs text-muted-foreground">codes are per project; no account is shown</span>}>
+            <WorkersTable rows={insights.data?.workers ?? null} />
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="activity">
           <Panel label="Activity">
-            <ul className="max-h-80 space-y-1.5 overflow-auto font-mono text-[11px]">
+            <ul className="space-y-1.5 font-mono text-[12px]">
               {data.events.map((e) => (
                 <li key={e.id} className="flex items-baseline gap-3">
                   <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-muted-foreground sm:w-[5.5rem]">{ago(e.at)}</span>
@@ -201,48 +213,290 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               ))}
             </ul>
           </Panel>
-        </div>
-        <aside className={cn("space-y-4", stickyAside)}>
+        </TabsContent>
+
+        <TabsContent value="settings" className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
           <DetailsPanel projectId={d.project.id} details={d.project.details} settings={d.project.settings} />
-          {demo ? (
-            <Panel label="Shared demo">
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Every visitor opens this same demo requester, so it is read-only: its projects keep running for the next
-                visitor. Its budget was paid over Fiber from TaskFiber&apos;s demo node. To fund, top up and close a
-                project of your own from a Fiber node in your browser, exit (top right) and start as a requester.
-              </p>
-            </Panel>
-          ) : (
-            <>
-              {p.status !== "funding" && <NodePanel purpose="requester" compact />}
-              {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
-              <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
-            </>
-          )}
-          <Panel label="Escrow">
-            <div className="space-y-1.5 text-xs">
-              {(
-                [
-                  ["Funded", d.escrow.funded],
-                  ["Worker rewards", d.escrow.rewards],
-                  ["Platform fee", d.escrow.fees],
-                  ["Reserved for open batches", d.escrow.reserved],
-                  ["Refunded", d.escrow.refunded],
-                  ["Available", d.escrow.available],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="flex justify-between">
-                  <span className="text-muted-foreground">{k}</span>
-                  <CkbAmount className="tabular" value={ckb(v, 4)} />
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              Custodial: your unspent budget sits in TaskFiber's channel until it is spent or refunded. Worker pay never does.
-            </p>
-          </Panel>
-        </aside>
+          <div className="min-w-0 space-y-6">
+            {demo ? (
+              <Panel label="Shared demo">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Every visitor opens this same demo requester, so it is read-only: its projects keep running for the next visitor. Its budget was paid over Fiber
+                  from TaskFiber&apos;s demo node. To fund, top up and close a project of your own from a Fiber node in your browser, exit (top right) and start
+                  as a requester.
+                </p>
+              </Panel>
+            ) : (
+              <>
+                {p.status !== "funding" && <NodePanel purpose="requester" compact />}
+                {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
+                <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
+              </>
+            )}
+            <EscrowPanel d={d} />
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+const TABS = ["overview", "results", "workers", "activity", "settings"] as const;
+type TabKey = (typeof TABS)[number];
+const TAB_NAMES: Record<TabKey, string> = { overview: "Overview", results: "Results", workers: "Workers", activity: "Activity", settings: "Settings" };
+
+/** The open tab, kept in the address (#results), so a link or a reload opens the same tab. */
+function useHashTab<K extends string>(keys: readonly K[], fallback: K): [K, (k: K) => void] {
+  const [tab, setTab] = useState<K>(fallback);
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.slice(1) as K;
+      setTab(keys.includes(h) ? h : fallback);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [keys, fallback]);
+  return [
+    tab,
+    (k: K) => {
+      setTab(k);
+      window.history.replaceState(null, "", k === fallback ? window.location.pathname : `#${k}`);
+    },
+  ];
+}
+
+interface Insights {
+  workers: {
+    code: string;
+    status: "qualifying" | "failed" | "active" | "blocked";
+    tier: "high" | "medium" | "blocked" | null;
+    accuracy: number | null;
+    qualification: { correct: number | null; total: number };
+    batches: { passed: number; failed: number; open: number };
+    labels: number;
+    paid: string;
+    lastActiveAt: number;
+  }[];
+  throughput: { at: number; labels: number }[];
+}
+
+const HOUR = 3_600_000;
+
+/**
+ * The pace of the project and when it should finish, from its paid batches (real items only): the labels of the last
+ * 24 hours, or since the first payout when that is shorter, against the labels still expected (Toloka's and Labelbox's
+ * "approximate completion time").
+ */
+function paceOf(points: Insights["throughput"], expected: number, status: Dashboard["project"]["status"]): { eta: string; note: string; rateText: string } {
+  const done = points.reduce((s, x) => s + x.labels, 0);
+  const left = Math.max(0, expected - done);
+  if (status === "closed" || status === "closing") return { eta: "Closed", note: `${done} labels paid`, rateText: "" };
+  if (left === 0 && done > 0) return { eta: "Done", note: "every expected label is paid", rateText: "" };
+  if (points.length === 0) return { eta: "—", note: "after the first paid batch", rateText: "no paid batch yet" };
+  const now = Date.now();
+  const since = Math.max(points[0]!.at, now - 24 * HOUR);
+  const recent = points.filter((x) => x.at >= since).reduce((s, x) => s + x.labels, 0);
+  const hours = Math.max((now - since) / HOUR, 0.25);
+  const rate = recent / hours;
+  if (rate <= 0) return { eta: "—", note: `${left} labels left, no work in 24 h`, rateText: "no paid batch in the last 24 h" };
+  const h = left / rate;
+  const eta = h < 1 ? `~${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `~${Math.round(h)} h` : `~${Math.round(h / 24)} days`;
+  return { eta, note: `${left} labels left at this pace`, rateText: `${rate < 10 ? rate.toFixed(1) : Math.round(rate)} labels an hour` };
+}
+
+function Kpi({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-white/10 bg-card/60 px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate text-2xl font-semibold tabular text-white">{value}</div>
+      {sub && <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div>}
+      {children}
+    </div>
+  );
+}
+
+/** Where the project's real items are: released (paid and visible), still being labelled, and how many need a decision. */
+function Pipeline({ counts }: { counts: Dashboard["counts"] }) {
+  const left = Math.max(0, counts.items - counts.released);
+  const w = (n: number) => `${counts.items ? (n / counts.items) * 100 : 0}%`;
+  return (
+    <div className="space-y-3">
+      <div className="flex h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${counts.released} of ${counts.items} items released`}>
+        <span className="h-full bg-emerald-400/80" style={{ width: w(counts.released) }} />
       </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        {(
+          [
+            ["Released", counts.released, "ok"],
+            ["Still being labelled", left, "idle"],
+            ["Need your review", counts.needsReview, counts.needsReview > 0 ? "warn" : "idle"],
+            ["Check items", counts.gold, "idle"],
+          ] as const
+        ).map(([k, v, tone]) => (
+          <div key={k} className="min-w-0">
+            <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Dot tone={tone} /> {k}
+            </dt>
+            <dd className="mt-0.5 text-lg font-semibold tabular text-white">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** Labels paid per hour (a short project) or per day, as bars; drawn with HTML so it never overflows a phone. */
+function PaceChart({ points }: { points: Insights["throughput"] | null }) {
+  if (!points) return <Spinner />;
+  if (points.length === 0) return <p className="text-sm text-muted-foreground">No paid batch yet. Each batch that passes its checks shows here when it is paid.</p>;
+  const span = points[points.length - 1]!.at - points[0]!.at;
+  const size = span < 2 * 24 * HOUR ? HOUR : 24 * HOUR;
+  const first = Math.floor(points[0]!.at / size) * size;
+  const count = Math.min(24, Math.floor((points[points.length - 1]!.at - first) / size) + 1);
+  const start = first + Math.max(0, Math.floor((points[points.length - 1]!.at - first) / size) + 1 - count) * size;
+  const buckets = Array.from({ length: count }, (_, i) => ({ at: start + i * size, labels: 0 }));
+  for (const x of points) {
+    const i = Math.floor((x.at - start) / size);
+    if (i >= 0 && i < count) buckets[i]!.labels += x.labels;
+  }
+  const max = Math.max(...buckets.map((b) => b.labels), 1);
+  const fmt = (at: number) => new Date(at).toLocaleString(undefined, size === HOUR ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" });
+  return (
+    <div>
+      <div className="flex h-36 items-end gap-1.5" role="img" aria-label={`Labels paid per ${size === HOUR ? "hour" : "day"}`}>
+        {buckets.map((b) => (
+          <div key={b.at} className="flex h-full min-w-0 max-w-12 flex-1 flex-col justify-end" title={`${fmt(b.at)}: ${b.labels} labels`}>
+            {b.labels > 0 && <span className="mb-1 text-center text-[11px] tabular text-muted-foreground">{b.labels}</span>}
+            <span className="block rounded-t bg-[var(--accent)]/80" style={{ height: `${(b.labels / max) * 100}%`, minHeight: b.labels > 0 ? 3 : 0 }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+        <span>{fmt(buckets[0]!.at)}</span>
+        <span>per {size === HOUR ? "hour" : "day"}</span>
+        <span>{fmt(buckets[buckets.length - 1]!.at)}</span>
+      </div>
+    </div>
+  );
+}
+
+function EscrowPanel({ d }: { d: Dashboard }) {
+  return (
+    <Panel label="Escrow">
+      <div className="space-y-1.5 text-xs">
+        {(
+          [
+            ["Funded", d.escrow.funded],
+            ["Worker rewards", d.escrow.rewards],
+            ["Platform fee", d.escrow.fees],
+            ["Reserved for open batches", d.escrow.reserved],
+            ["Refunded", d.escrow.refunded],
+            ["Available", d.escrow.available],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="flex justify-between">
+            <span className="text-muted-foreground">{k}</span>
+            <CkbAmount className="tabular" value={ckb(v, 4)} />
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Custodial: your unspent budget sits in TaskFiber&apos;s channel until it is spent or refunded. Worker pay never does.</p>
+    </Panel>
+  );
+}
+
+function ResultsTable({ rows }: { rows: ResultRow[] | null }) {
+  if (!rows?.length) return <p className="text-xs text-muted-foreground">Nothing released yet. A result appears here once every worker behind it has been paid over Fiber.</p>;
+  return (
+    <div className="max-h-[560px] overflow-auto">
+      {/* Fixed columns: the item takes what is left and truncates, so the table never needs to scroll sideways; the
+          agreement column is left out on phones. */}
+      <table className="w-full table-fixed font-mono text-[12px]">
+        <thead className="sticky top-0 bg-card text-left text-muted-foreground">
+          <tr>
+            <th className="w-10 px-2 py-2">#</th>
+            <th className="px-2 py-2">Item</th>
+            <th className="w-24 px-2 py-2">Label</th>
+            <th className="hidden w-32 px-2 py-2 sm:table-cell">Agreement</th>
+            <th className="w-16 px-2 py-2 text-right">Conf.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 200).map((r) => (
+            <tr key={r.itemId} className="border-t border-white/10">
+              <td className="px-2 py-1.5 text-muted-foreground">{r.seq + 1}</td>
+              <td className="truncate px-2 py-1.5" title={r.payload.prompt ?? r.payload.text ?? r.payload.caption}>
+                {r.payload.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.payload.image} alt="" className="h-9 w-auto" />
+                ) : (
+                  (r.payload.prompt ?? r.payload.text)
+                )}
+              </td>
+              <td className="truncate px-2 py-1.5 text-accent">{r.finalLabel ?? "—"}</td>
+              <td className="hidden truncate px-2 py-1.5 sm:table-cell">{r.agreement}</td>
+              <td className="px-2 py-1.5 text-right tabular">{r.confidence === null ? "—" : pct(r.confidence)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const WORKER_STATUS: Record<Insights["workers"][number]["status"], { text: string; tone: DotTone }> = {
+  active: { text: "Active", tone: "ok" },
+  qualifying: { text: "Taking the test", tone: "busy" },
+  blocked: { text: "Blocked", tone: "bad" },
+  failed: { text: "Did not qualify", tone: "idle" },
+};
+
+/** Each worker's standing and pay on this project (Labelbox's Performance tab, Label Studio's members table). */
+function WorkersTable({ rows }: { rows: Insights["workers"] | null }) {
+  if (!rows) return <Spinner />;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No worker has taken the qualification test yet.</p>;
+  return (
+    <div className="-mx-1 overflow-x-auto">
+      <table className="w-full min-w-[720px] text-sm">
+        <thead>
+          <tr className="border-b border-white/10 text-left text-xs text-muted-foreground">
+            <th className="px-1 py-2 font-medium">Worker</th>
+            <th className="px-1 py-2 font-medium">Status</th>
+            <th className="px-1 py-2 text-right font-medium">Test</th>
+            <th className="px-1 py-2 text-right font-medium">Batches</th>
+            <th className="px-1 py-2 text-right font-medium">Labels</th>
+            <th className="px-1 py-2 text-right font-medium">Check accuracy</th>
+            <th className="px-1 py-2 text-right font-medium">Paid</th>
+            <th className="px-1 py-2 text-right font-medium">Last active</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((w) => (
+            <tr key={w.code} className="border-b border-white/10 last:border-0">
+              <td className="whitespace-nowrap px-1 py-2.5 font-mono text-[13px] text-white">{w.code}</td>
+              <td className="whitespace-nowrap px-1 py-2.5">
+                <span className="inline-flex items-center gap-2 text-xs">
+                  <Dot tone={WORKER_STATUS[w.status].tone} />
+                  {WORKER_STATUS[w.status].text}
+                  {w.tier && w.tier !== "blocked" && w.status === "active" && <span className="text-muted-foreground">· {w.tier} trust</span>}
+                </span>
+              </td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">{w.qualification.correct === null ? "—" : `${w.qualification.correct}/${w.qualification.total}`}</td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">
+                {w.batches.passed}
+                <span className="text-muted-foreground"> passed{w.batches.failed ? ` · ${w.batches.failed} failed` : ""}</span>
+              </td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">{w.labels}</td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">{w.accuracy === null ? "—" : pct(w.accuracy)}</td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">
+                <CkbAmount value={ckb(w.paid, 2)} />
+              </td>
+              <td className="whitespace-nowrap px-1 py-2.5 text-right text-muted-foreground">{ago(w.lastActiveAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
