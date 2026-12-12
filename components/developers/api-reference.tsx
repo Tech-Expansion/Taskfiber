@@ -146,7 +146,7 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
               ["register-node", "Register its fnn node", "with fundingLock; connect over TCP"],
               ["list-work", "Find work", "the model picks a project"],
               ["start-qualification", "Pass the test", "hidden check items"],
-              ["request-grant", "Set up the payout channel", "grant, then a worker channel"],
+              ["open-channel", "Set up the payout channel", "fund its node, then a worker channel"],
               ["get-batch", "Label batches", "submit; a passed batch is paid"],
               ["attach-invoice", "Take the payout", "an invoice per payout.invoice_requested"],
             ].map(([id, title, hint], i) => (

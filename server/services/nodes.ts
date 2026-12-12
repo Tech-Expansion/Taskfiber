@@ -3,7 +3,7 @@ import { all, one, run } from "../db/db";
 import { formatCkb, SHANNONS_PER_CKB } from "../domain/money";
 import { CHANGE_AND_FEE_CKB, MAX_OWN_CHANNELS, MIN_OWN_SHARE_CKB, shareProblem } from "../domain/own-channel";
 import type { PlatformChannel } from "../payments/port";
-import { AppError, conflict, logEvent, newId } from "../util";
+import { AppError, conflict, forbidden, logEvent, newId } from "../util";
 import { nodeOf, type NodeRecord } from "./accounts";
 import { budgetEstimate, requireOwner } from "./projects";
 
@@ -19,9 +19,11 @@ import { budgetEstimate, requireOwner } from "./projects";
  * no grant, the share the visitor chose. The platform still opens it: its node never auto-accepts channels from
  * strangers (deploy/compose.yaml).
  *
- * An fnn node the account runs (kind "external", e.g. an AI agent's wallet) takes the same steps through the API when it
- * was registered with its funding lock (node_info default_funding_lock_script): the grant goes to that lock's address,
- * and the node accepts the platform's channel with accept_channel. Registered without one, it funds its share itself.
+ * Grants are for the browser nodes people start on the site, as onboarding on the testnet. An fnn node the account runs
+ * (kind "external", e.g. an AI agent's wallet) funds its own share: grants handed out to scripted accounts would drain the
+ * grant wallet (decided 2026-12-12). Registered with its funding lock (node_info
+ * default_funding_lock_script), its share is checked on chain before the platform opens the channel; it accepts the
+ * channel with accept_channel. Idle worker channels are closed by the engine (server/engine/idle-channels.ts).
  */
 
 export type Purpose = "worker" | "requester";
@@ -106,8 +108,8 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
   const none: ChannelView = { status: "none", channelId: null, platformCanSend: 0n, nodeCanSend: 0n, temporaryChannelId: null };
   const own = purpose === "requester" && isOwnRef(ref);
   if (!node) return { node, connected: false, grantNeeded: !own, grant: null, channel: none, platform };
-  // A grant needs an address to send it to: an fnn node registered without its funding lock pays its share itself.
-  const grantNeeded = !own && node.address !== null;
+  // Only a browser node gets a grant; an fnn node pays its share itself.
+  const grantNeeded = !own && node.kind === "browser";
   const [connected, channels] = await Promise.all([ctx.payments.isConnected(node.nodeId), ctx.payments.channels(node.nodeId)]);
   const { platformCanSend, nodeCanSend, ready } = liquidity(channels);
   const pending = one<{ temporary_channel_id: string; created_at: number }>(
@@ -187,16 +189,17 @@ function assertEligible(ctx: AppContext, accountId: string, purpose: Purpose, re
  * once the first grant is spent on a channel that is now closed (the worker cashed out), and the node can no longer
  * fund a new share, it may get another, up to MAX_GRANTS_PER_REF in all.
  */
-export async function requestGrant(ctx: AppContext, accountId: string, purpose: Purpose, ref: string): Promise<GrantView> {
+export async function requestGrant(ctx: AppContext, accountId: string, purpose: Purpose, ref: string, opts: { viaApiKey?: boolean } = {}): Promise<GrantView> {
   if (isOwnRef(ref)) throw conflict("no_grant", "A channel paid with your node's own CKB needs no grant.");
+  if (opts.viaApiKey) throw forbidden("Grants are for the browser nodes people start on the site, not for API keys. Fund your node's share yourself (testnet faucet).");
   assertEligible(ctx, accountId, purpose, ref);
   const node = nodeOf(ctx, accountId);
   if (!node) throw new AppError(409, "no_node", "Start your Fiber node in this browser first.");
-  if (!node.address) {
-    throw new AppError(
-      409,
-      "no_address",
-      "A grant goes to your node's own CKB address: register the node again with its fundingLock (fnn node_info default_funding_lock_script), or fund its share yourself.",
+  if (node.kind !== "browser" || !node.address) {
+    const { peerShare } = sharesFor(ctx, accountId, purpose, ref);
+    throw conflict(
+      "no_grant",
+      `TaskFiber grants CKB only to browser nodes started on the site. Your fnn node pays its own share: ${formatCkb(peerShare + CHANGE_CELL_AND_FEE)} CKB on chain (testnet faucet).`,
     );
   }
   const existing = grantRow(ctx, node.nodeId, purpose, ref);

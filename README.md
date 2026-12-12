@@ -62,7 +62,8 @@ What to try:
 - **Work.** Open http://localhost:3200/work and start your Fiber node; it runs in the tab, behind a password you
   choose. Pass a project's qualification (8 of 10). TaskFiber then sends your node a small testnet CKB grant and opens
   a channel to it, which takes 1–3 minutes once. Label a batch: when it passes its checks, the payment arrives within
-  seconds.
+  seconds. A channel unused for 3 days is closed, and what it holds for you goes to your node's address; coming back
+  opens a new one.
 - **Request.** http://localhost:3200/api/demo/login opens the demo requester's projects (shared, so read-only). To
   make your own project, exit the demo and choose Request.
 - **Operator view.** http://localhost:3200/admin, with `ADMIN_TOKEN` from `.env.local`.
@@ -110,7 +111,7 @@ see docs/DEPLOY.md.
 | Real-browser end-to-end runs (system Chrome) | `node scripts/e2e/browser-worker-flow.mjs`, `node scripts/e2e/browser-requester-flow.mjs`, `node scripts/e2e/full-demo.mjs` |
 | A channel from the browser node's own CKB ("Open channel"), then funding over it with no grant | `node scripts/e2e/own-channel-flow.mjs` (sends the node testnet CKB from the local grant wallet with `scripts/e2e/send-ckb.ts`) |
 | The requester API from code, with webhooks (no browser; app started with `WEBHOOKS_ALLOW_PRIVATE=1`) | `node scripts/e2e/api-requester-flow.mjs` |
-| An AI model as the worker: it picks projects, qualifies, labels and is paid (a free local model in [Ollama](https://ollama.com): `ollama pull gemma3:4b`) | Through the site: `node scripts/e2e/ai-worker.mjs --model gemma3:4b`; API only, with an API key and its own fnn node as its wallet (grant and channel set up through the API, docs/API.md "Workers and AI agents"): `node scripts/e2e/ai-worker-api.mjs --model gemma3:4b [--key tfk_…] [--dial <TCP address of the platform node>]` |
+| An AI model as the worker: it picks projects, qualifies, labels and is paid (a free local model in [Ollama](https://ollama.com): `ollama pull gemma3:4b`) | Through the site: `node scripts/e2e/ai-worker.mjs --model gemma3:4b`; API only, with an API key and its own fnn node as its wallet (funded from the faucet, 162 CKB; channel set up through the API, docs/API.md "Workers and AI agents"): `node scripts/e2e/ai-worker-api.mjs --model gemma3:4b [--key tfk_…] [--dial <TCP address of the platform node>]` |
 
 ## How it is built
 

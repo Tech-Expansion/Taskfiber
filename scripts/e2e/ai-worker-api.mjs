@@ -5,8 +5,9 @@
  * 1. the account: an API key given with --key (made on /developers by a person: the agent never holds the session), or
  *    a new account whose session makes one key and is then dropped;
  * 2. the wallet: connect to TaskFiber's node, register the node with its funding lock;
- * 3. the model picks a project and takes its qualification; once qualified, TaskFiber grants the node its channel share
- *    and opens a channel, which the node accepts (accept_channel); a node that already has a ready channel skips this;
+ * 3. the model picks a project and takes its qualification; once qualified, TaskFiber opens a channel, which the node
+ *    accepts (accept_channel) with its own share: grants are for browser nodes only, so the node needs 162 CKB on chain
+ *    (faucet; the script waits and says where). A node that already has a ready channel skips this;
  * 4. the model labels batches; the script answers the platform's invoice requests with invoices from the fnn node, and
  *    the payouts arrive over Fiber.
  * The brain and the report are scripts/e2e/ai-model.mjs; ai-worker.mjs does the same through the site.
@@ -131,25 +132,26 @@ async function connectPlatform(platform) {
 }
 
 /**
- * The payout channel, once qualified: TaskFiber's grant of the node's share (to the funding lock's address), then the
- * platform's channel, which the node accepts with that share. Skipped when a channel is ready already.
+ * The payout channel, once qualified: TaskFiber's node opens one and the fnn node accepts it with its own share (grants
+ * are for browser nodes only). Skipped when a channel is ready already. While the node lacks its share on chain, says
+ * where to send it and tries again every 15 s for 30 minutes.
  */
 async function ensureChannel() {
   const setup = () => api("GET", "/api/node/setup?purpose=worker");
   let view = await setup();
   if (view.channel.status === "ready") return `channel ready already (TaskFiber can pay ${ckb(view.channel.platformCanSend)} CKB into it)`;
-  if (view.grantNeeded && view.grant?.status !== "confirmed") {
-    const { grant } = await api("POST", "/api/node/grant", { purpose: "worker" });
-    step(`grant of ${ckb(grant.amount)} CKB to the node's own address: ${grant.status}`);
-    for (const end = Date.now() + 15 * 60_000; view.grant?.status !== "confirmed"; ) {
-      if (view.grant?.status === "failed") throw new Error(`the grant failed: ${view.grant.error}`);
-      if (Date.now() > end) throw new Error("the grant was not confirmed within 15 minutes");
-      await sleep(5_000);
-      view = await setup();
+  let opened = null;
+  for (const end = Date.now() + 30 * 60_000; !opened; ) {
+    try {
+      opened = await api("POST", "/api/node/channel", { purpose: "worker" });
+    } catch (e) {
+      if (e.code !== "fund_first" || Date.now() > end) throw e;
+      const { node } = await api("GET", "/api/node");
+      step(`${e.message.replace(/^.*?: \d+ /, "")} Send it to ${node.address ?? "the node's funding lock address"} (testnet faucet); waiting.`);
+      await sleep(15_000);
     }
-    step(`grant confirmed on chain (tx ${view.grant.txHash.slice(0, 14)}…)`);
   }
-  const { temporaryChannelId, peerShare } = await api("POST", "/api/node/channel", { purpose: "worker" });
+  const { temporaryChannelId, peerShare } = opened;
   step(`TaskFiber's node opens a channel; the node accepts it with ${ckb(peerShare)} CKB of its own`);
   // The platform's open_channel can reach the node a moment after the API's answer (vendor hub-accept.ts).
   for (let attempt = 0; ; attempt++) {
@@ -190,7 +192,7 @@ try {
   accountId = me.account.id;
   step(`account ${accountId} ("${me.account.name}"), working with API key ${token.slice(0, 10)}…; model ${model}`);
 
-  // 2. The wallet: TaskFiber's node as a peer, and the node registered with its funding lock (where a grant goes).
+  // 2. The wallet: TaskFiber's node as a peer, and the node registered with its funding lock (so its share is checked).
   step(`wallet: fnn node ${node.pubkey.slice(0, 12)}…, ${await connectPlatform(platform)}`);
   const lock = node.default_funding_lock_script;
   await api("POST", "/api/node", { nodeId: node.pubkey, kind: "external", fundingLock: { codeHash: lock.code_hash, hashType: lock.hash_type, args: lock.args } });

@@ -116,6 +116,14 @@ export class FakePayments implements PaymentsPort {
     if (i >= 0) this.channelList.splice(i, 1);
   }
 
+  /** Like fnn: a cooperative close needs the peer connected; the channel then lists as closing. */
+  async closeChannel(channelId: string, opts: { force: boolean }) {
+    const ch = this.channelList.find((c) => c.channelId === channelId);
+    if (!ch || ch.status !== "ready") throw new Error(`fake: no ready channel ${channelId}`);
+    if (!opts.force && !this.connected.has(ch.peer)) throw new Error("fake: peer not connected");
+    ch.status = "closing";
+  }
+
   async channels(peer?: string) {
     return this.channelList.filter((c) => peer === undefined || c.peer === peer).map((c) => ({ ...c }));
   }

@@ -283,7 +283,7 @@ export const GROUPS: Group[] = [
         body: [{ name: "answers", type: "object", required: true, description: "Item id to label, for every test item." }],
         example: { path: `/api/work/projects/${PRJ}/qualification/submit`, body: { answers: { itm_g1: "negative" } } },
         response: { result: { passed: true, correct: 9, total: 10, accuracy: 0.9, tier: "high" } },
-        notes: ["After the first pass, set up the payout channel: Fiber node, Request a grant."],
+        notes: ["After the first pass, set up the payout channel: fund your node, then Open a channel with purpose worker."],
       },
       {
         id: "get-batch",
@@ -350,7 +350,7 @@ export const GROUPS: Group[] = [
           {
             name: "fundingLock",
             type: "object",
-            description: "fnn node_info default_funding_lock_script. With it, a worker's node can get the grant for its channel share.",
+            description: "fnn node_info default_funding_lock_script. With it, TaskFiber checks your node's share on chain before it opens a channel.",
             children: [
               { name: "codeHash", type: "string", required: true, description: "code_hash." },
               { name: "hashType", type: "string", required: true, description: "hash_type." },
@@ -372,17 +372,6 @@ export const GROUPS: Group[] = [
         response: { node: { nodeId: "02a1…", kind: "external", fundingLock: null, address: null } },
       },
       {
-        id: "request-grant",
-        title: "Request a grant",
-        method: "POST",
-        path: "/api/node/grant",
-        summary: "A worker's node, after its first passed test: TaskFiber sends testnet CKB for its channel share to the node's funding lock address.",
-        body: [{ name: "purpose", type: "string", required: true, description: "worker." }],
-        example: { path: "/api/node/grant", body: { purpose: "worker" } },
-        response: { grant: { id: "grt_2c7v", status: "queued", amount: "17000000000", txHash: null, error: null } },
-        notes: ["Needs the node registered with its fundingLock.", "Then wait for grant.status confirmed (Channel state) and open the channel."],
-      },
-      {
         id: "open-channel",
         title: "Open a channel",
         method: "POST",
@@ -395,7 +384,11 @@ export const GROUPS: Group[] = [
         ],
         example: { path: "/api/node/channel", body: { purpose: "requester", ref: "own:mylab0001", shareCkb: 300 } },
         response: { temporaryChannelId: "0x5c1e…", peerShare: "30000000000" },
-        notes: ["At most 3 own channels per node at a time.", "A worker's channel: { \"purpose\": \"worker\" }; TaskFiber puts 500 CKB on its side."],
+        notes: [
+          "At most 3 own channels per node at a time.",
+          "A worker's channel: { \"purpose\": \"worker\" }. Your node needs 162 CKB on chain (its 100 CKB share, change and fee): grants are for browser nodes only. TaskFiber puts 500 CKB on its side.",
+          "A worker channel with no batch and no payout for 3 days is closed; your balance goes to your node's address.",
+        ],
         extra: {
           label: "then accept it on your fnn node",
           code: `curl -s http://127.0.0.1:8227 -H "content-type: application/json" -d '{
@@ -416,7 +409,7 @@ export const GROUPS: Group[] = [
         ],
         example: { path: "/api/node/setup?purpose=requester&ref=own:mylab0001" },
         response: { connected: true, grantNeeded: false, grant: null, channel: { status: "ready", platformCanSend: "5000000000", nodeCanSend: "20000000000", temporaryChannelId: null } },
-        notes: ["channel.status: none, requested, opening, ready. Ready about a minute after the accept.", "grant.status: queued, sent, confirmed or failed."],
+        notes: ["channel.status: none, requested, opening, ready. Ready about a minute after the accept."],
       },
     ],
   },

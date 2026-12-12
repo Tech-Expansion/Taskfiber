@@ -7,6 +7,7 @@ import { closeExpired, escrow, getProject, ledgerWrite } from "../services/proje
 import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
 import { webhookJob } from "../services/webhooks";
 import { applyFinalization, expireBatch, settleWaitingItems } from "../services/work";
+import { idleChannelJob } from "./idle-channels";
 import { logEvent, newId } from "../util";
 import type { OutgoingPayment } from "../payments/port";
 
@@ -368,6 +369,7 @@ export async function tick(ctx: AppContext): Promise<void> {
     ["closing", () => closeProjects(ctx)],
     ["grants", () => sendGrants(ctx)],
     ["channels", () => watchChannels(ctx)],
+    ["idle channels", () => idleChannelJob(ctx)],
     ["transfers", () => sendTransfers(ctx)],
     ["webhooks", () => webhookJob(ctx)],
   ];

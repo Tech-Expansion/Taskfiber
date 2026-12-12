@@ -62,6 +62,11 @@ export interface PaymentsPort {
   openChannel(args: { peer: string; amount: bigint }): Promise<{ temporaryChannelId: string }>;
   /** Gives up a channel the peer never accepted. */
   abandonChannel(channelId: string): Promise<void>;
+  /**
+   * Closes a ready channel (shutdown_channel): cooperatively, which needs the peer online and nothing in flight, or by
+   * force with this node's latest commitment (its own share comes back after the commitment delay).
+   */
+  closeChannel(channelId: string, opts: { force: boolean }): Promise<void>;
   /** Channels that are opening, ready or closing (with `peer` only, when given). */
   channels(peer?: string): Promise<PlatformChannel[]>;
 }

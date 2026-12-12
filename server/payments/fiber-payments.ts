@@ -71,6 +71,10 @@ export class FiberPayments implements PaymentsPort {
     return this.adapter.abandonChannel(channelId);
   }
 
+  closeChannel(channelId: string, opts: { force: boolean }) {
+    return opts.force ? this.adapter.forceCloseChannel(channelId) : this.adapter.closeChannel(channelId);
+  }
+
   async channels(peer?: string): Promise<PlatformChannel[]> {
     const list = await this.adapter.listChannelDetails(peer);
     return list.map((c) => ({

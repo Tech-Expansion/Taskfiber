@@ -95,6 +95,8 @@ export async function registerNode(
 ): Promise<NodeRecord> {
   if (!NODE_ID.test(input.nodeId.trim())) throw badRequest("That is not a Fiber node id (a compressed public key).");
   const nodeId = normalizeNodeId(input.nodeId);
+  // A browser node registers itself from the site's pages; a key registering one would make it eligible for grants.
+  if (opts.viaApiKey && input.kind === "browser") throw forbidden("A browser node registers itself from the site. With an API key, register an fnn node (kind external).");
   const current = opts.viaApiKey ? nodeOf(ctx, accountId) : null;
   if (current && current.nodeId !== nodeId) throw forbidden("Change your Fiber node from a signed-in session, not with an API key.");
   let fundingLock: LockScript | null = null;

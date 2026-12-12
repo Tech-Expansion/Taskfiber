@@ -50,25 +50,20 @@ function passBatch(w: TestWorld, accountId: string, projectId: string) {
 }
 
 describe("an fnn node as a worker's wallet", () => {
-  it("gets the grant at its funding lock's address and the payout channel, like a browser node", async () => {
+  it("gets no grant: it funds its own share, checked on chain before the platform opens the channel", async () => {
     const w = world(51);
     const { project } = activeProject(w);
     const { account, address } = await fnnWorker(w, "Agent", "0x0c0d");
     qualify(w, account.id, project.id);
 
     let view = await setupView(w.ctx, account.id, "worker", "worker");
-    expect(view).toMatchObject({ connected: true, grantNeeded: true, grant: null, channel: { status: "none" } });
+    expect(view).toMatchObject({ connected: true, grantNeeded: false, grant: null, channel: { status: "none" } });
+    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/only to browser nodes.*162 CKB on chain/);
+    expect(one(w.ctx.db, "SELECT COUNT(*) n FROM grants")).toEqual({ n: 0 });
     // Its share (100 CKB) plus the change cell and fee must be on chain before the platform opens the channel.
-    await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/on chain first/);
+    await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/162 CKB on chain first/);
 
-    const grant = await requestGrant(w.ctx, account.id, "worker", "worker");
-    expect(grant).toMatchObject({ status: "queued", amount: 170n * CKB });
-    await sendGrants(w.ctx);
-    expect(w.chain.sent.at(-1)).toEqual([{ address, amount: 170n * CKB }]);
-    w.chain.confirmAll();
-    await sendGrants(w.ctx);
-    expect((await setupView(w.ctx, account.id, "worker", "worker")).grant?.status).toBe("confirmed");
-
+    w.chain.balances.set(address!, 162n * CKB); // from the faucet
     const { temporaryChannelId, peerShare } = await requestChannel(w.ctx, account.id, "worker", "worker");
     expect(peerShare).toBe(100n * CKB);
     w.payments.readyChannel(temporaryChannelId, peerShare);
@@ -78,20 +73,34 @@ describe("an fnn node as a worker's wallet", () => {
     expect(view.channel.platformCanSend).toBe(500n * CKB);
   });
 
-  it("registered without its funding lock, needs no grant and pays its share itself", async () => {
+  it("registered without its funding lock, cannot be checked on chain: fnn's accept says whether it can pay", async () => {
     const w = world(52);
     const { project } = activeProject(w);
     const { account } = await fnnWorker(w, "Agent", null);
     qualify(w, account.id, project.id);
 
-    const view = await setupView(w.ctx, account.id, "worker", "worker");
-    expect(view).toMatchObject({ grantNeeded: false, grant: null });
-    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/fundingLock/);
-    // No address to check: the platform opens the channel, and fnn's accept says whether the node can pay its share.
+    expect(await setupView(w.ctx, account.id, "worker", "worker")).toMatchObject({ grantNeeded: false, grant: null });
+    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/only to browser nodes/);
     await expect(requestChannel(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ peerShare: 100n * CKB });
   });
 
-  it("is set up with an API key as with a session: first node, grant, invoice requests", async () => {
+  it("a browser node still gets its grant, but never through an API key", async () => {
+    const w = world(58);
+    const { project } = activeProject(w);
+    const { account } = createAccount(w.ctx, "Person");
+    const nodeId = "03" + "0a0a".padStart(64, "0");
+    await expect(registerNode(w.ctx, account.id, { nodeId, kind: "browser", fundingLock: LOCK("0x0a0a") }, { viaApiKey: true })).rejects.toThrow(/registers itself from the site/);
+    await registerNode(w.ctx, account.id, { nodeId, kind: "browser", fundingLock: LOCK("0x0a0a") });
+    w.payments.connected.add(nodeId);
+    qualify(w, account.id, project.id);
+    expect((await setupView(w.ctx, account.id, "worker", "worker")).grantNeeded).toBe(true);
+    await expect(requestGrant(w.ctx, account.id, "worker", "worker", { viaApiKey: true })).rejects.toThrow(/not for API keys/);
+    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ status: "queued", amount: 170n * CKB });
+    await sendGrants(w.ctx);
+    expect(w.chain.sent.at(-1)).toEqual([{ address: "ckt-fake-0a0a", amount: 170n * CKB }]);
+  });
+
+  it("is set up with an API key as with a session: first node, channel, invoice requests", async () => {
     const w = world(53);
     const { project } = activeProject(w);
     const { account } = createAccount(w.ctx, "Agent");
@@ -101,11 +110,8 @@ describe("an fnn node as a worker's wallet", () => {
     await registerNode(w.ctx, account.id, { nodeId, kind: "external", fundingLock: LOCK("0x0e0f") }, { viaApiKey: true });
     w.payments.connected.add(nodeId);
     qualify(w, account.id, project.id);
-    await expect(requestGrant(w.ctx, account.id, "worker", "worker")).resolves.toMatchObject({ status: "queued" });
-    const { temporaryChannelId } = await (async () => {
-      w.chain.balances.set("ckt-fake-0e0f", 170n * CKB);
-      return requestChannel(w.ctx, account.id, "worker", "worker");
-    })();
+    w.chain.balances.set("ckt-fake-0e0f", 170n * CKB);
+    const { temporaryChannelId } = await requestChannel(w.ctx, account.id, "worker", "worker");
     w.payments.readyChannel(temporaryChannelId, 100n * CKB);
     await watchChannels(w.ctx);
     const { payout } = passBatch(w, account.id, project.id);

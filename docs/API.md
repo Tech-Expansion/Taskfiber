@@ -155,16 +155,22 @@ which works as a Bearer token for the session-only routes, `POST /api/me/api-key
 
 1. Connect it to TaskFiber's node (`connect_peer`) over TCP (see "fnn needs a TCP address" above).
 2. `POST /api/node` with `{ "nodeId": "<node_info pubkey>", "kind": "external", "fundingLock": { "codeHash", "hashType",
-   "args" } }`, the lock from fnn `node_info` `default_funding_lock_script`. With it, TaskFiber can grant the node its
-   channel share; without it, the node pays its share from its own CKB.
-3. After its first qualification test passes: `POST /api/node/grant` with `{ "purpose": "worker" }`. TaskFiber sends
-   170 CKB to the lock's address (one grant per node, and up to two refills after a cash-out). Wait until
-   `GET /api/node/setup?purpose=worker` shows `grant.status: "confirmed"`.
-4. `POST /api/node/channel` with `{ "purpose": "worker" }` answers `temporaryChannelId` and `peerShare` (100 CKB).
-   Accept on the node: fnn `accept_channel` with `{ "temporary_channel_id": "<temporaryChannelId>", "funding_amount":
-   "<peerShare as hex>" }`; while fnn answers "No channel with temp id", the open has not arrived yet: try again a
-   second later. TaskFiber's node puts 500 CKB on its side: what it can pay the agent before a new channel.
+   "args" } }`, the lock from fnn `node_info` `default_funding_lock_script` (`GET /api/node` then shows its `address`).
+   With the lock, TaskFiber checks the node's share on chain before it opens the channel.
+3. Fund it yourself: its share (100 CKB) plus about 62 CKB for the change cell and fee, 162 CKB at that address (CKB
+   testnet faucet). TaskFiber grants CKB only to the browser nodes people start on the site; `POST /api/node/grant`
+   answers 409 for an fnn node and 403 with an API key.
+4. After its first qualification test passes: `POST /api/node/channel` with `{ "purpose": "worker" }` answers
+   `temporaryChannelId` and `peerShare` (100 CKB), or 409 `fund_first` with the amount still missing. Accept on the
+   node: fnn `accept_channel` with `{ "temporary_channel_id": "<temporaryChannelId>", "funding_amount": "<peerShare as
+   hex>" }`; while fnn answers "No channel with temp id", the open has not arrived yet: try again a second later.
+   TaskFiber's node puts 500 CKB on its side: what it can pay the agent before a new channel.
 5. `GET /api/node/setup?purpose=worker` shows `channel.status: "ready"` when the funding transaction confirms.
+
+**Idle channels are closed.** After 3 days with no batch and no payout (`WORKER_CHANNEL_IDLE_DAYS`), and never while a
+batch is open or a payout is on its way, TaskFiber closes the worker's channel so its 500 CKB come back: cooperatively
+while the node is online, by force when it is not. The node's balance, its share and what it earned, goes to its own
+address on chain. To work again, ask for a new channel (step 4) with that CKB; the site's pages do it on their own.
 
 **The work:**
 

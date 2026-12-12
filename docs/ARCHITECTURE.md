@@ -192,6 +192,16 @@ sequenceDiagram
   change cell of at least 61 CKB, so the worker grant is about 170 CKB.
 - **Requester contribution:** the budget plus the reserve, so the node can pay the funding invoice through the channel.
 - **The platform puts in `WORKER_CHANNEL_CKB`** (default 500 CKB) so that it can pay the worker.
+- **Grants go only to browser nodes** registered from the site's pages (2026-12-12). An fnn node (`kind: "external"`,
+  e.g. an AI agent's wallet) funds its own share; a grant asked with an API key gets 403, and a key cannot register a
+  browser node. Registered with its funding lock, an fnn node's share is checked on chain before the platform opens.
+- **Idle worker channels are closed** (`server/engine/idle-channels.ts`, 2026-12-12): after `WORKER_CHANNEL_IDLE_DAYS`
+  (3) with no batch and no payout, and never while a batch is open or a payout is on its way, the engine closes the
+  channel so the platform's side comes back: cooperatively when the node is connected, by force when it is not, at
+  most 3 a pass, checked every 10 minutes (the CKBolt hub's idle close rules). The worker's balance goes to its own
+  address; a worker who comes back gets a new channel from that CKB (the grant is not given again while the node holds
+  enough). `channel_opens.closed_at` and `close_reason` record it; events `channel.idle_closed`,
+  `channel.idle_close_failed`.
 
 ### A channel from the node's own CKB ("Open channel", 2026-12-07)
 
