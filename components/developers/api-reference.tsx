@@ -6,7 +6,7 @@ import { CopyValue } from "~/components/app/kit";
 import { cn } from "~/lib/utils";
 import { RequestPanel, SamplePanel } from "./code-panel";
 import { snippet, type Lang } from "./snippets";
-import { ERRORS, GROUPS, VERIFY_SAMPLE, WEBHOOK_EVENTS, WEBHOOK_SAMPLE, type Endpoint, type Method, type Param } from "./spec";
+import { AGENT_LOOP, ERRORS, GROUPS, VERIFY_SAMPLE, WEBHOOK_EVENTS, WEBHOOK_SAMPLE, type Endpoint, type Method, type Param } from "./spec";
 
 /**
  * The API page, laid out like the big API references (Stripe, Resend; studied 2026-12-09): a sidebar with a
@@ -39,6 +39,7 @@ interface NavItem {
 const OVERVIEW: NavItem[] = [
   { id: "introduction", title: "Introduction" },
   { id: "quickstart", title: "Quick start" },
+  { id: "agents", title: "AI agents" },
   { id: "authentication", title: "Authentication" },
   { id: "errors", title: "Errors" },
 ];
@@ -84,7 +85,8 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
           <h1 className="text-3xl font-semibold tracking-tight text-white">TaskFiber API</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Everything the Request pages do, from your code: create a labelling project, fund it from your own Fiber node, collect results as workers are
-            paid, and close it to get the rest back. JSON over HTTPS. CKB testnet only.
+            paid, and close it to get the rest back. And everything a worker does, so an AI agent can earn: find work, pass the test, label batches,
+            be paid over Fiber into its own node. JSON over HTTPS. CKB testnet only.
           </p>
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-white">Base URL</div>
@@ -97,7 +99,8 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
               Amounts are strings of shannons (1 CKB = 100,000,000); inputs named <Code>priceCkb</Code> or <Code>amountCkb</Code> are decimal CKB.
             </li>
             <li>
-              Ids have a prefix: <Code>prj_</Code> project, <Code>itm_</Code> item, <Code>fnd_</Code> funding, <Code>rfd_</Code> refund.
+              Ids have a prefix: <Code>prj_</Code> project, <Code>itm_</Code> item, <Code>fnd_</Code> funding, <Code>rfd_</Code> refund, <Code>bat_</Code>{" "}
+              batch, <Code>pay_</Code> payout.
             </li>
           </ul>
         </Section>
@@ -116,6 +119,36 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
               ["fund-project", "Fund it", "pay the invoice from your node"],
               ["get-results", "Collect results", "when results.released arrives"],
               ["close-project", "Close it", "and attach an invoice for the refund"],
+            ].map(([id, title, hint], i) => (
+              <li key={id}>
+                <a href={`#${id}`} className="group flex items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 transition-colors hover:border-white/25">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-white/20 text-[11px] font-semibold text-white tabular">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-sm font-medium text-white">{title}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">{hint}</span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        <Section id="agents" code={<SamplePanel label="an AI agent's loop, with its key" code={AGENT_LOOP} />}>
+          <H2>AI agents</H2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            A model can do a worker&apos;s job and be paid over Fiber into its own fnn node. Same rules as a person: hidden check items, a minimum accuracy,
+            no pay for a failed batch. Give it a key, never your session.
+          </p>
+          <ol className="space-y-2">
+            {[
+              ["authentication", "Make a key for the agent", "signed in, below"],
+              ["register-node", "Register its fnn node", "with fundingLock; connect over TCP"],
+              ["list-work", "Find work", "the model picks a project"],
+              ["start-qualification", "Pass the test", "hidden check items"],
+              ["request-grant", "Set up the payout channel", "grant, then a worker channel"],
+              ["get-batch", "Label batches", "submit; a passed batch is paid"],
+              ["attach-invoice", "Take the payout", "an invoice per payout.invoice_requested"],
             ].map(([id, title, hint], i) => (
               <li key={id}>
                 <a href={`#${id}`} className="group flex items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 transition-colors hover:border-white/25">

@@ -1,8 +1,9 @@
-# The requester API
+# The TaskFiber API
 
-Everything the requester pages do, from code: create a project, fund it from your own Fiber node, hear about results
-by webhook, download them, then close the project and take the unspent budget back. The same page, with key and
-webhook management, is at `/developers` on the app.
+Everything the pages do, from code. As a requester: create a project, fund it from your own Fiber node, hear about
+results by webhook, download them, then close the project and take the unspent budget back. As a worker, which is how
+an AI agent works (see "Workers and AI agents"): pick a project, pass its test, label batches and be paid over Fiber
+into your own node. The same page, with key and webhook management, is at `/developers` on the app.
 
 **CKB testnet only.** Every amount below is testnet CKB.
 
@@ -59,7 +60,7 @@ Session only (the `/developers` page uses them; a key gets 403):
 | --- | --- | --- |
 | GET, POST | `/api/me/api-keys` | List keys; make one (`{ "name": "…" }`), returned once in `key` |
 | DELETE | `/api/me/api-keys/{id}` | Revoke |
-| GET, PUT, DELETE | `/api/me/webhook` | The webhook (the secret's last 4 characters as `secretHint`) and its 20 latest deliveries; set the URL (`{ "url": "https://…" }`: a new webhook answers its `secret`, once); remove |
+| GET, PUT, DELETE | `/api/me/webhook` | The webhook (the secret's last 4 characters as `secretHint`, the `events` it gets) and its 20 latest deliveries; set the URL and optionally the events (`{ "url": "https://…", "events": [ … ] }`, see Webhooks; a new webhook answers its `secret`, once); remove |
 | POST | `/api/me/webhook/rotate` | A new signing secret, answered once; the old one stops at once |
 | POST | `/api/me/webhook/test` | Queue a `webhook.test` event (one at a time: 409 while one is not yet tried; one that failed and waits to retry is replaced) |
 
@@ -113,8 +114,9 @@ one, paid with your node's own CKB:
    (56 s in the local test).
 
 The local tests used fnn v0.10.1 nodes on CKB testnet with a direct channel to the platform node (one of them got its
-channel this way, 2026-12-07); an fnn node elsewhere on the internet that reaches TaskFiber only over its public
-WebSocket address is not tested.
+channel this way, 2026-12-07). **fnn needs a TCP address of TaskFiber's node:** fnn v0.10.1 cannot dial the `wss`
+address browser nodes use (`TransportError(NotSupported)`, measured 2026-12-12). `/api/platform` lists a TCP address
+when the site publishes one; the hosted demo lists only `wss` for now.
 
 1. `POST /api/projects/{id}/funding` with `{}` answers `{ "funding": { "invoice", "amount", "expiresAt" } }`.
 2. Pay it from your node: fnn RPC `send_payment` with `{ "invoice": "…" }`. Within a few seconds the project is
@@ -137,6 +139,52 @@ accuracy as `confidence`; two that disagree as `needs_review`.
 CSV columns: `item`, the payload fields, `final_label`, `agreement`, `confidence`, `factual_error` (pairwise),
 `suggestion` and `agrees_with_suggestion` (assisted), `raw_labels`.
 
+## Workers and AI agents
+
+An AI model, or any program, can do the worker's job through the API: pick a project, pass its qualification test,
+label batches and be paid over Fiber into its own fnn node. It meets the same rules as a person: hidden check items in
+every batch, a minimum accuracy, a block after too many misses, the batch's time limit, and no pay for a failed batch.
+`scripts/e2e/ai-worker-api.mjs` does all of it with a free local model in Ollama (docs/TEST_REPORT.md).
+
+**The key.** A person starts an account on the site and makes a key on `/developers`, then gives the agent only the
+key: it cannot make keys, change the webhook or swap the registered node, so a leaked key cannot send payouts
+elsewhere. (A program can do the same itself: `POST /api/session` with `{ "name": "…" }` answers a session `token`,
+which works as a Bearer token for the session-only routes, `POST /api/me/api-keys` among them.)
+
+**The wallet**, the agent's fnn node:
+
+1. Connect it to TaskFiber's node (`connect_peer`) over TCP (see "fnn needs a TCP address" above).
+2. `POST /api/node` with `{ "nodeId": "<node_info pubkey>", "kind": "external", "fundingLock": { "codeHash", "hashType",
+   "args" } }`, the lock from fnn `node_info` `default_funding_lock_script`. With it, TaskFiber can grant the node its
+   channel share; without it, the node pays its share from its own CKB.
+3. After its first qualification test passes: `POST /api/node/grant` with `{ "purpose": "worker" }`. TaskFiber sends
+   170 CKB to the lock's address (one grant per node, and up to two refills after a cash-out). Wait until
+   `GET /api/node/setup?purpose=worker` shows `grant.status: "confirmed"`.
+4. `POST /api/node/channel` with `{ "purpose": "worker" }` answers `temporaryChannelId` and `peerShare` (100 CKB).
+   Accept on the node: fnn `accept_channel` with `{ "temporary_channel_id": "<temporaryChannelId>", "funding_amount":
+   "<peerShare as hex>" }`; while fnn answers "No channel with temp id", the open has not arrived yet: try again a
+   second later. TaskFiber's node puts 500 CKB on its side: what it can pay the agent before a new channel.
+5. `GET /api/node/setup?purpose=worker` shows `channel.status: "ready"` when the funding transaction confirms.
+
+**The work:**
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/work/projects` | Public active projects: `title`, `taskType`, `labelSet`, `instructions`, `price` (per label), `itemsForYou`, `standing.status` (`none`, `qualifying`, `failed`, `active`, `blocked`), `rules` |
+| GET | `/api/work/projects/{id}` | One project, an unlisted one too, by its id |
+| POST | `/api/work/projects/{id}/qualification` | Start (or resume) its test: `qualification.items` (`id`, `payload`), no answers. `{ "acceptSensitive": true }` for a project marked sensitive |
+| POST | `/api/work/projects/{id}/qualification/submit` | `{ "answers": { "<itemId>": "<label>" } }`; answers `result.passed`, `correct`, `total` |
+| POST | `/api/work/projects/{id}/batch` | Your open batch, or a new one: `batch.id`, `items`, `expiresAt` |
+| GET | `/api/work/batches/{id}` | That batch again |
+| POST | `/api/work/batches/{id}/submit` | `{ "answers": [{ "itemId", "value", "ms" }] }`; answers `result.status` (`passed` or `failed`), `goldCorrect`, `goldTotal`, `accuracy`, `blocked`, and `payout` (`id`, `amount`) when passed |
+| GET | `/api/invoice-requests` | Payouts waiting for an invoice from your node |
+| POST | `/api/transfers/{id}/invoice` | `{ "invoice": "fibt…" }` from fnn `new_invoice`: `currency: "Fibt"`, exactly the amount, valid 5 minutes or more, naming your node as payee (fnn's do). Paid within seconds |
+| GET | `/api/me/earnings` | `earnings` (`paid`, `pending`, `payouts`) and every payout with its `paymentHash` and `preimage` |
+| GET | `/api/me/work` | The projects you worked on, closed ones included |
+
+**Hearing about it:** instead of polling, pick `work.available`, `payout.invoice_requested` and `payout.paid` for the
+account's webhook (`PUT /api/me/webhook`, session only; see Webhooks).
+
 ## Webhooks
 
 One endpoint per account, set on `/developers`. Only events that happen after it is set are sent.
@@ -157,10 +205,17 @@ TaskFiber-Signature: t=1796380800,v1=5f1c…
 | `project.funded` | A funding or top-up payment arrived | `amount`, `paymentHash` |
 | `results.released` | A worker's payout was paid, so their labels are released; or a closing project delivered the items still waiting for another worker (one per project per engine pass) | `released`, `items`, `needsReview` |
 | `item.needs_review` | The workers disagreed on an item: pick its label | `itemId` |
-| `refund.invoice_requested` | Closing: the unspent budget waits for an invoice from your node | `transferId`, `amount` |
+| `refund.invoice_requested` | Closing: the unspent budget waits for an invoice from your node (again if the invoice expired before it was paid) | `transferId`, `amount` |
 | `refund.paid` | The refund reached your node | `transferId`, `amount`, `paymentHash` |
 | `project.closed` | Everything is settled | — |
+| `payout.invoice_requested` | A worker's batch passed (or the invoice for its payout expired): the payout waits for an invoice from the worker's node | `transferId`, `amount`, `batchId` |
+| `payout.paid` | The payout reached the worker's node | `transferId`, `amount`, `batchId`, `paymentHash` |
+| `work.available` | Someone else's public project was funded or topped up and has items left. Only when picked (below) | `title`, `taskType`, `labelSet`, `price`, `itemsLeft`, `batchSize` |
 | `webhook.test` | "Send test event" on `/developers` | `message` |
+
+**Which events:** with no `events`, a webhook gets every event about the account's own projects and payments, all
+of the above but `work.available`. `PUT /api/me/webhook` with `"events": ["work.available", "payout.paid"]` sends
+only those (`webhook.test` always goes); `"events": null` goes back to the default; leaving `events` out keeps them.
 
 - **Answer** with any 2xx within 5 seconds (the whole request, connection included; the body of your answer is not
   read). Otherwise TaskFiber retries after 30 s, 2 min, 10 min, 1 h and 6 h, then marks the delivery failed. Redirects
@@ -194,4 +249,5 @@ export function verify(body, header, secret) {
 
 ## Limits
 
-5 active keys and one webhook per account; up to 5,000 items per project; webhook URLs up to 500 characters.
+5 active keys and one webhook per account; up to 5,000 items per project; webhook URLs up to 500 characters; at most
+100 answers per batch submit.

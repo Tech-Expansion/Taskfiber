@@ -18,6 +18,10 @@ import { budgetEstimate, requireOwner } from "./projects";
  * A visitor may also ask for a channel paid with the node's own CKB (the node panel's "Open channel", ref "own:<id>"):
  * no grant, the share the visitor chose. The platform still opens it: its node never auto-accepts channels from
  * strangers (deploy/compose.yaml).
+ *
+ * An fnn node the account runs (kind "external", e.g. an AI agent's wallet) takes the same steps through the API when it
+ * was registered with its funding lock (node_info default_funding_lock_script): the grant goes to that lock's address,
+ * and the node accepts the platform's channel with accept_channel. Registered without one, it funds its share itself.
  */
 
 export type Purpose = "worker" | "requester";
@@ -102,6 +106,8 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
   const none: ChannelView = { status: "none", channelId: null, platformCanSend: 0n, nodeCanSend: 0n, temporaryChannelId: null };
   const own = purpose === "requester" && isOwnRef(ref);
   if (!node) return { node, connected: false, grantNeeded: !own, grant: null, channel: none, platform };
+  // A grant needs an address to send it to: an fnn node registered without its funding lock pays its share itself.
+  const grantNeeded = !own && node.address !== null;
   const [connected, channels] = await Promise.all([ctx.payments.isConnected(node.nodeId), ctx.payments.channels(node.nodeId)]);
   const { platformCanSend, nodeCanSend, ready } = liquidity(channels);
   const pending = one<{ temporary_channel_id: string; created_at: number }>(
@@ -130,7 +136,7 @@ export async function setupView(ctx: AppContext, accountId: string, purpose: Pur
       : opening && !own
         ? { ...none, status: "opening" }
         : { ...none, platformCanSend, nodeCanSend };
-  return { node, connected, grantNeeded: !own, grant: own ? null : grantRow(ctx, node.nodeId, purpose, ref), channel, platform };
+  return { node, connected, grantNeeded, grant: grantNeeded ? grantRow(ctx, node.nodeId, purpose, ref) : null, channel, platform };
 }
 
 /** Prefix of a requester ref for a top-up: "topup:<fundingId>". The first funding's ref is the project id. */
@@ -185,7 +191,14 @@ export async function requestGrant(ctx: AppContext, accountId: string, purpose: 
   if (isOwnRef(ref)) throw conflict("no_grant", "A channel paid with your node's own CKB needs no grant.");
   assertEligible(ctx, accountId, purpose, ref);
   const node = nodeOf(ctx, accountId);
-  if (!node?.address) throw new AppError(409, "no_node", "Start your Fiber node in this browser first.");
+  if (!node) throw new AppError(409, "no_node", "Start your Fiber node in this browser first.");
+  if (!node.address) {
+    throw new AppError(
+      409,
+      "no_address",
+      "A grant goes to your node's own CKB address: register the node again with its fundingLock (fnn node_info default_funding_lock_script), or fund its share yourself.",
+    );
+  }
   const existing = grantRow(ctx, node.nodeId, purpose, ref);
   const { grant, peerShare } = sharesFor(ctx, accountId, purpose, ref);
   let refill = false;
@@ -313,7 +326,9 @@ async function openFor(
   }
   if (channels.some((c) => c.status === "opening" && !c.awaitingAccept)) throw conflict("channel_opening", "A channel with TaskFiber is already being opened.");
   if (!(await ctx.payments.isConnected(node.nodeId))) throw new AppError(409, "not_connected", "Your node is not connected to TaskFiber's node yet.");
-  if (node.kind === "browser" && node.address) {
+  // A node with a known address (a browser node, or an fnn node registered with its funding lock) must hold its share
+  // first, or its accept would fail (spike S1). Without an address there is nothing to check: fnn says so when it accepts.
+  if (node.address) {
     const balance = await ctx.chain.balanceOf(node.address);
     if (balance < peerShare + CHANGE_CELL_AND_FEE) {
       throw new AppError(

@@ -110,7 +110,7 @@ see docs/DEPLOY.md.
 | Real-browser end-to-end runs (system Chrome) | `node scripts/e2e/browser-worker-flow.mjs`, `node scripts/e2e/browser-requester-flow.mjs`, `node scripts/e2e/full-demo.mjs` |
 | A channel from the browser node's own CKB ("Open channel"), then funding over it with no grant | `node scripts/e2e/own-channel-flow.mjs` (sends the node testnet CKB from the local grant wallet with `scripts/e2e/send-ckb.ts`) |
 | The requester API from code, with webhooks (no browser; app started with `WEBHOOKS_ALLOW_PRIVATE=1`) | `node scripts/e2e/api-requester-flow.mjs` |
-| An AI model as the worker: it picks projects, qualifies, labels and is paid (a free local model in [Ollama](https://ollama.com): `ollama pull gemma3:4b`) | Through the site: `node scripts/e2e/ai-worker.mjs --model gemma3:4b`; API only, with the worker fnn node as its wallet: `node scripts/e2e/ai-worker-api.mjs --model gemma3:4b` |
+| An AI model as the worker: it picks projects, qualifies, labels and is paid (a free local model in [Ollama](https://ollama.com): `ollama pull gemma3:4b`) | Through the site: `node scripts/e2e/ai-worker.mjs --model gemma3:4b`; API only, with an API key and its own fnn node as its wallet (grant and channel set up through the API, docs/API.md "Workers and AI agents"): `node scripts/e2e/ai-worker-api.mjs --model gemma3:4b [--key tfk_…] [--dial <TCP address of the platform node>]` |
 
 ## How it is built
 

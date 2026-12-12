@@ -416,6 +416,8 @@ export function submitBatch(ctx: AppContext, accountId: string, batchId: string,
         now,
       );
       payout = { id: transferId, amount: reward };
+      // The worker's node is asked for an invoice (payout.invoice_requested, for a worker's or AI agent's webhook).
+      logEvent(ctx, "info", "payout.created", { projectId: b.project_id, accountId, ref: transferId, data: { amount: reward, batchId } });
       for (const e of entries) if (e.is_gold === 0) applyFinalization(ctx, project, e.item_id);
     } else {
       ledgerWrite(ctx, b.project_id, "release", BigInt(b.reserved), batchId);

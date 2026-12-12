@@ -328,4 +328,7 @@ CREATE TABLE webhook_cursor (
   last_event_id INTEGER NOT NULL
 );
 `,
+  // 2026-12-12: the events a webhook picked (a JSON array), for workers and AI agents (work.available). NULL: the default
+  // set, every event about the account's own projects and payments.
+  `ALTER TABLE webhooks ADD COLUMN events TEXT;`,
 ];

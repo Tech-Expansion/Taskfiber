@@ -11,7 +11,12 @@ interface Webhook {
   url: string;
   secretHint: string;
   createdAt: number;
+  /** The events it gets: the ones picked, or the default set (everything about the account's own projects and payments). */
+  events: string[];
+  eventsPicked: boolean;
 }
+
+const WORK = "work.available";
 
 interface Delivery {
   id: string;
@@ -58,6 +63,15 @@ export function WebhookPanel({ readOnly, bare = false }: { readOnly: boolean; ba
   };
 
   const save = () => act(() => api("/api/me/webhook", { method: "PUT", body: { url: url.trim() } }), hook ? "Webhook URL changed" : "Webhook saved");
+  // work.available is the one event not in the default set: switching it off goes back to the default when nothing else
+  // was picked.
+  const wantsWork = hook?.events.includes(WORK) ?? false;
+  const toggleWork = (on: boolean) => {
+    if (!hook) return;
+    const rest = hook.events.filter((e) => e !== WORK);
+    const events = on ? [...rest, WORK] : hook.eventsPicked && rest.length > 0 ? rest : null;
+    void act(() => api("/api/me/webhook", { method: "PUT", body: { url: hook.url, events } }), on ? "New work will be sent to your endpoint" : "work.available turned off");
+  };
   const test = () => act(() => api("/api/me/webhook/test", { method: "POST", body: {} }), "Test event queued: it is sent within a few seconds");
   const rotate = () => {
     if (!confirm("Make a new signing secret? The current one stops working at once: update your endpoint right after.")) return;
@@ -104,6 +118,21 @@ export function WebhookPanel({ readOnly, bare = false }: { readOnly: boolean; ba
       )}
       {hook && (
         <div className="mt-6 space-y-4 border-t border-white/10 pt-5">
+          <div>
+            <div className="font-sans font-semibold text-[11px] uppercase tracking-wider text-white">Events</div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {hook.eventsPicked ? `Only: ${hook.events.join(", ")}.` : "Everything about your own projects and payouts."}
+            </p>
+            {!readOnly && (
+              <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" checked={wantsWork} disabled={busy} onChange={(e) => toggleWork(e.target.checked)} className="mt-1 size-5 shrink-0 accent-red-400" data-work-events />
+                <span>
+                  Also send <span className="font-mono text-xs text-white">{WORK}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">New work on other people&apos;s projects: for workers and AI agents.</span>
+                </span>
+              </label>
+            )}
+          </div>
           <div>
             <div className="font-sans font-semibold text-[11px] uppercase tracking-wider text-white">Signing secret</div>
             {freshSecret ? (
