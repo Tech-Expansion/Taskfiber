@@ -3,7 +3,10 @@ import { earnings, transfersOf } from "~/server/services/transfers";
 
 export const dynamic = "force-dynamic";
 
-/** The earnings meter and the payment history (payouts and refunds) with payment hashes and preimages. */
+/**
+ * The earnings meter (CKB at the top, every currency in `earnings.byCurrency`) and the payment history (payouts and
+ * refunds, each with its currency) with payment hashes and preimages.
+ */
 export const GET = route(async (req, { app }) => {
   const account = await requireAccount(app, req);
   const transfers = transfersOf(app, { accountId: account.id, limit: 200 }).map((t) => ({
@@ -12,6 +15,7 @@ export const GET = route(async (req, { app }) => {
     projectId: t.projectId,
     batchId: t.batchId,
     amount: t.amount,
+    currency: t.currency,
     status: t.status,
     paymentHash: t.paymentHash,
     preimage: t.preimage,

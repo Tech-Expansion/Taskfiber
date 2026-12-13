@@ -129,7 +129,7 @@ describe("webhook events", () => {
     const funded = recentDeliveries(w.ctx, account.id).find((d) => d.type === "project.funded")!;
     expect(JSON.parse(funded.payload)).toMatchObject({ type: "project.funded", projectId: project.id, data: { amount: "5", paymentHash: "0xabc" } });
     const refund = recentDeliveries(w.ctx, account.id).find((d) => d.type === "refund.invoice_requested")!;
-    expect(JSON.parse(refund.payload).data).toEqual({ transferId: "trf_3", amount: "7" });
+    expect(JSON.parse(refund.payload).data).toEqual({ transferId: "trf_3", amount: "7", currency: "CKB" });
     expect(recentDeliveries(w.ctx, other.requester.id)).toEqual([]);
   });
 

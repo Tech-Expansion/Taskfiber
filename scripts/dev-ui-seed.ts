@@ -47,7 +47,7 @@ async function nodeFor(accountId: string): Promise<string> {
   const nodeId = "02" + (0xa0 + ++nodeCounter).toString(16).padStart(64, "0");
   await registerNode(ctx, accountId, { nodeId, kind: "external" });
   fake.connected.add(nodeId);
-  const { temporaryChannelId } = await fake.openChannel({ peer: nodeId, amount: 500n * 10n ** 8n });
+  const { temporaryChannelId } = await fake.openChannel({ peer: nodeId, amount: 500n * 10n ** 8n, currency: "CKB" });
   fake.readyChannel(temporaryChannelId, 100n * 10n ** 8n);
   return nodeId;
 }

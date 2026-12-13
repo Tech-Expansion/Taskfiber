@@ -15,6 +15,8 @@ export interface ChainPort {
   addressOf(lock: LockScript): Promise<string>;
   /** CKB in plain cells (no type, no data) under the address's lock, shannons: what fnn can fund a channel with. */
   balanceOf(address: string): Promise<bigint>;
+  /** Tokens of the UDT `type` in cells under the address's lock, in base units (an RUSD channel's share). */
+  udtBalanceOf(address: string, type: LockScript): Promise<bigint>;
   /** One transaction paying each address its amount from the grant wallet. */
   sendGrants(outputs: readonly { address: string; amount: bigint }[]): Promise<{ txHash: string }>;
   txState(txHash: string): Promise<TxState>;
@@ -45,6 +47,13 @@ export class CccChain implements ChainPort {
   async balanceOf(address: string): Promise<bigint> {
     const { script } = await ccc.Address.fromString(address, this.client);
     return BigInt(await this.client.getBalanceSingle(script));
+  }
+
+  async udtBalanceOf(address: string, type: LockScript): Promise<bigint> {
+    const { script } = await ccc.Address.fromString(address, this.client);
+    let total = 0n;
+    for await (const cell of this.client.findCellsByLock(script, type, true)) total += ccc.udtBalanceFrom(cell.outputData);
+    return total;
   }
 
   async sendGrants(outputs: readonly { address: string; amount: bigint }[]): Promise<{ txHash: string }> {

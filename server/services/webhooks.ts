@@ -3,7 +3,7 @@ import net from "node:net";
 import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
 import { isPublicAddress, safePost } from "../net/safe-post";
-import { getProject } from "./projects";
+import { currencyOf, getProject } from "./projects";
 import { releaseCounts } from "./results";
 import { badRequest, conflict, logEvent, newId } from "../util";
 
@@ -200,7 +200,12 @@ export function deleteWebhook(ctx: AppContext, accountId: string): void {
   logEvent(ctx, "info", "webhook.deleted", { accountId });
 }
 
+/**
+ * Queues one delivery. An event with an amount or a price about a project also says the project's currency ("CKB" or
+ * "RUSD"): amounts are base units of it, 8 decimals either way.
+ */
 function queue(ctx: AppContext, accountId: string, dedupe: string, type: WebhookEventType, projectId: string | null, data: Record<string, unknown>): void {
+  if (projectId && !("currency" in data) && ("amount" in data || "price" in data)) data = { ...data, currency: currencyOf(ctx, projectId) };
   const id = newId("whd");
   const payload = JSON.stringify({ id, type, createdAt: new Date(ctx.now()).toISOString(), projectId, data });
   run(

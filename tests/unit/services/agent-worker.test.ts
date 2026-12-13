@@ -115,7 +115,9 @@ describe("an fnn node as a worker's wallet", () => {
     w.payments.readyChannel(temporaryChannelId, 100n * CKB);
     await watchChannels(w.ctx);
     const { payout } = passBatch(w, account.id, project.id);
-    expect(invoiceRequests(w.ctx, account.id)).toEqual([{ transferId: payout.id, kind: "payout", amount: payout.amount, description: `TaskFiber payout ${payout.id}` }]);
+    expect(invoiceRequests(w.ctx, account.id)).toEqual([
+      { transferId: payout.id, kind: "payout", amount: payout.amount, currency: "CKB", udtTypeScript: null, description: `TaskFiber payout ${payout.id}` },
+    ]);
   });
 });
 
@@ -132,7 +134,7 @@ describe("webhooks for workers and AI agents", () => {
     collectWebhookEvents(w.ctx);
     const sent = recentDeliveries(w.ctx, account.id).reverse();
     expect(sent.map((d) => d.type)).toEqual(["payout.invoice_requested", "payout.invoice_requested", "payout.paid"]);
-    const want = { transferId: payout.id, amount: payout.amount.toString(), batchId };
+    const want = { transferId: payout.id, amount: payout.amount.toString(), currency: "CKB", batchId };
     expect(JSON.parse(sent[0]!.payload)).toMatchObject({ type: "payout.invoice_requested", projectId: project.id, data: want });
     expect(JSON.parse(sent[2]!.payload).data).toEqual({ ...want, paymentHash: "0xfeed" });
   });

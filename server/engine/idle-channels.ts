@@ -80,7 +80,14 @@ export async function closeIdleWorkerChannels(ctx: AppContext): Promise<number> 
     logEvent(ctx, "info", "channel.idle_closed", {
       accountId: c.accountId,
       ref: c.id,
-      data: { channelId: c.channelId, force, idleDays: Math.floor((ctx.now() - c.lastActiveAt) / DAY_MS), platformBalance: channel.localBalance, nodeBalance: channel.remoteBalance },
+      data: {
+        channelId: c.channelId,
+        currency: channel.currency,
+        force,
+        idleDays: Math.floor((ctx.now() - c.lastActiveAt) / DAY_MS),
+        platformBalance: channel.localBalance,
+        nodeBalance: channel.remoteBalance,
+      },
     });
     closed++;
   }

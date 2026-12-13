@@ -2,7 +2,8 @@ import { z } from "zod";
 import { body, json, requireAccount, route } from "~/server/http";
 import { CATEGORIES, validSettings } from "~/server/domain/details";
 import { TASK_TYPES } from "~/server/domain/categories";
-import { parseCkb } from "~/server/domain/money";
+import { CURRENCIES } from "~/server/domain/assets";
+import { parseAmount } from "~/server/domain/money";
 import { budgetEstimate, createProject, escrow, listProjects, type ItemPayload } from "~/server/services/projects";
 import { sampleItems } from "~/server/services/samples";
 import { badRequest } from "~/server/util";
@@ -27,7 +28,11 @@ export const POST = route(async (req, { app }) => {
       taskType: z.enum(TASK_TYPES),
       labelSet: z.array(z.string().max(40)).max(20).optional(),
       instructions: z.string().max(20_000),
-      priceCkb: z.string().max(30),
+      // What the project is priced, funded and paid out in (server/domain/assets.ts). CKB when absent.
+      currency: z.enum(CURRENCIES as [string, ...string[]]).optional(),
+      // The price per label in the project's currency, as text with up to 8 decimals. `priceCkb` is its older name.
+      price: z.string().max(30).optional(),
+      priceCkb: z.string().max(30).optional(),
       // Either the items, or the name of a server-side sample dataset (its gold answers never reach the browser).
       items: z.array(item).min(1).max(5_000).optional(),
       sample: z.string().max(40).optional(),
@@ -52,12 +57,13 @@ export const POST = route(async (req, { app }) => {
       quality: z.object({ qualificationPass: z.number().optional(), minAccuracy: z.number().optional(), batchMinutes: z.number().optional() }).optional(),
     }),
   );
-  const price = parseCkb(input.priceCkb);
-  if (price === null) throw badRequest("The price per label must be a positive CKB amount (up to 8 decimals).");
+  const currency = input.currency === "RUSD" ? "RUSD" : "CKB";
+  const price = parseAmount(input.price ?? input.priceCkb ?? "");
+  if (price === null) throw badRequest(`The price per label must be a positive ${currency} amount (up to 8 decimals), in "price".`);
   const items = input.sample
     ? sampleItems(input.sample)
     : input.items?.map((i) => ({ payload: i.payload as unknown as ItemPayload, goldAnswer: i.goldAnswer, suggestion: i.suggestion }));
   if (!items) throw badRequest("Add items, or start from a sample dataset.");
-  const project = createProject(app, account.id, { ...input, price, items, settings: validSettings(input.quality ?? {}) });
+  const project = createProject(app, account.id, { ...input, price, currency, items, settings: validSettings(input.quality ?? {}) });
   return json({ project, estimate: budgetEstimate(app, project) });
 });

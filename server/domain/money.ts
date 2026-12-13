@@ -100,3 +100,10 @@ export function formatCkb(shannons: bigint): string {
   const frac = (abs % SHANNONS_PER_CKB).toString().padStart(8, "0").replace(/0+$/, "");
   return `${negative ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
 }
+
+/** "12.5" in a currency with 8 decimals (CKB and RUSD both) → base units; null when it is not a positive amount. */
+export const parseAmount = parseCkb;
+/** Base units of CKB or RUSD → "12.5". */
+export const formatAmount = formatCkb;
+/** "12.5 RUSD", "100 CKB". */
+export const amountText = (units: bigint, currency: string): string => `${formatCkb(units)} ${currency}`;

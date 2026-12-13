@@ -85,7 +85,7 @@ describe("end-to-end flow with the fake Fiber node", () => {
     const paid = getTransfer(w.ctx, result.payout!.id);
     expect(paid.status).toBe("paid");
     expect(paid.preimage).toMatch(/^[0-9a-f]{64}$/);
-    expect(earnings(w.ctx, worker.id)).toEqual({ paid: 20n * CKB, pending: 0n, payouts: 1 });
+    expect(earnings(w.ctx, worker.id)).toEqual({ paid: 20n * CKB, pending: 0n, payouts: 1, byCurrency: { CKB: { paid: 20n * CKB, pending: 0n, payouts: 1 } } });
 
     // Escrow: reward + 12% fee spent, the reservation released.
     const e = escrow(w.ctx, project.id);
@@ -106,7 +106,7 @@ describe("end-to-end flow with the fake Fiber node", () => {
       const nodeId = "03" + "ab".repeat(32);
       await registerNode(w.ctx, requester.id, { nodeId, kind: "external" });
       w.payments.connected.add(nodeId);
-      const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: 1_000n * CKB });
+      const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: 1_000n * CKB, currency: "CKB" });
       w.payments.readyChannel(temporaryChannelId);
       return { nodeId };
     })();
@@ -229,10 +229,10 @@ describe("end-to-end flow with the fake Fiber node", () => {
     await registerNode(w.ctx, account.id, { nodeId, kind: "external" });
     w.payments.connected.add(nodeId);
     await payAll(w, account.id, nodeId);
-    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "ready", attempts: 0, lastError: "waiting for a channel with enough capacity" });
+    expect(getTransfer(w.ctx, payout!.id)).toMatchObject({ status: "ready", attempts: 0, lastError: "waiting for a CKB channel with enough capacity" });
 
     // The channel becomes ready: the next check, within 10 s, pays.
-    const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: 500n * CKB });
+    const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: 500n * CKB, currency: "CKB" });
     w.payments.readyChannel(temporaryChannelId, 100n * CKB);
     w.advance(10_000);
     await sendTransfers(w.ctx);
@@ -445,7 +445,7 @@ describe("node setup with the fake chain and node", () => {
     view = await setupView(w.ctx, account.id, "worker", "worker");
     expect(view.channel.status).toBe("ready");
     expect(view.channel.platformCanSend).toBe(500n * CKB);
-    await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/already has a ready channel/);
+    await expect(requestChannel(w.ctx, account.id, "worker", "worker")).rejects.toThrow(/already has a CKB channel with TaskFiber that is ready/);
     // While the channel is usable, asking again returns the same grant.
     expect((await requestGrant(w.ctx, account.id, "worker", "worker")).id).toBe(g.id);
 

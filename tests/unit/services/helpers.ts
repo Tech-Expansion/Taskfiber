@@ -70,7 +70,7 @@ export async function connectedWorker(w: TestWorld, name: string, channelCkb = 5
   const nodeId = "02" + (++nodeCounter).toString(16).padStart(64, "0");
   await registerNode(w.ctx, account.id, { nodeId, kind: "external" });
   w.payments.connected.add(nodeId);
-  const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: channelCkb * CKB });
+  const { temporaryChannelId } = await w.payments.openChannel({ peer: nodeId, amount: channelCkb * CKB, currency: "CKB" });
   w.payments.readyChannel(temporaryChannelId, 100n * CKB);
   return { account, nodeId };
 }

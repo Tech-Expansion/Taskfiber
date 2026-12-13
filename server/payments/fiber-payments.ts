@@ -3,6 +3,7 @@ import { FiberRpcAdapter } from "../../vendor/ckbolt/hub/src/infrastructure/fibe
 import { FiberRpcClient } from "../../vendor/ckbolt/hub/src/infrastructure/fiber/fiber-rpc.client";
 import type { CkbNetwork } from "../../vendor/ckbolt/hub/src/domain/types";
 import type { FiberPaymentStatus } from "../../vendor/ckbolt/hub/src/application/ports/fiber.port";
+import { currencyOfScript, udtScriptOf, type Currency } from "../domain/assets";
 import type { InvoiceInfo, OutgoingPayment, PaymentsPort, PlatformChannel } from "./port";
 
 /**
@@ -28,10 +29,11 @@ export class FiberPayments implements PaymentsPort {
     return { nodeId: info.nodeId, network: info.network, version: info.version };
   }
 
-  async createInvoice(args: { amount: bigint; description: string; expirySeconds: number }) {
+  async createInvoice(args: { amount: bigint; currency: Currency; description: string; expirySeconds: number }) {
     // A regular sha256 invoice: the node keeps the preimage and settles it on its own when paid.
     const preimage = randomBytes(32).toString("hex");
-    return this.adapter.createInvoice({ ...args, preimage, udtTypeScript: null });
+    const { currency, ...rest } = args;
+    return this.adapter.createInvoice({ ...rest, preimage, udtTypeScript: udtScriptOf(currency) });
   }
 
   async invoiceState(paymentHash: string) {
@@ -46,7 +48,7 @@ export class FiberPayments implements PaymentsPort {
       network: parsed.network,
       payee: parsed.payee,
       expiresAt: parsed.expiresAt,
-      isCkb: parsed.udtTypeScript === null,
+      currency: currencyOfScript(parsed.udtTypeScript),
     };
   }
 
@@ -63,8 +65,8 @@ export class FiberPayments implements PaymentsPort {
     return this.adapter.isConnected(nodeId);
   }
 
-  openChannel(args: { peer: string; amount: bigint }) {
-    return this.adapter.openChannel({ peer: args.peer, fundingAmount: args.amount, udtTypeScript: null, public: false });
+  openChannel(args: { peer: string; amount: bigint; currency: Currency }) {
+    return this.adapter.openChannel({ peer: args.peer, fundingAmount: args.amount, udtTypeScript: udtScriptOf(args.currency), public: false });
   }
 
   abandonChannel(channelId: string) {
@@ -81,7 +83,7 @@ export class FiberPayments implements PaymentsPort {
       channelId: c.channelId,
       peer: c.peer,
       status: c.status,
-      isCkb: c.udtTypeScript === null,
+      currency: currencyOfScript(c.udtTypeScript),
       localBalance: c.localBalance,
       remoteBalance: c.remoteBalance,
       awaitingAccept: c.awaitingAcceptSince !== undefined,

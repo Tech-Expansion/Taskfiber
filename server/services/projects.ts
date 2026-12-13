@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, minGoldItems, readSettings, type QcSettings } from ".
 import { escrowOf, estimateBudget, type BudgetEstimate, type Escrow, type LedgerKind } from "../domain/money";
 import { AppError, badRequest, conflict, forbidden, logEvent, newId, notFound, sha256Hex } from "../util";
 import { readDetails, validDetails, type ProjectDetails } from "../domain/details";
+import { isCurrency, type Currency } from "../domain/assets";
 
 import { TASK_TYPES, type TaskType } from "../domain/categories";
 
@@ -47,7 +48,10 @@ export interface Project {
   taskType: TaskType;
   labelSet: string[];
   instructions: string;
+  /** Price per label, in base units of `currency`. */
   price: bigint;
+  /** What the project is priced, funded, refunded and paid out in (server/domain/assets.ts). */
+  currency: Currency;
   settings: QcSettings;
   details: ProjectDetails;
   status: ProjectStatus;
@@ -63,6 +67,7 @@ interface ProjectRow {
   label_set: string;
   instructions: string;
   price: string;
+  currency: Currency;
   settings: string;
   details: string | null;
   status: ProjectStatus;
@@ -78,6 +83,7 @@ const toProject = (r: ProjectRow): Project => ({
   labelSet: JSON.parse(r.label_set) as string[],
   instructions: r.instructions,
   price: BigInt(r.price),
+  currency: r.currency ?? "CKB",
   settings: readSettings(r.settings),
   details: readDetails(r.details),
   status: r.status,
@@ -130,6 +136,8 @@ export interface CreateProjectInput {
   labelSet?: string[];
   instructions: string;
   price: bigint;
+  /** CKB when absent. */
+  currency?: Currency;
   items: ItemInput[];
   settings?: Partial<QcSettings>;
   /** What workers are told beyond title and instructions, and the requester's limits (domain/details.ts). */
@@ -157,7 +165,9 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
   const title = input.title.trim().slice(0, 120);
   if (!title) throw badRequest("Give the project a title.");
   if (!TASK_TYPES.includes(input.taskType)) throw badRequest("Unknown task type.");
-  if (input.price <= 0n) throw badRequest("The price per label must be more than 0 CKB.");
+  const currency = input.currency ?? "CKB";
+  if (!isCurrency(currency)) throw badRequest("The currency must be CKB or RUSD.");
+  if (input.price <= 0n) throw badRequest(`The price per label must be more than 0 ${currency}.`);
   const labelSet =
     input.taskType === "pairwise"
       ? [...PAIRWISE_LABELS]
@@ -202,6 +212,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
     labelSet,
     instructions: input.instructions.trim().slice(0, TEXT_MAX),
     price: input.price,
+    currency,
     settings,
     details: validDetails(input.details ?? {}, now),
     status: "funding",
@@ -211,7 +222,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
   tx(ctx.db, () => {
     run(
       ctx.db,
-      "INSERT INTO projects (id, requester_id, title, task_type, label_set, instructions, price, settings, details, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO projects (id, requester_id, title, task_type, label_set, instructions, price, currency, settings, details, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       project.id,
       requesterId,
       title,
@@ -219,6 +230,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
       JSON.stringify(labelSet),
       project.instructions,
       project.price.toString(),
+      currency,
       JSON.stringify(settings),
       JSON.stringify(project.details),
       project.status,
@@ -233,7 +245,7 @@ export function createProject(ctx: AppContext, requesterId: string, input: Creat
       insert.run(item.id, project.id, seq, JSON.stringify(item.payload), isGold ? 1 : 0, item.gold, isGold ? null : "first", isGold ? 0 : 1, item.suggestion);
     });
   });
-  logEvent(ctx, "info", "project.created", { projectId: project.id, accountId: requesterId, data: { items: items.length, gold: goldCount, assisted } });
+  logEvent(ctx, "info", "project.created", { projectId: project.id, accountId: requesterId, data: { items: items.length, gold: goldCount, assisted, currency } });
   return project;
 }
 
@@ -269,7 +281,9 @@ export const FUNDING_INVOICE_SECONDS = 3_600;
 export interface FundingInvoice {
   id: string;
   invoice: string;
+  /** In the project's currency. */
   amount: bigint;
+  currency: Currency;
   expiresAt: number;
   status: "open" | "paid" | "expired";
 }
@@ -282,7 +296,7 @@ export async function startFunding(ctx: AppContext, requesterId: string, project
   const project = requireOwner(ctx, projectId, requesterId);
   if (project.status === "closing" || project.status === "closed") throw conflict("project_closed", "This project is closed.");
   const want = amount ?? budgetEstimate(ctx, project).total;
-  if (want <= 0n) throw badRequest("The amount must be more than 0 CKB.");
+  if (want <= 0n) throw badRequest(`The amount must be more than 0 ${project.currency}.`);
   const existing = one<{ id: string; invoice: string; amount: string; expires_at: number }>(
     ctx.db,
     "SELECT * FROM fundings WHERE project_id = ? AND status = 'open' AND amount = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
@@ -290,14 +304,15 @@ export async function startFunding(ctx: AppContext, requesterId: string, project
     want.toString(),
     ctx.now() + 5 * 60_000,
   );
-  if (existing) return { id: existing.id, invoice: existing.invoice, amount: BigInt(existing.amount), expiresAt: existing.expires_at, status: "open" };
+  if (existing) return { id: existing.id, invoice: existing.invoice, amount: BigInt(existing.amount), currency: project.currency, expiresAt: existing.expires_at, status: "open" };
 
   const { invoice, paymentHash } = await ctx.payments.createInvoice({
     amount: want,
+    currency: project.currency,
     description: `TaskFiber budget: ${project.title}`.slice(0, 120),
     expirySeconds: FUNDING_INVOICE_SECONDS,
   });
-  const f: FundingInvoice = { id: newId("fnd"), invoice, amount: want, expiresAt: ctx.now() + FUNDING_INVOICE_SECONDS * 1000, status: "open" };
+  const f: FundingInvoice = { id: newId("fnd"), invoice, amount: want, currency: project.currency, expiresAt: ctx.now() + FUNDING_INVOICE_SECONDS * 1000, status: "open" };
   run(
     ctx.db,
     "INSERT INTO fundings (id, project_id, amount, invoice, payment_hash, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
@@ -309,16 +324,22 @@ export async function startFunding(ctx: AppContext, requesterId: string, project
     f.expiresAt,
     ctx.now(),
   );
-  logEvent(ctx, "info", "funding.invoice", { projectId, accountId: requesterId, ref: f.id, data: { amount: want, paymentHash } });
+  logEvent(ctx, "info", "funding.invoice", { projectId, accountId: requesterId, ref: f.id, data: { amount: want, currency: project.currency, paymentHash } });
   return f;
 }
 
 export function fundingsOf(ctx: AppContext, projectId: string): FundingInvoice[] {
+  const { currency } = getProject(ctx, projectId);
   return all<{ id: string; invoice: string; amount: string; expires_at: number; status: FundingInvoice["status"] }>(
     ctx.db,
     "SELECT * FROM fundings WHERE project_id = ? ORDER BY created_at DESC",
     projectId,
-  ).map((r) => ({ id: r.id, invoice: r.invoice, amount: BigInt(r.amount), expiresAt: r.expires_at, status: r.status }));
+  ).map((r) => ({ id: r.id, invoice: r.invoice, amount: BigInt(r.amount), currency, expiresAt: r.expires_at, status: r.status }));
+}
+
+/** A project's currency, by id (CKB for an unknown id, which the caller's own checks refuse). */
+export function currencyOf(ctx: AppContext, projectId: string): Currency {
+  return one<{ currency: Currency }>(ctx.db, "SELECT currency FROM projects WHERE id = ?", projectId)?.currency ?? "CKB";
 }
 
 /* ------------------------------------------------------------------------------------------------ Close */

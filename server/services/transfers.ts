@@ -1,6 +1,7 @@
 import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
 import { AppError, badRequest, conflict, forbidden, logEvent, notFound, sha256Hex } from "../util";
+import { udtScriptOf, type Currency, type UdtScript } from "../domain/assets";
 import { nodeOf } from "./accounts";
 import { ledgerWrite } from "./projects";
 
@@ -18,7 +19,9 @@ export interface Transfer {
   projectId: string;
   accountId: string;
   batchId: string | null;
+  /** In `currency`, the project's. */
   amount: bigint;
+  currency: Currency;
   fee: bigint;
   status: TransferStatus;
   invoice: string | null;
@@ -40,6 +43,8 @@ interface TransferRow {
   account_id: string;
   batch_id: string | null;
   amount: string;
+  /** From the project (the queries join it). */
+  currency?: Currency;
   fee: string;
   status: TransferStatus;
   invoice: string | null;
@@ -61,6 +66,7 @@ export const toTransfer = (r: TransferRow): Transfer => ({
   accountId: r.account_id,
   batchId: r.batch_id,
   amount: BigInt(r.amount),
+  currency: r.currency ?? "CKB",
   fee: BigInt(r.fee),
   status: r.status,
   invoice: r.invoice,
@@ -76,35 +82,43 @@ export const toTransfer = (r: TransferRow): Transfer => ({
 });
 
 export function getTransfer(ctx: AppContext, id: string): Transfer {
-  const row = one<TransferRow>(ctx.db, "SELECT * FROM transfers WHERE id = ?", id);
+  const row = one<TransferRow>(ctx.db, `${TRANSFER_SELECT} WHERE t.id = ?`, id);
   if (!row) throw notFound("Payment");
   return toTransfer(row);
 }
+
+/** Transfers with their project's currency. */
+export const TRANSFER_SELECT = "SELECT t.*, p.currency FROM transfers t JOIN projects p ON p.id = t.project_id";
 
 export function transfersOf(ctx: AppContext, filter: { accountId?: string; projectId?: string; status?: TransferStatus[]; limit?: number }): Transfer[] {
   const where: string[] = [];
   const params: unknown[] = [];
   if (filter.accountId) {
-    where.push("account_id = ?");
+    where.push("t.account_id = ?");
     params.push(filter.accountId);
   }
   if (filter.projectId) {
-    where.push("project_id = ?");
+    where.push("t.project_id = ?");
     params.push(filter.projectId);
   }
   if (filter.status?.length) {
-    where.push(`status IN (${filter.status.map(() => "?").join(",")})`);
+    where.push(`t.status IN (${filter.status.map(() => "?").join(",")})`);
     params.push(...filter.status);
   }
-  const sql = `SELECT * FROM transfers ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at DESC LIMIT ?`;
+  const sql = `${TRANSFER_SELECT} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY t.created_at DESC LIMIT ?`;
   return all<TransferRow>(ctx.db, sql, ...params, filter.limit ?? 500).map(toTransfer);
 }
 
-/** What the payee's node must make invoices for now: amount and the text to put in the invoice. */
+/**
+ * What the payee's node must make invoices for now: the amount, its currency (an RUSD invoice names RUSD's type script,
+ * fnn new_invoice `udt_type_script`; null for CKB) and the text to put in the invoice.
+ */
 export interface InvoiceRequest {
   transferId: string;
   kind: "payout" | "refund";
   amount: bigint;
+  currency: Currency;
+  udtTypeScript: UdtScript | null;
   description: string;
 }
 
@@ -113,6 +127,8 @@ export function invoiceRequests(ctx: AppContext, accountId: string): InvoiceRequ
     transferId: t.id,
     kind: t.kind,
     amount: t.amount,
+    currency: t.currency,
+    udtTypeScript: udtScriptOf(t.currency),
     description: t.kind === "payout" ? `TaskFiber payout ${t.id}` : `TaskFiber refund ${t.id}`,
   }));
 }
@@ -121,8 +137,8 @@ export function invoiceRequests(ctx: AppContext, accountId: string): InvoiceRequ
 export const MIN_INVOICE_VALIDITY_MS = 5 * 60_000;
 
 /**
- * Attaches the payee's invoice to a transfer after checking it with the platform node (parse_invoice): CKB, testnet,
- * exactly the amount, payee = the account's registered node when the invoice names one, valid long enough.
+ * Attaches the payee's invoice to a transfer after checking it with the platform node (parse_invoice): the project's
+ * currency (CKB, or RUSD's type script), testnet, exactly the amount, payee = the account's registered node when the invoice names one, valid long enough.
  *
  * With an API key (`viaApiKey`) the invoice must name its payee (fnn invoices do by default): a leaked key must not be
  * able to send a refund or payout to an invoice from another node.
@@ -143,9 +159,11 @@ export async function attachInvoice(ctx: AppContext, accountId: string, transfer
   } catch (error) {
     throw badRequest(`This is not a valid Fiber invoice: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (!info.isCkb) throw badRequest("The invoice must be in CKB.");
+  if (info.currency !== t.currency) {
+    throw badRequest(t.currency === "CKB" ? "The invoice must be in CKB (no UDT type script)." : `The invoice must be in ${t.currency}: give it ${t.currency}'s type script (udt_type_script).`);
+  }
   if (info.network !== "testnet") throw badRequest("The invoice must be for CKB testnet.");
-  if (info.amount !== t.amount) throw badRequest(`The invoice must be for exactly ${t.amount} shannons.`);
+  if (info.amount !== t.amount) throw badRequest(`The invoice must be for exactly ${t.amount} base units of ${t.currency} (${t.currency === "CKB" ? "shannons" : "10^-8 RUSD"}).`);
   if (opts.viaApiKey && !info.payee) throw badRequest("With an API key, the invoice must name its payee (your registered node). fnn invoices do by default.");
   if (info.payee && info.payee !== node.nodeId) throw badRequest("The invoice was made by a different node than the one you registered.");
   if (info.expiresAt !== null && info.expiresAt < ctx.now() + MIN_INVOICE_VALIDITY_MS) throw badRequest("The invoice expires too soon. Make a new one.");
@@ -164,7 +182,7 @@ export async function attachInvoice(ctx: AppContext, accountId: string, transfer
     );
   });
   if (changed === 0) return getTransfer(ctx, transferId);
-  logEvent(ctx, "info", `${t.kind}.invoice`, { projectId: t.projectId, accountId, ref: transferId, data: { paymentHash: info.paymentHash, amount: t.amount } });
+  logEvent(ctx, "info", `${t.kind}.invoice`, { projectId: t.projectId, accountId, ref: transferId, data: { paymentHash: info.paymentHash, amount: t.amount, currency: t.currency } });
   return getTransfer(ctx, transferId);
 }
 
@@ -196,17 +214,32 @@ export function markPaid(ctx: AppContext, t: Transfer, preimage: string, routing
       ledgerWrite(ctx, t.projectId, "refund", -t.amount, t.id);
     }
   });
-  logEvent(ctx, "info", `${t.kind}.paid`, { projectId: t.projectId, accountId: t.accountId, ref: t.id, data: { amount: t.amount, paymentHash: t.paymentHash, routingFee } });
+  logEvent(ctx, "info", `${t.kind}.paid`, { projectId: t.projectId, accountId: t.accountId, ref: t.id, data: { amount: t.amount, currency: t.currency, paymentHash: t.paymentHash, routingFee } });
 }
 
-/** Totals for a worker's earnings meter. */
-export function earnings(ctx: AppContext, accountId: string): { paid: bigint; pending: bigint; payouts: number } {
-  const rows = all<{ status: TransferStatus; amount: string }>(ctx.db, "SELECT status, amount FROM transfers WHERE account_id = ? AND kind = 'payout'", accountId);
-  let paid = 0n;
-  let pending = 0n;
+export interface EarningsTotals {
+  paid: bigint;
+  pending: bigint;
+  payouts: number;
+}
+
+/**
+ * Totals for a worker's earnings meter: CKB at the top level (as before RUSD existed), and per currency in `byCurrency`
+ * (a currency the worker never earned in is left out).
+ */
+export function earnings(ctx: AppContext, accountId: string): EarningsTotals & { byCurrency: Partial<Record<Currency, EarningsTotals>> } {
+  const rows = all<{ status: TransferStatus; amount: string; currency: Currency }>(
+    ctx.db,
+    "SELECT t.status, t.amount, p.currency FROM transfers t JOIN projects p ON p.id = t.project_id WHERE t.account_id = ? AND t.kind = 'payout'",
+    accountId,
+  );
+  const byCurrency: Partial<Record<Currency, EarningsTotals>> = {};
   for (const r of rows) {
-    if (r.status === "paid") paid += BigInt(r.amount);
-    else if (r.status !== "failed") pending += BigInt(r.amount);
+    const e = (byCurrency[r.currency] ??= { paid: 0n, pending: 0n, payouts: 0 });
+    if (r.status === "paid") {
+      e.paid += BigInt(r.amount);
+      e.payouts++;
+    } else if (r.status !== "failed") e.pending += BigInt(r.amount);
   }
-  return { paid, pending, payouts: rows.filter((r) => r.status === "paid").length };
+  return { ...(byCurrency.CKB ?? { paid: 0n, pending: 0n, payouts: 0 }), byCurrency };
 }

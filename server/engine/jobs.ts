@@ -1,10 +1,11 @@
 import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
+import { aCurrency } from "../domain/assets";
 import { SHANNONS_PER_CKB } from "../domain/money";
 import { nodeOf } from "../services/accounts";
 import { ACCEPT_TIMEOUT_MS, liquidity, openChannelRequests } from "../services/nodes";
 import { closeExpired, escrow, getProject, ledgerWrite } from "../services/projects";
-import { markPaid, toTransfer, transfersOf, type Transfer } from "../services/transfers";
+import { markPaid, toTransfer, TRANSFER_SELECT, transfersOf, type Transfer } from "../services/transfers";
 import { webhookJob } from "../services/webhooks";
 import { applyFinalization, expireBatch, settleWaitingItems } from "../services/work";
 import { idleChannelJob } from "./idle-channels";
@@ -119,7 +120,7 @@ export async function watchChannels(ctx: AppContext): Promise<void> {
     // While this request's own channel still waits for the node's accept, a ready channel of the node belongs to
     // another request: linking it here would mark that one aborted (found by the independent review, 2026-12-07).
     const unaccepted = channels.find((c) => c.channelId === req.temporaryChannelId && c.awaitingAccept);
-    const ready = unaccepted ? undefined : channels.find((c) => c.status === "ready" && c.isCkb && !linked.has(c.channelId));
+    const ready = unaccepted ? undefined : channels.find((c) => c.status === "ready" && c.currency === req.currency && !linked.has(c.channelId));
     const age = ctx.now() - req.createdAt;
     if (ready) {
       linked.add(ready.channelId);
@@ -127,7 +128,7 @@ export async function watchChannels(ctx: AppContext): Promise<void> {
       logEvent(ctx, "info", "channel.ready", { accountId: req.accountId, ref: req.id, data: { channelId: ready.channelId, localBalance: ready.localBalance } });
       continue;
     }
-    const opening = channels.some((c) => c.status === "opening" && !c.awaitingAccept);
+    const opening = channels.some((c) => c.status === "opening" && !c.awaitingAccept && c.currency === req.currency);
     if (!unaccepted && !opening && age > ABORTED_CHANNEL_GRACE_MS) {
       run(ctx.db, "UPDATE channel_opens SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", "the platform's node aborted the channel", ctx.now(), req.id);
       logEvent(ctx, "warn", "channel.aborted", { accountId: req.accountId, ref: req.id });
@@ -153,7 +154,7 @@ const INFLIGHT_RECHECK_MS = 1_000;
 /** An invoice this close to expiry is dropped and the payee's node asked for a new one. */
 const INVOICE_MARGIN_MS = 2 * 60_000;
 
-/** Routing fee limit: 1% of the amount, at least 0.001 CKB. Direct channels cost nothing (spikes S1, S5). */
+/** Routing fee limit: 1% of the amount, at least 0.001 (CKB or RUSD). Direct channels cost nothing (spikes S1, S5). */
 export const maxRoutingFee = (amount: bigint): bigint => {
   const pct = amount / 100n;
   return pct > 100_000n ? pct : 100_000n;
@@ -195,7 +196,7 @@ const TRANSFERS_LOCK = Symbol.for("taskfiber.transfers");
 async function sendDueTransfers(ctx: AppContext): Promise<void> {
   const due = all<Parameters<typeof toTransfer>[0]>(
     ctx.db,
-    "SELECT * FROM transfers WHERE status IN ('ready', 'sending') AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at LIMIT 20",
+    `${TRANSFER_SELECT} WHERE t.status IN ('ready', 'sending') AND (t.next_attempt_at IS NULL OR t.next_attempt_at <= ?) ORDER BY t.created_at LIMIT 20`,
     ctx.now(),
   ).map(toTransfer);
   for (const t of due) {
@@ -225,9 +226,9 @@ async function startPayment(ctx: AppContext, t: Transfer): Promise<void> {
     setTransfer(ctx, t.id, { last_error: "the payee's node is offline", next_attempt_at: ctx.now() + OFFLINE_RECHECK_MS });
     return;
   }
-  const { platformCanSend } = liquidity(await ctx.payments.channels(node.nodeId));
+  const { platformCanSend } = liquidity(await ctx.payments.channels(node.nodeId), t.currency);
   if (platformCanSend < t.amount) {
-    setTransfer(ctx, t.id, { last_error: "waiting for a channel with enough capacity", next_attempt_at: ctx.now() + OFFLINE_RECHECK_MS });
+    setTransfer(ctx, t.id, { last_error: `waiting for ${aCurrency(t.currency)} channel with enough capacity`, next_attempt_at: ctx.now() + OFFLINE_RECHECK_MS });
     return;
   }
   setTransfer(ctx, t.id, { attempts: t.attempts + 1 });

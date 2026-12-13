@@ -41,7 +41,7 @@ describe("a channel from the node's own CKB", () => {
     const row = one<{ platform_amount: string; peer_amount: string }>(w.ctx.db, "SELECT platform_amount, peer_amount FROM channel_opens WHERE ref = ?", ref)!;
     expect(row).toEqual({ platform_amount: String(150n * CKB), peer_amount: String(300n * CKB) });
     // Asked again while the node accepts: the same channel and share, even if another amount is sent.
-    expect(await requestChannel(w.ctx, account.id, "requester", ref, { shareCkb: 500 })).toEqual({ temporaryChannelId, peerShare: 300n * CKB });
+    expect(await requestChannel(w.ctx, account.id, "requester", ref, { shareCkb: 500 })).toEqual({ temporaryChannelId, peerShare: 300n * CKB, currency: "CKB", autoAccept: false });
 
     w.payments.readyChannel(temporaryChannelId, 200n * CKB);
     await watchChannels(w.ctx);

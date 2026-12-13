@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { Currency } from "../domain/assets";
 import type { IncomingState, InvoiceInfo, OutgoingPayment, PaymentsPort, PlatformChannel } from "./port";
 
 /**
@@ -10,11 +11,16 @@ export class FakePayments implements PaymentsPort {
   readonly nodeId = "02" + "f".repeat(64);
   readonly connected = new Set<string>();
   /** Invoices of the platform node, by payment hash. */
-  readonly platformInvoices = new Map<string, { amount: bigint; state: IncomingState; expiresAt: number }>();
+  readonly platformInvoices = new Map<string, { amount: bigint; currency: Currency; state: IncomingState; expiresAt: number }>();
   /** Invoices of other nodes (payees), by invoice string. */
-  private readonly payeeInvoices = new Map<string, { hash: string; preimage: string; amount: bigint; payee: string; expiresAt: number; namesPayee: boolean }>();
+  private readonly payeeInvoices = new Map<
+    string,
+    { hash: string; preimage: string; amount: bigint; payee: string; expiresAt: number; namesPayee: boolean; currency: Currency | null }
+  >();
   readonly payments = new Map<string, OutgoingPayment>();
   readonly channelList: PlatformChannel[] = [];
+  /** open_channel fails with this error while set (a platform node out of RUSD, say). */
+  openChannelError: string | null = null;
   /** The next N payments fail with this error (a test's way to make a payment fail mid-batch). */
   failNext = 0;
   failError = "fake: payment failed";
@@ -25,10 +31,10 @@ export class FakePayments implements PaymentsPort {
     return { nodeId: this.nodeId, network: "testnet", version: "fake" };
   }
 
-  async createInvoice(args: { amount: bigint; description: string; expirySeconds: number }) {
+  async createInvoice(args: { amount: bigint; currency: Currency; description: string; expirySeconds: number }) {
     const preimage = randomBytes(32).toString("hex");
     const paymentHash = sha256Hex(preimage);
-    this.platformInvoices.set(paymentHash, { amount: args.amount, state: "Open", expiresAt: this.now() + args.expirySeconds * 1000 });
+    this.platformInvoices.set(paymentHash, { amount: args.amount, currency: args.currency, state: "Open", expiresAt: this.now() + args.expirySeconds * 1000 });
     return { invoice: `fibt-fake-platform-${paymentHash}`, paymentHash };
   }
 
@@ -46,19 +52,29 @@ export class FakePayments implements PaymentsPort {
     inv.state = "Paid";
   }
 
-  /** Test helper: an invoice made by `payee`'s node (`namesPayee: false`: one without the payee attribute). */
-  payeeInvoice(payee: string, amount: bigint, expiresInMs = 3_600_000, namesPayee = true): string {
+  /**
+   * Test helper: an invoice made by `payee`'s node (`namesPayee: false`: one without the payee attribute), in `currency`
+   * (null: a token TaskFiber does not take).
+   */
+  payeeInvoice(payee: string, amount: bigint, expiresInMs = 3_600_000, namesPayee = true, currency: Currency | null = "CKB"): string {
     const preimage = randomBytes(32).toString("hex");
     const hash = sha256Hex(preimage);
     const invoice = `fibt-fake-${hash}`;
-    this.payeeInvoices.set(invoice, { hash, preimage, amount, payee, expiresAt: this.now() + expiresInMs, namesPayee });
+    this.payeeInvoices.set(invoice, { hash, preimage, amount, payee, expiresAt: this.now() + expiresInMs, namesPayee, currency });
     return invoice;
   }
 
   async parseInvoice(invoice: string): Promise<InvoiceInfo> {
     const inv = this.payeeInvoices.get(invoice);
     if (!inv) throw new Error("This is not a valid Fiber invoice.");
-    return { paymentHash: inv.hash, amount: inv.amount, network: "testnet", payee: inv.namesPayee ? inv.payee : null, expiresAt: inv.expiresAt, isCkb: true };
+    return {
+      paymentHash: inv.hash,
+      amount: inv.amount,
+      network: "testnet",
+      payee: inv.namesPayee ? inv.payee : null,
+      expiresAt: inv.expiresAt,
+      currency: inv.currency,
+    };
   }
 
   async pay(args: { invoice: string; maxFee: bigint; tlcExpiryLimitMs: number }): Promise<OutgoingPayment> {
@@ -87,14 +103,15 @@ export class FakePayments implements PaymentsPort {
     return this.connected.has(nodeId);
   }
 
-  async openChannel(args: { peer: string; amount: bigint }) {
+  async openChannel(args: { peer: string; amount: bigint; currency: Currency }) {
     if (!this.connected.has(args.peer)) throw new Error("fake: peer not connected");
+    if (this.openChannelError) throw new Error(this.openChannelError);
     const temporaryChannelId = "0x" + randomBytes(32).toString("hex");
     this.channelList.push({
       channelId: temporaryChannelId,
       peer: args.peer,
       status: "opening",
-      isCkb: true,
+      currency: args.currency,
       localBalance: args.amount,
       remoteBalance: 0n,
       awaitingAccept: true,
@@ -109,6 +126,16 @@ export class FakePayments implements PaymentsPort {
     ch.status = "ready";
     ch.awaitingAccept = false;
     ch.remoteBalance = peerAmount;
+  }
+
+  /**
+   * Test helper: a channel the peer opened to the platform with `peerAmount` (a requester's RUSD channel: the platform's
+   * node accepts it by itself and puts none of the token in). Ready at once unless `opening`.
+   */
+  inboundChannel(peer: string, currency: Currency, peerAmount: bigint, opening = false): string {
+    const channelId = "0x" + randomBytes(32).toString("hex");
+    this.channelList.push({ channelId, peer, status: opening ? "opening" : "ready", currency, localBalance: 0n, remoteBalance: peerAmount, awaitingAccept: false });
+    return channelId;
   }
 
   async abandonChannel(channelId: string) {

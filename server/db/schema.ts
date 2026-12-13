@@ -336,4 +336,10 @@ CREATE TABLE webhook_cursor (
 ALTER TABLE channel_opens ADD COLUMN closed_at INTEGER;
 ALTER TABLE channel_opens ADD COLUMN close_reason TEXT;
 `,
+  // 2026-12-13: the currency a project is priced and paid in, CKB or RUSD (server/domain/assets.ts), and the currency of
+  // each channel the platform opens (a worker gets one per currency).
+  `
+ALTER TABLE projects ADD COLUMN currency TEXT NOT NULL DEFAULT 'CKB' CHECK (currency IN ('CKB', 'RUSD'));
+ALTER TABLE channel_opens ADD COLUMN currency TEXT NOT NULL DEFAULT 'CKB' CHECK (currency IN ('CKB', 'RUSD'));
+`,
 ];

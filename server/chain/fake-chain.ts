@@ -4,6 +4,8 @@ import type { ChainPort, LockScript, TxState } from "./chain";
 /** An in-memory CKB for unit tests and UI work without a chain. Addresses are "ckt-fake-<args>"; nothing is real. */
 export class FakeChain implements ChainPort {
   readonly balances = new Map<string, bigint>();
+  /** RUSD (any UDT the test asks about) by address. */
+  readonly udtBalances = new Map<string, bigint>();
   readonly txs = new Map<string, TxState>();
   readonly sent: { address: string; amount: bigint }[][] = [];
   walletBalance = 1_000_000n * 100_000_000n;
@@ -16,6 +18,10 @@ export class FakeChain implements ChainPort {
 
   async balanceOf(address: string) {
     return this.balances.get(address) ?? 0n;
+  }
+
+  async udtBalanceOf(address: string) {
+    return this.udtBalances.get(address) ?? 0n;
   }
 
   async sendGrants(outputs: readonly { address: string; amount: bigint }[]) {
