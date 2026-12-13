@@ -127,10 +127,13 @@ try {
   await shot("e2e-1-qualified");
 
   // The payout channel panel folds to one line, "Open", once the channel is ready (components/work/worker-side.tsx).
-  await page.locator("[data-payout-channel=open]").first().waitFor({ timeout: 8 * 60_000 });
+  // It lives in the header's node menu (since 2026-12-10): open the menu to see it, then close it again.
+  if ((await page.locator("[data-node-menu]").getAttribute("aria-expanded")) !== "true") await page.locator("[data-node-menu]").click();
+  await page.locator(`[data-payout-channel=open][data-payout-currency=${project.currency ?? "CKB"}]`).first().waitFor({ timeout: 8 * 60_000 });
   step("payout channel ready (grant confirmed, channel opened by the platform, accepted by the browser node)");
   await shot("e2e-2-channel-ready");
 
+  if ((await page.locator("[data-node-menu]").getAttribute("aria-expanded")) === "true") await page.locator("[data-node-menu]").click();
   await page.getByRole("button", { name: /get a batch|continue your batch/i }).click();
   await page.locator("[data-item-id]").waitFor();
   step("batch issued");
