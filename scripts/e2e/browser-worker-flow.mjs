@@ -21,6 +21,8 @@ import { openBrowser } from "./browsers.mjs";
 const base = process.argv.find((a) => a.startsWith("http")) ?? "http://localhost:3200";
 const headed = process.argv.includes("--headed");
 const pi = process.argv.indexOf("--project");
+/** With --project the flow starts on the project's own page, so an unlisted project (only its link opens it) works too. */
+const projectId = pi > 0 ? process.argv[pi + 1] : null;
 const ci = process.argv.indexOf("--cashout");
 const cashoutTo = ci > 0 ? process.argv[ci + 1] : null;
 const shots = process.env.SHOTS_DIR ?? ".";
@@ -96,7 +98,7 @@ async function answerAll(labels) {
 }
 
 try {
-  await page.goto(`${base}/work`);
+  await page.goto(`${base}${projectId ? `/work/${projectId}` : "/work"}`);
   await page.getByPlaceholder("Display name").fill(`E2E worker ${Date.now() % 10000}`);
   await page.getByRole("button", { name: /continue/i }).click();
   // The node card is behind the header's node button (since 2026-12-10), except next to a project waiting for funding.
@@ -107,13 +109,16 @@ try {
   await page.getByText("Node online").filter({ visible: true }).first().waitFor({ timeout: 120_000 });
   step("browser node online");
 
-  const projects = await page.evaluate(async () => (await (await fetch("/api/work/projects")).json()).projects);
-  const project = pi > 0 ? projects.find((p) => p.id === process.argv[pi + 1]) : projects.find((p) => p.itemsForYou >= 5);
+  const project = projectId
+    ? await page.evaluate(async (id) => (await (await fetch(`/api/work/projects/${id}`)).json()).project, projectId)
+    : (await page.evaluate(async () => (await (await fetch("/api/work/projects")).json()).projects)).find((p) => p.itemsForYou >= 5);
   if (!project) throw new Error("no active project with items");
-  step(`project ${project.title} (${project.id})`);
-  // Client-side navigation, as a person clicks: a full reload would stop the node until it is unlocked again.
-  await page.locator(`a[href="/work/${project.id}"]`).first().click();
-  await page.waitForURL(`**/work/${project.id}`);
+  step(`project ${project.title} (${project.id}, ${project.currency ?? "CKB"})`);
+  if (!projectId) {
+    // Client-side navigation, as a person clicks: a full reload would stop the node until it is unlocked again.
+    await page.locator(`a[href="/work/${project.id}"]`).first().click();
+    await page.waitForURL(`**/work/${project.id}`);
+  }
   await page.getByRole("button", { name: /start qualification/i }).click();
   await page.locator("[data-item-id]").waitFor();
   await answerAll(project.labelSet);

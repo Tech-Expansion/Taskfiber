@@ -50,10 +50,15 @@ function requesterStats(ctx: AppContext, requesterId: string): WorkerProjectCard
   return { name, fundedProjects, paidToWorkers: paidByCurrency.CKB ?? 0n, paidByCurrency, payouts: rows.reduce((t, r) => t + r.n, 0) };
 }
 
-/** Active projects with the worker's standing on each. Unlisted projects are left out: their link still works. */
+/**
+ * Active projects with the worker's standing on each: the public ones, and the unlisted ones this worker joined through
+ * their link (a qualification test started). Other unlisted projects are left out: their link still works. The joined
+ * ones must be here, or the Work pages would not list them under "Your projects" nor set up a payout channel for them.
+ */
 export function workerProjects(ctx: AppContext, accountId: string): WorkerProjectCard[] {
+  const joined = new Set(all<{ project_id: string }>(ctx.db, "SELECT project_id FROM qualifications WHERE account_id = ?", accountId).map((r) => r.project_id));
   return listProjects(ctx, { status: ["active"] })
-    .filter((p) => p.requesterId !== accountId && p.details.visibility === "public")
+    .filter((p) => p.requesterId !== accountId && (p.details.visibility === "public" || joined.has(p.id)))
     .map((p) => card(ctx, accountId, p));
 }
 

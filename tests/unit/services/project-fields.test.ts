@@ -54,6 +54,16 @@ describe("project details", () => {
     expect(card.details).not.toHaveProperty("internalNote");
   });
 
+  it("list an unlisted project for a worker who joined it through its link, and for nobody else", async () => {
+    const w = world(35);
+    const { project } = await fundedProject(w, { details: { visibility: "unlisted" } });
+    const { account: joined } = await connectedWorker(w, "Dee");
+    const { account: other } = await connectedWorker(w, "Eli");
+    startQualification(w.ctx, joined.id, project.id);
+    expect(workerProjects(w.ctx, joined.id).map((p) => p.id)).toContain(project.id);
+    expect(workerProjects(w.ctx, other.id).map((p) => p.id)).not.toContain(project.id);
+  });
+
   it("make a worker confirm sensitive content before the qualification test", async () => {
     const w = world(32);
     const { project } = await fundedProject(w, { details: { sensitive: true } });
