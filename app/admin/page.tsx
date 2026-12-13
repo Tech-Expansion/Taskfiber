@@ -5,19 +5,20 @@ import { toast } from "sonner";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Input, Panel, Stat, usePoll } from "~/components/app/kit";
 import { api, ApiError, errorText } from "~/lib/api";
 import { ago, ckb, pct, short } from "~/lib/format";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount, CkbAmount } from "~/components/app/ckb-mark";
 
 interface Overview {
-  projects: { id: string; title: string; status: string; taskType: string; requester: string; available: string; funded: string; spent: string; items: number; final: number; needsReview: number }[];
+  projects: { id: string; title: string; status: string; taskType: string; currency?: "CKB" | "RUSD"; requester: string; available: string; funded: string; spent: string; items: number; final: number; needsReview: number }[];
   workers: { accountId: string; name: string; projectId: string; project: string; status: string; accuracy: number | null; tier: string | null; batches: number; flagged: number }[];
-  transfers: { id: string; kind: string; account: string; project: string; amount: string; status: string; attempts: number; lastError: string | null; paymentHash: string | null; createdAt: number; paidAt: number | null }[];
+  transfers: { id: string; kind: string; account: string; project: string; amount: string; currency?: "CKB" | "RUSD"; status: string; attempts: number; lastError: string | null; paymentHash: string | null; createdAt: number; paidAt: number | null }[];
   review: { itemId: string; projectId: string; project: string; seq: number }[];
   grants: { id: string; account: string; amount: string; status: string; txHash: string | null; error: string | null }[];
   events: { id: number; at: number; level: string; kind: string; projectId: string | null; accountId: string | null; ref: string | null; data: string | null }[];
   node: {
     info: { nodeId: string; network: string; version: string } | null;
-    channels: { channelId: string; peer: string; status: string; localBalance: string; remoteBalance: string; awaitingAccept: boolean }[];
+    channels: { channelId: string; peer: string; status: string; currency?: "CKB" | "RUSD" | null; localBalance: string; remoteBalance: string; awaitingAccept: boolean }[];
     liquidity: { platformCanSend: string; nodeCanSend: string };
+    rusdLiquidity?: { platformCanSend: string; nodeCanSend: string };
   };
   grantWallet: { address: string; balance: string } | null;
 }
@@ -84,7 +85,11 @@ function Overview({ data }: { data: Overview }) {
           {data.node.info && <CopyValue className="mt-3" value={data.node.info.nodeId} display={short(data.node.info.nodeId, 8, 6)} />}
         </Panel>
         <Panel label="Can pay out now">
-          <Stat label="Across ready channels" value={<CkbAmount value={ckb(data.node.liquidity.platformCanSend, 0)} />} sub="Reserve excluded" />
+          <Stat
+            label="Across ready channels"
+            value={<CkbAmount value={ckb(data.node.liquidity.platformCanSend, 0)} />}
+            sub={data.node.rusdLiquidity ? <Amount value={ckb(data.node.rusdLiquidity.platformCanSend, 2)} currency="RUSD" /> : "Reserve excluded"}
+          />
         </Panel>
         <Panel label="Grant wallet">
           <Stat label="Testnet balance" value={data.grantWallet ? <CkbAmount value={ckb(data.grantWallet.balance, 0)} /> : "—"} sub={data.grantWallet ? short(data.grantWallet.address, 10, 6) : "not configured"} />
@@ -105,7 +110,9 @@ function Overview({ data }: { data: Overview }) {
               <td>{p.items}</td>
               <td>{p.final}</td>
               <td>{p.needsReview}</td>
-              <td className="tabular">{ckb(p.funded, 2)}</td>
+              <td className="tabular">
+                {ckb(p.funded, 2)} {p.currency === "RUSD" ? "RUSD" : ""}
+              </td>
               <td className="tabular">{ckb(p.spent, 2)}</td>
               <td className="tabular">{ckb(p.available, 2)}</td>
             </tr>
@@ -140,7 +147,9 @@ function Overview({ data }: { data: Overview }) {
               <tr key={t.id}>
                 <td>{t.kind}</td>
                 <td>{t.account}</td>
-                <td className="tabular">{ckb(t.amount, 4)}</td>
+                <td className="tabular">
+                  {ckb(t.amount, 4)} {t.currency === "RUSD" ? "RUSD" : ""}
+                </td>
                 <td>
                   <span className="inline-flex items-center gap-2">
                     <Dot tone={t.status === "paid" ? "ok" : t.lastError ? "warn" : "busy"} />
@@ -161,7 +170,10 @@ function Overview({ data }: { data: Overview }) {
             {data.node.channels.map((c) => (
               <tr key={c.channelId}>
                 <td>{short(c.peer, 8, 6)}</td>
-                <td>{c.awaitingAccept ? "awaiting accept" : c.status}</td>
+                <td>
+                  {c.awaitingAccept ? "awaiting accept" : c.status}
+                  {c.currency === "RUSD" ? " · RUSD" : ""}
+                </td>
                 <td className="tabular">{ckb(c.localBalance, 2)}</td>
                 <td className="tabular">{ckb(c.remoteBalance, 2)}</td>
               </tr>

@@ -11,12 +11,13 @@ import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
 import { CHANNEL_STATE } from "@/lib/wallets/fiber-browser/constants";
 import type { NodeChannel } from "@/lib/wallets/fiber-browser/node-port";
 import { Btn, CopyValue, Dot, Eyebrow, Field, Help, Input, Notice, Spinner, usePoll } from "~/components/app/kit";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount, CkbAmount } from "~/components/app/ckb-mark";
 import { useFiberNode } from "~/components/node/node-provider";
 import { LiquidityBar } from "~/components/node/liquidity-bar";
 import { Qr } from "~/components/requester/qr";
 import { ckb } from "~/lib/format";
 import { defaultShare, parseShare, shareProblem } from "~/server/domain/own-channel";
+import { currencyOfScript, RUSD_FAUCET_URL, RUSD_TESTNET_SCRIPT, type Currency } from "~/server/domain/assets";
 
 const EXPLORER = "https://testnet.explorer.nervos.org/address/";
 const FAUCET = "https://faucet.nervos.org/";
@@ -27,14 +28,21 @@ function ownRef(): string {
   return "own:" + Array.from(bytes, (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 }
 
-/** The node's CKB channels with TaskFiber's node (closed ones left out), polled while the node runs. */
-export function usePlatformChannels() {
+/**
+ * The node's channels with TaskFiber's node in `currency` (closed ones left out; "all": CKB and RUSD), polled while the
+ * node runs. `canPay` and `canReceive` add up its ready channels in that currency.
+ */
+export function usePlatformChannels(currency: Currency | "all" = "CKB") {
   const n = useFiberNode();
   const platformId = n.platform?.nodeId.replace(/^0x/, "").toLowerCase();
   const poll = usePoll<NodeChannel[]>(
-    async () => ((await n.node?.listChannels()) ?? []).filter((c) => c.peerId === platformId && c.udtTypeScript === null && c.state !== CHANNEL_STATE.CLOSED),
+    async () =>
+      ((await n.node?.listChannels()) ?? []).filter((c) => {
+        const cur = currencyOfScript(c.udtTypeScript);
+        return c.peerId === platformId && cur !== null && (currency === "all" || cur === currency) && c.state !== CHANNEL_STATE.CLOSED;
+      }),
     6_000,
-    [n.node, platformId],
+    [n.node, platformId, currency],
   );
   const ready = (poll.data ?? []).filter((c) => c.state === CHANNEL_STATE.READY);
   return {
@@ -56,14 +64,17 @@ export function usePlatformChannels() {
  * 2026-12-08). On requester pages it is the main action while the node has no channel, and a quieter "Open another
  * channel", with the reason to, once it has one.
  */
-export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "requester"; suggestShareCkb?: number }) {
+export function NodeWallet({ purpose, suggestShareCkb, currency }: { purpose: "worker" | "requester"; suggestShareCkb?: number; currency?: Currency }) {
   const n = useFiberNode();
   const config = useMemo(() => readBrowserNodeConfig(), []);
   const rpc = useMemo(() => new CkbRpcClient(config.ckbRpcUrl), [config]);
   const lock = n.state.info?.fundingLockScript ?? null;
   const address = useMemo(() => (lock ? scriptToAddress(lock, config.network) : null), [lock, config]);
   const balance = usePoll<bigint | null>(async () => (lock ? rpc.spendableCapacity(lock) : null), 15_000, [lock, rpc]);
-  const { channels, reload: reloadChannels, canPay } = usePlatformChannels();
+  // RUSD on chain: what a requester's node opens its RUSD channel with (shown once there is any, or on an RUSD page).
+  const rusdBalance = usePoll<bigint | null>(async () => (lock ? rpc.tokenAmount(lock, RUSD_TESTNET_SCRIPT) : null), 15_000, [lock, rpc]);
+  const { channels, reload: reloadChannels } = usePlatformChannels("all");
+  const { canPay } = usePlatformChannels("CKB");
   const [showQr, setShowQr] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [shareText, setShareText] = useState<string | null>(null);
@@ -74,7 +85,9 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
   const [busy, setBusy] = useState(false);
 
   if (!n.node || !address) return null;
-  const hasReady = (channels ?? []).some((c) => c.state === CHANNEL_STATE.READY);
+  const hasReady = (channels ?? []).some((c) => c.state === CHANNEL_STATE.READY && c.udtTypeScript === null);
+  const rusd = rusdBalance.data ?? null;
+  const showRusd = currency === "RUSD" || (rusd !== null && rusd > 0n) || (channels ?? []).some((c) => c.udtTypeScript !== null);
   const onChain = balance.data ?? null;
   const text = shareText ?? String(defaultShare(onChain, suggestShareCkb));
   const share = parseShare(text);
@@ -135,6 +148,23 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
             {onChain === null ? (balance.error ? "unavailable" : <Spinner />) : <CkbAmount value={ckb(onChain, 4)} />}
           </span>
         </div>
+        {showRusd && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              RUSD on chain
+              <Help align="left">
+                RUSD is a dollar stablecoin on CKB testnet. Your node opens a channel in it to fund a project priced in RUSD. Get some at the{" "}
+                <a href={RUSD_FAUCET_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  Stable++ faucet
+                </a>{" "}
+                for this address.
+              </Help>
+            </span>
+            <span className="text-sm tabular" data-node-rusd={rusd === null ? "" : rusd.toString()}>
+              {rusd === null ? (rusdBalance.error ? "unavailable" : <Spinner />) : <Amount value={ckb(rusd, 4)} currency="RUSD" />}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -148,19 +178,20 @@ export function NodeWallet({ purpose, suggestShareCkb }: { purpose: "worker" | "
         ) : (
           <ul className="space-y-3" data-node-channels>
             {channels.map((c) => (
-              <li key={c.channelId} className="space-y-1.5 text-xs" data-channel-state={c.state}>
+              <li key={c.channelId} className="space-y-1.5 text-xs" data-channel-state={c.state} data-channel-currency={currencyOfScript(c.udtTypeScript) ?? ""}>
                 <span className="inline-flex items-center gap-2">
                   <Dot tone={c.state === CHANNEL_STATE.READY ? "ok" : c.state === CHANNEL_STATE.SHUTTING_DOWN ? "idle" : "busy"} />
                   {channelStateLabel(c.state)}
+                  {c.udtTypeScript !== null && <span className="text-[0.85em] font-semibold text-emerald-300/90">RUSD</span>}
                 </span>
-                {c.state === CHANNEL_STATE.READY && <LiquidityBar pay={c.localBalance} receive={c.remoteBalance} />}
+                {c.state === CHANNEL_STATE.READY && <LiquidityBar pay={c.localBalance} receive={c.remoteBalance} currency={currencyOfScript(c.udtTypeScript) ?? "CKB"} />}
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {purpose === "worker" ? null : !formOpen && !busy ? (
+      {purpose === "worker" || currency === "RUSD" ? null : !formOpen && !busy ? (
         hasReady ? (
           <div className="flex items-center gap-1">
             <Btn size="sm" tone="ghost" onClick={() => setFormOpen(true)} className="-ml-4">

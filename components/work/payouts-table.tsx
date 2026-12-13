@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CopyValue, Dot, Pager, usePaged } from "~/components/app/kit";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount } from "~/components/app/ckb-mark";
 import { TRANSFER_TEXT, type TransferRow } from "~/components/work/worker-side";
 import { ckb, short } from "~/lib/format";
 
@@ -35,7 +35,7 @@ export function PayoutsTable({ payouts, title, pageSize = 10 }: { payouts: Trans
                   <td className="whitespace-nowrap px-1 py-2.5 text-muted-foreground">{when(t.paidAt ?? t.createdAt)}</td>
                   <td className="max-w-56 truncate px-1 py-2.5 text-white">{title(t.projectId)}</td>
                   <td className="whitespace-nowrap px-1 py-2.5 text-right font-medium tabular text-white">
-                    <CkbAmount value={ckb(t.amount, 2)} />
+                    <Amount value={ckb(t.amount, 2)} currency={t.currency ?? "CKB"} />
                   </td>
                   <td className="whitespace-nowrap px-1 py-2.5">
                     <span className="inline-flex items-center gap-2 text-xs">

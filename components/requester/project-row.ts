@@ -7,7 +7,10 @@ export interface ProjectRow {
   title: string;
   taskType: TaskType;
   status: "funding" | "active" | "closing" | "closed";
+  /** Per label, in `currency`. */
   price: string;
+  /** What the project is priced and paid in (absent from servers before RUSD: CKB). */
+  currency?: "CKB" | "RUSD";
   createdAt: number;
   escrow: { funded: string; reserved: string; rewards: string; fees: string; refunded: string; available: string };
   estimate: { total: string; expectedLabels: number };

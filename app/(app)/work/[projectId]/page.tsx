@@ -7,14 +7,14 @@ import { AccountGate } from "~/components/app/account-gate";
 import { Btn, CopyValue, Display, Dot, Eyebrow, Help, Notice, Panel, Spinner, StatusBadge, usePoll } from "~/components/app/kit";
 import { Crumb, PageHeader } from "~/components/app/section-nav";
 import { openNodeMenu } from "~/components/app/node-badge";
-import { useFiberNode } from "~/components/node/node-provider";
+import { setupKey, useFiberNode, type Currency } from "~/components/node/node-provider";
 import { Labeler, type Answer, type ShownItem } from "~/components/work/labeler";
 import { STANDING, TRANSFER_TEXT, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { TASK_NAMES } from "~/server/domain/categories";
 import { ProjectAbout, ProjectProgress } from "~/components/work/project-facts";
 import { api, errorText } from "~/lib/api";
 import { ckb, pct } from "~/lib/format";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount } from "~/components/app/ckb-mark";
 
 interface Qualification {
   id: string;
@@ -58,17 +58,18 @@ export default function ProjectWorkPage({ params }: { params: Promise<{ projectI
  * label before either is ready (the batch's payout waits, docs/ARCHITECTURE.md "Batch payout"), but should know that
  * the money waits for them.
  */
-function useNodeReadiness(): "no-node" | "no-channel" | "ready" {
+/** Whether the node runs and its payout channel in the project's currency is open. */
+function useNodeReadiness(currency: Currency): "no-node" | "no-channel" | "ready" {
   const n = useFiberNode();
   if (n.state.phase !== "running") return "no-node";
-  return n.setup.worker?.step === "ready" ? "ready" : "no-channel";
+  return n.setup[setupKey("worker", undefined, currency)]?.step === "ready" ? "ready" : "no-channel";
 }
 
 function ProjectWork({ projectId }: { projectId: string }) {
   const { kickInvoices } = useFiberNode();
-  const readiness = useNodeReadiness();
   // One project by id, so the link of an unlisted project works too.
   const projectQ = usePoll(() => api<{ project: WorkerProject }>(`/api/work/projects/${projectId}`).then((r) => r.project), 10_000, [projectId]);
+  const readiness = useNodeReadiness(projectQ.data?.currency ?? "CKB");
   const earnings = usePoll(() => api<EarningsData>("/api/me/earnings"), 1_000);
   const project = projectQ.data;
   // A project marked sensitive: the worker confirms before the test shows any item (server/services/work.ts).
@@ -252,7 +253,7 @@ function ProjectWork({ projectId }: { projectId: string }) {
               <Eyebrow tone="muted">Full batch pays</Eyebrow>
             </dt>
             <dd className="text-lg font-semibold tabular text-white">
-              <CkbAmount value={ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} />
+              <Amount value={ckb(BigInt(project.price) * BigInt(project.batchSize), 2)} currency={project.currency ?? "CKB"} />
             </dd>
           </div>
         </dl>
@@ -343,7 +344,7 @@ function BatchResultView({
       <Display className={paid ? "text-5xl text-emerald-300 md:text-7xl" : "text-5xl md:text-7xl"}>
         {paid ? (
           <>
-            PAID <CkbAmount value={ckb(result.payout?.amount, 4)} />
+            PAID <Amount value={ckb(result.payout?.amount, 4)} currency={payout?.currency ?? "CKB"} />
           </>
         ) : (
           "PASSED"

@@ -8,8 +8,8 @@ import { BtnLink, Pager, StatusBadge, stickyAside, usePaged, usePoll, type DotTo
 import { PageHeader, SectionNav, tabListClass, tabTriggerClass, useHashTab, type SectionNavGroup } from "~/components/app/section-nav";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { PayoutsTable } from "~/components/work/payouts-table";
-import { CkbAmount } from "~/components/app/ckb-mark";
-import { STANDING, useAutoPayoutSetup, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { Amount } from "~/components/app/ckb-mark";
+import { payoutCurrencies, STANDING, useAutoPayoutSetup, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ago, ckb, plural } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -24,7 +24,9 @@ interface WorkRow {
   standing: WorkerProject["standing"];
   batchesPassed: number;
   batchesFailed: number;
+  /** In `currency`, the project's. */
   earned: string;
+  currency?: "CKB" | "RUSD";
   lastActiveAt: number;
 }
 
@@ -35,6 +37,8 @@ interface RequestRow {
   taskType: TaskType;
   status: "funding" | "active" | "closing" | "closed";
   createdAt: number;
+  /** What the project is priced and paid in; its escrow amounts are in it. */
+  currency?: "CKB" | "RUSD";
   escrow: { funded: string; rewards: string; fees: string; refunded: string; available: string };
 }
 
@@ -66,10 +70,13 @@ function Dashboard() {
   const requests = usePoll(() => api<{ projects: RequestRow[] }>("/api/projects").then((r) => r.projects), 8_000);
   const [picked, setPicked] = useHashTab<Tab>(TABS, "work");
   const [chosen, setChosen] = useState(false);
-  const qualified = !!work.data?.some((w) => w.standing.status === "active" || w.standing.status === "blocked");
-  useAutoPayoutSetup(qualified);
+  useAutoPayoutSetup(payoutCurrencies(work.data));
   const requester = (requests.data?.length ?? 0) > 0;
-  const spent = (requests.data ?? []).reduce((s, p) => s + BigInt(p.escrow.rewards) + BigInt(p.escrow.fees), 0n);
+  // What the account's projects paid out, per currency (CKB and RUSD do not add up).
+  const spentIn = (c: "CKB" | "RUSD") =>
+    (requests.data ?? []).filter((p) => (p.currency ?? "CKB") === c).reduce((s, p) => s + BigInt(p.escrow.rewards) + BigInt(p.escrow.fees), 0n);
+  const rusdRequested = (requests.data ?? []).some((p) => p.currency === "RUSD");
+  const rusdEarned = earnings.data?.earnings.byCurrency?.RUSD;
   const payouts = useMemo(() => earnings.data?.transfers.filter((t) => t.kind === "payout") ?? [], [earnings.data]);
   // The first tab with something in it, until the visitor picks one (or opens a link to a tab).
   const tab: Tab = chosen || picked !== "work" ? picked : (work.data?.length ?? 0) > 0 ? "work" : requester ? "requests" : "work";
@@ -106,10 +113,49 @@ function Dashboard() {
         />
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Totals">
-          <Total label="Paid to your node" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"} sub={earnings.data ? plural(earnings.data.earnings.payouts, "payout") : undefined} />
-          <Total label="On its way" value={earnings.data ? <CkbAmount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"} sub="0% fee for workers" />
+          <Total
+            label="Paid to your node"
+            value={earnings.data ? <Amount value={ckb(earnings.data.earnings.paid, 2)} /> : "—"}
+            sub={
+              earnings.data ? (
+                rusdEarned ? (
+                  <>
+                    and <Amount value={ckb(rusdEarned.paid, 2)} currency="RUSD" />
+                  </>
+                ) : (
+                  plural(earnings.data.earnings.payouts, "payout")
+                )
+              ) : undefined
+            }
+          />
+          <Total
+            label="On its way"
+            value={earnings.data ? <Amount value={ckb(earnings.data.earnings.pending, 2)} /> : "—"}
+            sub={
+              rusdEarned && BigInt(rusdEarned.pending) > 0n ? (
+                <>
+                  and <Amount value={ckb(rusdEarned.pending, 2)} currency="RUSD" />
+                </>
+              ) : (
+                "0% fee for workers"
+              )
+            }
+          />
           <Total label="Projects worked on" value={work.data ? work.data.length : "—"} sub={work.data ? plural(work.data.reduce((s, w) => s + w.batchesPassed, 0), "batch passed", "batches passed") : undefined} />
-          <Total label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={requests.data ? <>paid out <CkbAmount value={ckb(spent, 2)} /></> : undefined} />
+          <Total label="Projects requested" value={requests.data ? requests.data.length : "—"} sub={
+              requests.data ? (
+                <>
+                  paid out <Amount value={ckb(spentIn("CKB"), 2)} />
+                  {rusdRequested && (
+                    <>
+                      {" "}
+                      and <Amount value={ckb(spentIn("RUSD"), 2)} currency="RUSD" />
+                    </>
+                  )}
+                </>
+              ) : undefined
+            }
+          />
         </section>
 
         <Tabs
@@ -216,7 +262,7 @@ function WorkTable({ rows }: { rows: WorkRow[] | null }) {
                     {w.batchesPassed} <span className="text-muted-foreground">passed{w.batchesFailed > 0 ? ` · ${w.batchesFailed} not paid` : ""}</span>
                   </div>
                   <div className="text-sm font-medium tabular text-white xl:text-right">
-                    <CkbAmount value={ckb(w.earned, 2)} />
+                    <Amount value={ckb(w.earned, 2)} currency={w.currency ?? "CKB"} />
                   </div>
                   <div className="text-xs text-muted-foreground xl:text-right">{ago(w.lastActiveAt)}</div>
                 </div>
@@ -268,7 +314,7 @@ function RequestTable({ rows, demo }: { rows: RequestRow[] | null; demo: boolean
               <div className="xl:text-right">
                 <span className="block text-xs text-muted-foreground xl:hidden">{label}</span>
                 <span className="text-sm font-medium tabular text-white">
-                  <CkbAmount value={ckb(v, 2)} />
+                  <Amount value={ckb(v, 2)} currency={p.currency ?? "CKB"} />
                 </span>
               </div>
             );

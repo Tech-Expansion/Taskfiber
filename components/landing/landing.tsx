@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BtnLink, navLinkClass } from "~/components/app/kit";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount, CkbAmount } from "~/components/app/ckb-mark";
 import { FiberKnot } from "~/components/landing/fiber-knot";
 import { ckb } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -169,6 +169,8 @@ function Rules() {
 interface Stats {
   payoutsPaid: number;
   ckbPaid: string;
+  /** Absent on servers before RUSD. */
+  rusdPaid?: string;
   labelsPaid: number;
   workersBlocked: number;
   medianPayoutMs: number | null;
@@ -193,7 +195,17 @@ function Live() {
   }, []);
   const items: [ReactNode, string][] = [
     [stats ? String(stats.payoutsPaid) : "—", "Batch payouts sent over Fiber"],
-    [stats ? <CkbAmount value={ckb(stats.ckbPaid, 2)} /> : "—", "Paid to workers (testnet)"],
+    [
+      stats ? (
+        <span className="inline-flex flex-wrap items-baseline gap-x-3">
+          <CkbAmount value={ckb(stats.ckbPaid, 2)} />
+          {BigInt(stats.rusdPaid ?? 0) > 0n && <Amount value={ckb(stats.rusdPaid, 2)} currency="RUSD" />}
+        </span>
+      ) : (
+        "—"
+      ),
+      "Paid to workers (testnet)",
+    ],
     [stats ? String(stats.labelsPaid) : "—", "Labels paid, then released"],
     [stats?.medianPayoutMs != null ? `${(stats.medianPayoutMs / 1000).toFixed(1)}s` : "—", "Median from submit to paid"],
     [stats ? String(stats.workersBlocked) : "—", "Workers blocked by hidden checks"],

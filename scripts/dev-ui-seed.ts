@@ -7,7 +7,8 @@
  * - two requesters ("Demo Lab" and "Open Lab") with funded projects from the server-side samples;
  * - workers who qualified, labelled batches and were paid;
  * - one random clicker who was blocked;
- * - "Mai", a worker to look at the pages as: qualified on one project, two paid batches.
+ * - "Mai", a worker to look at the pages as: qualified on one project, two paid batches;
+ * - "Stable Lab" with a project priced in RUSD, on which Mai passed one batch, paid over an RUSD channel.
  *
  * It writes demo.json (so /api/demo/login opens Demo Lab) and prints Mai's session token for the tf_session cookie.
  *
@@ -78,7 +79,7 @@ async function labelBatch(accountId: string, nodeId: string, projectId: string, 
     return { itemId: item.id, value, ms: opts.ms ?? 3_000 + Math.floor(Math.random() * 6_000) };
   });
   const result = submitBatch(ctx, accountId, batch.id, answers);
-  for (const r of invoiceRequests(ctx, accountId)) await attachInvoice(ctx, accountId, r.transferId, fake.payeeInvoice(nodeId, r.amount));
+  for (const r of invoiceRequests(ctx, accountId)) await attachInvoice(ctx, accountId, r.transferId, fake.payeeInvoice(nodeId, r.amount, 3_600_000, true, r.currency));
   await sendTransfers(ctx);
   return result;
 }
@@ -129,11 +130,32 @@ async function main(): Promise<void> {
   await labelBatch(mai.account.id, maiNode, mais.id, mais.labels);
   await labelBatch(mai.account.id, maiNode, mais.id, mais.labels);
 
+  // An RUSD project (server/domain/assets.ts): Mai gets an RUSD channel (the platform opens it, her node adds no RUSD).
+  const stable = createAccount(ctx, "Stable Lab");
+  const firstSample = loadSample(samples[0]!.name);
+  const rusdProject = createProject(ctx, stable.account.id, {
+    title: "Rate answers, paid in RUSD",
+    taskType: firstSample.taskType,
+    labelSet: firstSample.labelSet,
+    instructions: firstSample.instructions ?? "",
+    price: parseCkb("0.05")!,
+    currency: "RUSD",
+    items: sampleItems(samples[0]!.name),
+    details: { summary: "Same task, priced in a dollar stablecoin.", organization: "Stable Lab" },
+  });
+  await fund(stable.account.id, rusdProject.id);
+  projects.push({ id: rusdProject.id, title: rusdProject.title, labels: rusdProject.labelSet, requester: "Stable Lab" });
+  const rusdChannel = await fake.openChannel({ peer: maiNode, amount: 100n * 10n ** 8n, currency: "RUSD" });
+  fake.readyChannel(rusdChannel.temporaryChannelId, 0n);
+  qualify(mai.account.id, rusdProject.id, rusdProject.labelSet, 0);
+  await labelBatch(mai.account.id, maiNode, rusdProject.id, rusdProject.labelSet);
+
   writeFileSync(demoFile(), JSON.stringify({ requesterId: demo.account.id, requesterToken: demo.token, projects: projects.filter((p) => p.requester === "Demo Lab").map((p) => ({ id: p.id, title: p.title, funded: "", sample: "" })) }, null, 2) + "\n");
   for (const p of projects) console.log(`project ${p.id} "${p.title}" (${p.requester})`);
   console.log(`\nwrote ${demoFile()}: /api/demo/login opens Demo Lab`);
   console.log(`Mai (worker) session token: ${mai.token}`);
   console.log(`Open Lab (requester) session token: ${open.token}`);
+  console.log(`Stable Lab (RUSD requester) session token: ${stable.token}`);
   process.exit(0);
 }
 

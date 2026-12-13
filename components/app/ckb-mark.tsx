@@ -29,3 +29,19 @@ export function CkbAmount({ value, className }: { value: ReactNode; className?: 
     </span>
   );
 }
+
+export type AmountCurrency = "CKB" | "RUSD";
+
+/**
+ * An amount in a project's currency: CKB with its mark (CkbAmount), RUSD with its name in small letters (TaskFiber
+ * shows no Stable++ logo: it has no licence to).
+ */
+export function Amount({ value, currency = "CKB", className }: { value: ReactNode; currency?: AmountCurrency | string; className?: string }) {
+  if (currency !== "RUSD") return <CkbAmount value={value} className={className} />;
+  return (
+    <span className={cn("inline-flex items-baseline gap-[0.3em] whitespace-nowrap", className)}>
+      <span>{value}</span>
+      <span className="text-[0.75em] font-semibold tracking-wide text-emerald-300/90">RUSD</span>
+    </span>
+  );
+}

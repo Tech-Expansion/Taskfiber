@@ -5,11 +5,13 @@
  * 1. the account: an API key given with --key (made on /developers by a person: the agent never holds the session), or
  *    a new account whose session makes one key and is then dropped;
  * 2. the wallet: connect to TaskFiber's node, register the node with its funding lock;
- * 3. the model picks a project and takes its qualification; once qualified, TaskFiber opens a channel, which the node
- *    accepts (accept_channel) with its own share: grants are for browser nodes only, so the node needs 162 CKB on chain
- *    (faucet; the script waits and says where). A node that already has a ready channel skips this;
- * 4. the model labels batches; the script answers the platform's invoice requests with invoices from the fnn node, and
- *    the payouts arrive over Fiber.
+ * 3. the model picks a project and takes its qualification; once qualified, TaskFiber opens a channel in the project's
+ *    currency, which the node accepts: a CKB channel with accept_channel and its own share (grants are for browser nodes
+ *    only, so the node needs 162 CKB on chain), an RUSD channel by itself (fnn's RUSD whitelist; the node adds no RUSD,
+ *    only its reserve: 242 CKB on chain). The script waits and says where to send what is missing. A node that already
+ *    has a ready channel in the currency skips this;
+ * 4. the model labels batches; the script answers the platform's invoice requests with invoices from the fnn node (an
+ *    RUSD payout's names RUSD's type script), and the payouts arrive over Fiber.
  * The brain and the report are scripts/e2e/ai-model.mjs; ai-worker.mjs does the same through the site.
  *
  *   node scripts/e2e/ai-worker-api.mjs [--model gemma3:4b] [--batches 2] [--project <id>] [--fnn http://127.0.0.1:8337]
@@ -92,6 +94,7 @@ async function invoiceResponder() {
       const { requests } = await api("GET", "/api/invoice-requests");
       for (const r of requests) {
         if (answered.has(r.transferId)) continue;
+        const u = r.udtTypeScript;
         const inv = await fnn("new_invoice", {
           amount: `0x${BigInt(r.amount).toString(16)}`,
           currency: "Fibt",
@@ -99,6 +102,8 @@ async function invoiceResponder() {
           expiry: "0xe10",
           payment_preimage: `0x${randomBytes(32).toString("hex")}`,
           hash_algorithm: "sha256",
+          // An RUSD payout: the invoice is in RUSD (TaskFiber checks the type script).
+          ...(u ? { udt_type_script: { code_hash: u.codeHash, hash_type: u.hashType, args: u.args } } : {}),
         });
         await api("POST", `/api/transfers/${r.transferId}/invoice`, { invoice: inv.invoice_address });
         answered.add(r.transferId);
@@ -132,18 +137,18 @@ async function connectPlatform(platform) {
 }
 
 /**
- * The payout channel, once qualified: TaskFiber's node opens one and the fnn node accepts it with its own share (grants
- * are for browser nodes only). Skipped when a channel is ready already. While the node lacks its share on chain, says
- * where to send it and tries again every 15 s for 30 minutes.
+ * The payout channel in `currency`, once qualified: TaskFiber's node opens one and the fnn node accepts it, a CKB one
+ * with its own share (grants are for browser nodes only), an RUSD one by itself. Skipped when a channel is ready
+ * already. While the node lacks its share on chain, says where to send it and tries again every 15 s for 30 minutes.
  */
-async function ensureChannel() {
-  const setup = () => api("GET", "/api/node/setup?purpose=worker");
+async function ensureChannel(currency = "CKB") {
+  const setup = () => api("GET", `/api/node/setup?purpose=worker&currency=${currency}`);
   let view = await setup();
-  if (view.channel.status === "ready") return `channel ready already (TaskFiber can pay ${ckb(view.channel.platformCanSend)} CKB into it)`;
+  if (view.channel.status === "ready") return `${currency} channel ready already (TaskFiber can pay ${ckb(view.channel.platformCanSend)} ${currency} into it)`;
   let opened = null;
   for (const end = Date.now() + 30 * 60_000; !opened; ) {
     try {
-      opened = await api("POST", "/api/node/channel", { purpose: "worker" });
+      opened = await api("POST", "/api/node/channel", { purpose: "worker", currency });
     } catch (e) {
       if (e.code !== "fund_first" || Date.now() > end) throw e;
       const { node } = await api("GET", "/api/node");
@@ -151,16 +156,24 @@ async function ensureChannel() {
       await sleep(15_000);
     }
   }
-  const { temporaryChannelId, peerShare } = opened;
-  step(`TaskFiber's node opens a channel; the node accepts it with ${ckb(peerShare)} CKB of its own`);
-  // The platform's open_channel can reach the node a moment after the API's answer (vendor hub-accept.ts).
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await fnn("accept_channel", { temporary_channel_id: temporaryChannelId, funding_amount: hex(peerShare) });
-      break;
-    } catch (e) {
-      if (!/no channel with temp id/i.test(String(e.message)) || attempt >= 20) throw e;
-      await sleep(1_500);
+  const { temporaryChannelId, peerShare, autoAccept } = opened;
+  if (autoAccept) {
+    // fnn's RUSD whitelist accepts it by itself (from 10 RUSD). A node whose whitelist does not would leave it waiting:
+    // then accept it with no RUSD of its own. Once accepted, fnn no longer knows the temporary id, which is fine.
+    step(`TaskFiber's node opens ${currency === "RUSD" ? "an" : "a"} ${currency} channel; the node accepts it by itself with no ${currency} of its own`);
+    await sleep(8_000);
+    await fnn("accept_channel", { temporary_channel_id: temporaryChannelId, funding_amount: "0x0" }).catch(() => undefined);
+  } else {
+    step(`TaskFiber's node opens a channel; the node accepts it with ${ckb(peerShare)} CKB of its own`);
+    // The platform's open_channel can reach the node a moment after the API's answer (vendor hub-accept.ts).
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fnn("accept_channel", { temporary_channel_id: temporaryChannelId, funding_amount: hex(peerShare) });
+        break;
+      } catch (e) {
+        if (!/no channel with temp id/i.test(String(e.message)) || attempt >= 20) throw e;
+        await sleep(1_500);
+      }
     }
   }
   const accepted = Date.now();
@@ -169,7 +182,7 @@ async function ensureChannel() {
     await sleep(5_000);
     view = await setup();
   }
-  return `channel ready ${((Date.now() - accepted) / 1000).toFixed(0)} s after the accept (TaskFiber can pay ${ckb(view.channel.platformCanSend)} CKB into it)`;
+  return `${currency} channel ready ${((Date.now() - accepted) / 1000).toFixed(0)} s after the accept (TaskFiber can pay ${ckb(view.channel.platformCanSend)} ${currency} into it)`;
 }
 
 const log = [];
@@ -197,7 +210,7 @@ try {
   const lock = node.default_funding_lock_script;
   await api("POST", "/api/node", { nodeId: node.pubkey, kind: "external", fundingLock: { codeHash: lock.code_hash, hashType: lock.hash_type, args: lock.args } });
   void invoiceResponder();
-  let channelReady = false;
+  const channelsReady = new Set(); // currencies with a ready payout channel
 
   // The model picks a project and works there; when it fails a qualification or a project has no work left for it, it
   // goes back to the list and picks again, until it has done `batches` batches or no project is left.
@@ -215,7 +228,9 @@ try {
         break;
       }
       const project = await pickProject(open);
-      step(`the model picked "${project.title}" (${project.taskType}, ${Number(BigInt(project.price)) / 1e8} CKB an item, ${project.itemsForYou} items${project.standing.status === "active" ? ", already qualified" : ""})`);
+      step(
+        `the model picked "${project.title}" (${project.taskType}, ${Number(BigInt(project.price)) / 1e8} ${project.currency ?? "CKB"} an item, ${project.itemsForYou} items${project.standing.status === "active" ? ", already qualified" : ""})`,
+      );
       if (project.standing.status === "none") {
         const { qualification } = await api("POST", `/api/work/projects/${project.id}/qualification`, { acceptSensitive: true });
         const answers = await labelItems(project, qualification.items);
@@ -232,9 +247,10 @@ try {
       }
       current = project;
     }
-    if (!channelReady) {
-      step(await ensureChannel());
-      channelReady = true;
+    const currency = current.currency ?? "CKB";
+    if (!channelsReady.has(currency)) {
+      step(await ensureChannel(currency));
+      channelsReady.add(currency);
     }
 
     let batch;

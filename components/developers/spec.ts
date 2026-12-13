@@ -60,7 +60,8 @@ export const GROUPS: Group[] = [
           { name: "title", type: "string", required: true, description: "Shown to workers. Up to 200 characters." },
           { name: "taskType", type: "string", required: true, description: "text, pairwise or image." },
           { name: "instructions", type: "string", required: true, description: "What workers should do." },
-          { name: "priceCkb", type: "string", required: true, description: "CKB per label, as a decimal string, e.g. \"0.5\"." },
+          { name: "price", type: "string", required: true, description: "Per label, in the project's currency, as a decimal string, e.g. \"0.5\" (older name: priceCkb)." },
+          { name: "currency", type: "string", description: "CKB (default) or RUSD, a dollar stablecoin on CKB testnet. Funding, payouts and refund are in it." },
           {
             name: "items",
             type: "array",
@@ -105,7 +106,8 @@ export const GROUPS: Group[] = [
             taskType: "text",
             labelSet: ["positive", "negative", "neutral"],
             instructions: "Pick the sentiment of the review.",
-            priceCkb: "0.5",
+            price: "0.5",
+            currency: "CKB",
             items: [
               { payload: { text: "Arrived broken.", context: "Kettle" }, goldAnswer: "negative" },
               { payload: { text: "Does the job, nothing more." }, suggestion: "neutral" },
@@ -113,10 +115,10 @@ export const GROUPS: Group[] = [
           },
         },
         response: {
-          project: { id: PRJ, title: "Review sentiment", taskType: "text", labelSet: ["positive", "negative", "neutral"], price: "50000000", status: "funding", createdAt: 1796380800000 },
+          project: { id: PRJ, title: "Review sentiment", taskType: "text", labelSet: ["positive", "negative", "neutral"], price: "50000000", currency: "CKB", status: "funding", createdAt: 1796380800000 },
           estimate: { expectedLabels: 84, labels: "4200000000", goldOverhead: "420000000", rewards: "4620000000", fee: "554400000", total: "5174400000" },
         },
-        notes: ["estimate.total is the budget to fund, in shannons."],
+        notes: ["estimate.total is the budget to fund, in base units of the currency (8 decimals: shannons for CKB)."],
       },
       {
         id: "list-projects",
@@ -184,10 +186,13 @@ export const GROUPS: Group[] = [
         path: "/api/projects/{id}/funding",
         summary: "A Fiber invoice for the budget, or for a top-up. Pay it from your node; the project goes live when it arrives.",
         pathParams: [{ name: "id", type: "string", required: true, description: "The project id." }],
-        body: [{ name: "amountCkb", type: "string", description: "A top-up in CKB. Leave it out to fund the budget." }],
+        body: [{ name: "amount", type: "string", description: "A top-up in the project's currency (older name: amountCkb). Leave it out to fund the budget." }],
         example: { path: `/api/projects/${PRJ}/funding`, body: {} },
-        response: { funding: { id: "fnd_3d0r7w2kqe1n", invoice: "fibt51744000001p…", amount: "5174400000", expiresAt: 1796384400000, status: "open" } },
-        notes: ["Valid for one hour. project.funded arrives by webhook when it is paid."],
+        response: { funding: { id: "fnd_3d0r7w2kqe1n", invoice: "fibt51744000001p…", amount: "5174400000", currency: "CKB", expiresAt: 1796384400000, status: "open" } },
+        notes: [
+          "Valid for one hour. project.funded arrives by webhook when it is paid.",
+          "An RUSD project's invoice is in RUSD: pay it over an RUSD channel your node opens to TaskFiber's (open_channel with funding_udt_type_script, at least the budget and 10 RUSD).",
+        ],
         extra: {
           label: "pay it from your fnn node",
           code: `curl -s http://127.0.0.1:8227 -H "content-type: application/json" -d '{
@@ -253,6 +258,7 @@ export const GROUPS: Group[] = [
               labelSet: ["positive", "negative", "neutral"],
               instructions: "Pick the sentiment of the review.",
               price: "50000000",
+              currency: "CKB",
               itemsForYou: 54,
               standing: { status: "none", accuracy: null, tier: null },
               batchSize: 20,
@@ -260,7 +266,11 @@ export const GROUPS: Group[] = [
             },
           ],
         },
-        notes: ["standing.status: none, qualifying, failed, active or blocked.", "GET /api/work/projects/{id} opens one, an unlisted one too."],
+        notes: [
+          "standing.status: none, qualifying, failed, active or blocked.",
+          "currency: CKB or RUSD. A project in RUSD pays over an RUSD channel (Open a channel, currency RUSD).",
+          "GET /api/work/projects/{id} opens one, an unlisted one too.",
+        ],
       },
       {
         id: "start-qualification",
@@ -328,8 +338,8 @@ export const GROUPS: Group[] = [
         summary: "What you were paid and what is on its way, with each payment's hash and preimage.",
         example: { path: "/api/me/earnings" },
         response: {
-          earnings: { paid: "1000000000", pending: "0", payouts: 1 },
-          transfers: [{ id: "pay_3k9m", kind: "payout", projectId: PRJ, batchId: "bat_7q2w", amount: "1000000000", status: "paid", paymentHash: "0x4e1a…", preimage: "0x9f03…", paidAt: 1796381000000 }],
+          earnings: { paid: "1000000000", pending: "0", payouts: 1, byCurrency: { CKB: { paid: "1000000000", pending: "0", payouts: 1 } } },
+          transfers: [{ id: "pay_3k9m", kind: "payout", projectId: PRJ, batchId: "bat_7q2w", amount: "1000000000", currency: "CKB", status: "paid", paymentHash: "0x4e1a…", preimage: "0x9f03…", paidAt: 1796381000000 }],
         },
       },
     ],
@@ -381,12 +391,14 @@ export const GROUPS: Group[] = [
           { name: "purpose", type: "string", required: true, description: "requester (to fund projects) or worker (to be paid, after a passed test)." },
           { name: "ref", type: "string", description: "requester: own: + 6 to 32 lower-case letters or digits, your name for this channel." },
           { name: "shareCkb", type: "number", description: "requester: whole CKB your node puts in, at least 150 (about 100 stays as reserve). It needs that plus about 62 on chain. A worker's share is 100." },
+          { name: "currency", type: "string", description: "worker: CKB (default) or RUSD, for projects paid in RUSD." },
         ],
         example: { path: "/api/node/channel", body: { purpose: "requester", ref: "own:mylab0001", shareCkb: 300 } },
-        response: { temporaryChannelId: "0x5c1e…", peerShare: "30000000000" },
+        response: { temporaryChannelId: "0x5c1e…", peerShare: "30000000000", currency: "CKB", autoAccept: false },
         notes: [
           "At most 3 own channels per node at a time.",
           "A worker's channel: { \"purpose\": \"worker\" }. Your node needs 162 CKB on chain (its 100 CKB share, change and fee): grants are for browser nodes only. TaskFiber puts 500 CKB on its side.",
+          "An RUSD worker channel: { \"purpose\": \"worker\", \"currency\": \"RUSD\" }. TaskFiber puts 50 RUSD in; your fnn accepts it by itself (autoAccept: true) with no RUSD, needing about 242 CKB on chain for its reserve.",
           "A worker channel with no batch and no payout for 3 days is closed; your balance goes to your node's address.",
         ],
         extra: {
@@ -405,11 +417,22 @@ export const GROUPS: Group[] = [
         summary: "Whether that channel is ready, and what your node can send over it.",
         query: [
           { name: "purpose", type: "string", required: true, description: "requester or worker." },
-          { name: "ref", type: "string", description: "requester: the ref you opened it with." },
+          { name: "ref", type: "string", description: "requester: the ref you opened it with, or a project id (its currency's channel)." },
+          { name: "currency", type: "string", description: "worker: CKB (default) or RUSD." },
         ],
         example: { path: "/api/node/setup?purpose=requester&ref=own:mylab0001" },
-        response: { connected: true, grantNeeded: false, grant: null, channel: { status: "ready", platformCanSend: "5000000000", nodeCanSend: "20000000000", temporaryChannelId: null } },
-        notes: ["channel.status: none, requested, opening, ready. Ready about a minute after the accept."],
+        response: {
+          connected: true,
+          currency: "CKB",
+          grantNeeded: false,
+          grant: null,
+          channel: { status: "ready", platformCanSend: "5000000000", nodeCanSend: "20000000000", temporaryChannelId: null },
+          selfOpen: null,
+        },
+        notes: [
+          "channel.status: none, requested, opening, ready. Ready about a minute after the accept.",
+          "An RUSD project (ref = its id): selfOpen.share is the RUSD your node opens its channel to TaskFiber with.",
+        ],
       },
     ],
   },
@@ -424,7 +447,8 @@ export const GROUPS: Group[] = [
         path: "/api/invoice-requests",
         summary: "Refunds (requesters) and payouts (workers) waiting for an invoice from your node.",
         example: { path: "/api/invoice-requests" },
-        response: { requests: [{ transferId: "rfd_7k2m9q", kind: "refund", amount: "4166400000", description: "TaskFiber refund rfd_7k2m9q" }] },
+        response: { requests: [{ transferId: "rfd_7k2m9q", kind: "refund", amount: "4166400000", currency: "CKB", udtTypeScript: null, description: "TaskFiber refund rfd_7k2m9q" }] },
+        notes: ["For RUSD, udtTypeScript is RUSD's type script: pass it to fnn new_invoice as udt_type_script."],
       },
       {
         id: "attach-invoice",
@@ -433,7 +457,14 @@ export const GROUPS: Group[] = [
         path: "/api/transfers/{id}/invoice",
         summary: "Your node's invoice for a refund or a payout. TaskFiber pays it at once.",
         pathParams: [{ name: "id", type: "string", required: true, description: "The transferId from the request." }],
-        body: [{ name: "invoice", type: "string", required: true, description: "From fnn new_invoice: currency Fibt, exactly the amount, valid 5 minutes or more, payee your node." }],
+        body: [
+          {
+            name: "invoice",
+            type: "string",
+            required: true,
+            description: "From fnn new_invoice: currency Fibt, exactly the amount (RUSD: with udt_type_script), valid 5 minutes or more, payee your node.",
+          },
+        ],
         example: { path: "/api/transfers/rfd_7k2m9q/invoice", body: { invoice: "fibt41664000001p…" } },
         response: { transfer: { id: "rfd_7k2m9q", status: "ready", paymentHash: "0x9b3c…" } },
         notes: ["refund.paid, then project.closed, arrive by webhook; for a payout, payout.paid."],
@@ -469,15 +500,15 @@ export const GROUPS: Group[] = [
 ];
 
 export const WEBHOOK_EVENTS: [string, string, string][] = [
-  ["project.funded", "A funding or top-up payment arrived", "amount, paymentHash"],
+  ["project.funded", "A funding or top-up payment arrived", "amount, currency, paymentHash"],
   ["results.released", "Workers were paid, so their labels are released", "released, items, needsReview"],
   ["item.needs_review", "Workers disagreed on an item: pick its label", "itemId"],
-  ["refund.invoice_requested", "Closing: the unspent budget waits for your invoice", "transferId, amount"],
-  ["refund.paid", "The refund reached your node", "transferId, amount, paymentHash"],
+  ["refund.invoice_requested", "Closing: the unspent budget waits for your invoice", "transferId, amount, currency"],
+  ["refund.paid", "The refund reached your node", "transferId, amount, currency, paymentHash"],
   ["project.closed", "Everything is settled", "—"],
-  ["payout.invoice_requested", "Your batch passed (or its invoice expired): the payout waits for your node's invoice", "transferId, amount, batchId"],
-  ["payout.paid", "The payout reached your node", "transferId, amount, batchId, paymentHash"],
-  ["work.available", "Someone else's public project was funded and has items left. Only when picked", "title, taskType, labelSet, price, itemsLeft, batchSize"],
+  ["payout.invoice_requested", "Your batch passed (or its invoice expired): the payout waits for your node's invoice", "transferId, amount, currency, batchId"],
+  ["payout.paid", "The payout reached your node", "transferId, amount, currency, batchId, paymentHash"],
+  ["work.available", "Someone else's public project was funded and has items left. Only when picked", "title, taskType, labelSet, price, currency, itemsLeft, batchSize"],
   ["webhook.test", "You pressed Send test event", "message"],
 ];
 
@@ -497,7 +528,8 @@ await tf("POST", \`/api/work/batches/\${batch.id}/submit\`,
   { answers: labels.map(([itemId, value]) => ({ itemId, value })) });
 
 // payout.invoice_requested (webhook) or GET /api/invoice-requests:
-// fnn new_invoice, then POST /api/transfers/{id}/invoice`;
+// fnn new_invoice (an RUSD payout: with udt_type_script),
+// then POST /api/transfers/{id}/invoice`;
 
 export const ERRORS: [string, string][] = [
   ["400", "Bad input: the message says what"],

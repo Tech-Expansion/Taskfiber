@@ -6,13 +6,20 @@
 /** What /api/node/setup reports for this node and purpose. */
 export interface SetupView {
   connected: boolean;
+  /** The channel's currency (a requester's: the project's). */
+  currency?: "CKB" | "RUSD";
+  /**
+   * A requester's RUSD channel: this node opens it itself to TaskFiber's node with `share` RUSD (base units) and needs
+   * `ckbNeeded` CKB on chain for its reserve. null or absent: TaskFiber opens the channel.
+   */
+  selfOpen?: { share: string; ckbNeeded: string; udtTypeScript: { codeHash: string; hashType: "type" | "data" | "data1" | "data2"; args: string } | null } | null;
   /** False for a channel paid with the node's own CKB ("Open channel"): no grant first. */
   grantNeeded?: boolean;
   grant: { status: "queued" | "sent" | "confirmed" | "failed"; amount: string; txHash: string | null; error: string | null } | null;
   channel: { status: "none" | "requested" | "opening" | "ready"; platformCanSend: string; nodeCanSend: string; temporaryChannelId: string | null };
 }
 
-export type SetupAction = "ready" | "opening" | "ask-grant" | "wait-grant" | "accept-again" | "open-channel";
+export type SetupAction = "ready" | "opening" | "ask-grant" | "wait-grant" | "accept-again" | "open-channel" | "self-open";
 
 /**
  * `accepted`: the temporary channel id this node accepted. `pendingAccept`: one it could not accept yet, because
@@ -28,7 +35,7 @@ export function nextSetupAction(view: SetupView, mem: { accepted: string | null;
     if (view.grant.status !== "confirmed") return "wait-grant";
   }
   if (ch.status === "requested" && mem.pendingAccept !== null && ch.temporaryChannelId === mem.pendingAccept) return "accept-again";
-  return "open-channel";
+  return view.selfOpen ? "self-open" : "open-channel";
 }
 
 /** The server's answers to a request for a channel that mean "not yet", not "no". */

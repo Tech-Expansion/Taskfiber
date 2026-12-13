@@ -10,7 +10,7 @@ import { NodeStateShape } from "~/components/app/node-state-shape";
 import { CashOutPanel } from "~/components/node/cashout-panel";
 import { NodePanel } from "~/components/node/node-panel";
 import { useFiberNode } from "~/components/node/node-provider";
-import { PayoutSetupPanel, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
+import { PayoutSetupPanel, payoutCurrencies, type EarningsData, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { cn } from "~/lib/utils";
 
@@ -102,7 +102,7 @@ function NodeMenu() {
   // Read only while the menu is open: whether the worker has qualified anywhere, and payouts waiting for the node.
   const projects = usePoll(() => (id && purpose === "worker" ? api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id, purpose]);
   const earnings = usePoll(() => (id && purpose === "worker" ? api<EarningsData>("/api/me/earnings") : Promise.resolve(null)), 5_000, [id, purpose]);
-  const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");
+  const currencies = payoutCurrencies(projects.data);
   return (
     <div
       id="node-menu"
@@ -111,7 +111,7 @@ function NodeMenu() {
       className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 rounded-2xl bg-card max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-2xl shadow-2xl shadow-black/70 [text-shadow:none] tf-in md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[400px] md:max-h-[calc(100dvh-6rem)]"
     >
       <NodePanel purpose={purpose}>
-        {account && purpose === "worker" && <PayoutSetupPanel bare qualified={qualified} earnings={earnings.data} />}
+        {account && purpose === "worker" && <PayoutSetupPanel bare currencies={currencies} earnings={earnings.data} />}
         {account && <CashOutPanel bare />}
       </NodePanel>
       {/* Phones only: the header has no room for the account (app-header.tsx). */}

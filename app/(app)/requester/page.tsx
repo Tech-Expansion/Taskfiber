@@ -7,7 +7,7 @@ import { AccountGate } from "~/components/app/account-gate";
 import { useAccount } from "~/components/app/account-provider";
 import { Bar, BtnLink, Pager, Segmented, StatusBadge, usePaged, usePoll } from "~/components/app/kit";
 import { PageHeader } from "~/components/app/section-nav";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount } from "~/components/app/ckb-mark";
 import { PROJECT_STATUS, type ProjectRow } from "~/components/requester/project-row";
 import { api } from "~/lib/api";
 import { ckb } from "~/lib/format";
@@ -113,7 +113,7 @@ function RequesterHome() {
               <div className="flex items-baseline justify-between gap-2 xl:block xl:text-right">
                 <span className="block text-xs text-muted-foreground xl:hidden">{label}</span>
                 <span className="text-sm font-medium tabular text-white">
-                  <CkbAmount value={ckb(v, 2)} />
+                  <Amount value={ckb(v, 2)} currency={p.currency ?? "CKB"} />
                 </span>
               </div>
             );
@@ -123,7 +123,7 @@ function RequesterHome() {
                   <div className="min-w-0">
                     <div className="truncate text-[15px] font-semibold text-white group-hover:text-accent">{p.title}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      {TASK_NAMES[p.taskType]} · <CkbAmount value={ckb(p.price, 4)} /> per label
+                      {TASK_NAMES[p.taskType]} · <Amount value={ckb(p.price, 4)} currency={p.currency ?? "CKB"} /> per label
                     </div>
                     <Bar className="mt-2 max-w-xs" value={Number(spent)} max={Number(funded || BigInt(p.estimate.total))} />
                   </div>

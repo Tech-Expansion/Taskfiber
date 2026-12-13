@@ -37,3 +37,6 @@ export const pct = (n: number | null | undefined): string => (n === null || n ==
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "12.5 RUSD", "100 CKB": an amount in base units (8 decimals for both) with its currency. */
+export const amountLabel = (units: bigint | string | number | null | undefined, currency: string, digits = 4): string => `${ckb(units, digits)} ${currency}`;

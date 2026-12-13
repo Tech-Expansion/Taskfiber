@@ -14,12 +14,15 @@ import { short } from "~/lib/format";
 export function NodePanel({
   purpose,
   suggestShareCkb,
+  currency,
   children,
 }: {
   /** Kept for callers; the panel is the same size everywhere since its notes moved into "?" popovers. */
   compact?: boolean;
   purpose: "worker" | "requester";
   suggestShareCkb?: number;
+  /** The page's currency: RUSD shows the node's RUSD and leaves out "Open channel" (CKB only). */
+  currency?: "CKB" | "RUSD";
   /** More sections inside the same card, under the node (the dashboard's payout channel and cash-out). */
   children?: ReactNode;
 }) {
@@ -99,7 +102,7 @@ export function NodePanel({
             </span>
           </div>
           {n.responderError && <Notice tone="warn">Invoice: {n.responderError}</Notice>}
-          <NodeWallet purpose={purpose} suggestShareCkb={suggestShareCkb} />
+          <NodeWallet purpose={purpose} suggestShareCkb={suggestShareCkb} currency={currency} />
           {children}
         </div>
       </Panel>

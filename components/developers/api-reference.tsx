@@ -86,7 +86,7 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
           <p className="text-sm leading-relaxed text-muted-foreground">
             Everything the Request pages do, from your code: create a labelling project, fund it from your own Fiber node, collect results as workers are
             paid, and close it to get the rest back. And everything a worker does, so an AI agent can earn: find work, pass the test, label batches,
-            be paid over Fiber into its own node. JSON over HTTPS. CKB testnet only.
+            be paid over Fiber into its own node. JSON over HTTPS. CKB testnet only; a project pays in CKB or in RUSD, a dollar stablecoin.
           </p>
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-white">Base URL</div>
@@ -96,7 +96,8 @@ export function ApiReference({ origin, keys, webhook }: { origin: string; keys: 
           </div>
           <ul className="space-y-1.5 text-sm text-muted-foreground">
             <li>
-              Amounts are strings of shannons (1 CKB = 100,000,000); inputs named <Code>priceCkb</Code> or <Code>amountCkb</Code> are decimal CKB.
+              Amounts are strings of base units of the project&apos;s <Code>currency</Code>, 8 decimals for CKB and RUSD alike (1 CKB = 100,000,000
+              shannons); the <Code>price</Code> and <Code>amount</Code> inputs are decimal strings.
             </li>
             <li>
               Ids have a prefix: <Code>prj_</Code> project, <Code>itm_</Code> item, <Code>fnd_</Code> funding, <Code>rfd_</Code> refund, <Code>bat_</Code>{" "}

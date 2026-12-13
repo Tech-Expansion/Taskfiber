@@ -11,7 +11,7 @@ import { cn } from "~/lib/utils";
 import { STANDING, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { ckb, pct } from "~/lib/format";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount } from "~/components/app/ckb-mark";
 import { ProjectFlags } from "~/components/work/project-facts";
 import { TASK_NAMES, TASK_TYPES, type TaskType } from "~/server/domain/categories";
 
@@ -144,10 +144,10 @@ function WorkHome() {
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2 xl:contents">
                     <div className="flex items-baseline gap-2 xl:block xl:text-right">
                       <div className="text-[15px] font-semibold tabular text-white">
-                        <CkbAmount value={ckb(p.price, 4)} />
+                        <Amount value={ckb(p.price, 4)} currency={p.currency ?? "CKB"} />
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        up to <CkbAmount value={ckb(perBatch, 2)} /> a batch
+                        up to <Amount value={ckb(perBatch, 2)} currency={p.currency ?? "CKB"} /> a batch
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 xl:block xl:space-y-1">

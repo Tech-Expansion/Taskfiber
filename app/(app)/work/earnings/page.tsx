@@ -7,7 +7,7 @@ import { AccountGate } from "~/components/app/account-gate";
 import { Btn, Help, Panel, usePoll } from "~/components/app/kit";
 import { PayoutsTable } from "~/components/work/payouts-table";
 import { PageHeader } from "~/components/app/section-nav";
-import { CkbAmount } from "~/components/app/ckb-mark";
+import { Amount } from "~/components/app/ckb-mark";
 import { CashOutPanel } from "~/components/node/cashout-panel";
 import { type EarningsData, type TransferRow, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
@@ -24,9 +24,11 @@ export default function EarningsPage() {
 /** The payouts as CSV, one row each, for the worker's own records. */
 function toCsv(rows: TransferRow[], title: (id: string) => string): string {
   const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const head = "paid_at,project,amount_ckb,status,payment_hash,preimage";
+  const head = "paid_at,project,amount,currency,status,payment_hash,preimage";
   const body = rows.map((t) =>
-    [t.paidAt ? new Date(t.paidAt).toISOString() : "", title(t.projectId), ckb(t.amount), t.status, t.paymentHash ?? "", t.preimage ?? ""].map(cell).join(","),
+    [t.paidAt ? new Date(t.paidAt).toISOString() : "", title(t.projectId), ckb(t.amount), t.currency ?? "CKB", t.status, t.paymentHash ?? "", t.preimage ?? ""]
+      .map(cell)
+      .join(","),
   );
   return [head, ...body].join("\n") + "\n";
 }
@@ -42,6 +44,7 @@ function Earnings() {
   const title = (id: string) => byId.get(id)?.title ?? id;
   const payouts = useMemo(() => earnings.data?.transfers.filter((t) => t.kind === "payout") ?? null, [earnings.data]);
   const e = earnings.data?.earnings;
+  const rusd = e?.byCurrency?.RUSD;
   const mine = (projects.data ?? []).filter((p) => p.standing.status !== "none");
 
   const download = () => {
@@ -56,7 +59,7 @@ function Earnings() {
     <div className="tf-in space-y-6">
       <PageHeader
         title="Earnings"
-        description="Every batch that passes its checks is paid to your Fiber node within seconds. Workers pay no fee; CKB testnet only."
+        description="Every batch that passes its checks is paid to your Fiber node within seconds, in the project's currency (CKB or RUSD). Workers pay no fee; CKB testnet only."
         actions={
           <Btn tone="outline" size="sm" onClick={download} disabled={!payouts || payouts.length === 0}>
             <Download className="size-4" aria-hidden="true" /> Download CSV
@@ -67,8 +70,31 @@ function Earnings() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          { label: "Paid to your node", value: e ? <CkbAmount value={ckb(e.paid, 2)} /> : "—", sub: e ? plural(e.payouts, "payout") : "" },
-          { label: "On its way", value: e ? <CkbAmount value={ckb(e.pending, 2)} /> : "—", sub: "sent once your channel is open" },
+          {
+            label: "Paid to your node",
+            value: e ? <Amount value={ckb(e.paid, 2)} /> : "—",
+            sub: rusd ? (
+              <>
+                and <Amount value={ckb(rusd.paid, 2)} currency="RUSD" />
+              </>
+            ) : e ? (
+              plural(e.payouts, "payout")
+            ) : (
+              ""
+            ),
+          },
+          {
+            label: "On its way",
+            value: e ? <Amount value={ckb(e.pending, 2)} /> : "—",
+            sub:
+              rusd && BigInt(rusd.pending) > 0n ? (
+                <>
+                  and <Amount value={ckb(rusd.pending, 2)} currency="RUSD" />
+                </>
+              ) : (
+                "sent once your channel is open"
+              ),
+          },
           { label: "Projects", value: projects.data ? mine.length : "—", sub: "tests taken or work done" },
           {
             label: "Best accuracy",

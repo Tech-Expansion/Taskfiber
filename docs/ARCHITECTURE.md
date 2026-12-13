@@ -202,6 +202,14 @@ sequenceDiagram
   address; a worker who comes back gets a new channel from that CKB (the grant is not given again while the node holds
   enough). `channel_opens.closed_at` and `close_reason` record it; events `channel.idle_closed`,
   `channel.idle_close_failed`.
+- **RUSD** (`server/domain/assets.ts`, 2026-12-13). A project is priced and paid in CKB or RUSD (`projects.currency`);
+  its funding invoice, payouts and refund are in it, and an invoice in another currency is refused. Channels are per
+  currency (`channel_opens.currency`). A worker's RUSD channel is opened by the platform with `WORKER_CHANNEL_RUSD`
+  (50) and accepted by the worker's node by itself (fnn's RUSD whitelist, from 10 RUSD) with no RUSD: the node brings
+  only its CKB reserve, about 180 CKB (browser nodes get `RUSD_RESERVE_GRANT_CKB`, 250). A requester's RUSD channel is
+  opened by the requester's own node with its RUSD, and TaskFiber's node accepts it by itself: fnn could not take
+  tokens from the accepting side (CKBolt's research, "dual-funded UDT channels"). When the platform's node cannot fund
+  an RUSD channel (no RUSD on chain), the request answers 503 and logs `channel.platform_cannot_fund`.
 
 ### A channel from the node's own CKB ("Open channel", 2026-12-07)
 

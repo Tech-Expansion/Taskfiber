@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { AccountGate } from "~/components/app/account-gate";
-import { Btn, Field, Input, Modal, Notice, Panel, TextArea } from "~/components/app/kit";
+import { Btn, Field, Help, Input, Modal, Notice, Panel, Segmented, TextArea } from "~/components/app/kit";
 import { Crumb, PageHeader } from "~/components/app/section-nav";
 import { parseItems, type DraftItem } from "~/components/requester/items-input";
 import { api, errorText } from "~/lib/api";
@@ -13,8 +13,9 @@ import { ckb, pct } from "~/lib/format";
 import { Labeler, type ShownItem } from "~/components/work/labeler";
 import { cn } from "~/lib/utils";
 import { DEFAULT_SETTINGS, minGoldItems } from "~/server/domain/config";
-import { estimateBudget, parseCkb } from "~/server/domain/money";
-import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
+import { estimateBudget, parseAmount } from "~/server/domain/money";
+import { RUSD_FAUCET_URL, type Currency } from "~/server/domain/assets";
+import { Amount, CkbMark } from "~/components/app/ckb-mark";
 import { EMPTY_DRAFT, draftToRequest, type FieldsDraft } from "~/components/requester/fields-draft";
 import { ProjectFields } from "~/components/requester/project-fields";
 import { TASK_NAMES, TASK_TYPES, type TaskType } from "~/server/domain/categories";
@@ -48,6 +49,8 @@ function NewProject() {
   const [instructions, setInstructions] = useState(INSTRUCTIONS.pairwise);
   const [labels, setLabels] = useState("cat, dog, other");
   const [price, setPrice] = useState("0.5");
+  // What the project is priced, funded and paid out in (server/domain/assets.ts).
+  const [currency, setCurrency] = useState<Currency>("CKB");
   const [items, setItems] = useState<DraftItem[]>([]);
   const [source, setSource] = useState<string | null>(null);
   const [sample, setSample] = useState<{ name: string; items: number; gold: number } | null>(null);
@@ -60,7 +63,7 @@ function NewProject() {
   const labelSet = taskType === "pairwise" ? ["A", "B"] : labels.split(",").map((l) => l.trim()).filter(Boolean);
   const gold = sample ? sample.gold : items.filter((i) => i.goldAnswer).length;
   const real = sample ? sample.items - sample.gold : items.length - gold;
-  const priceShannons = parseCkb(price);
+  const priceShannons = parseAmount(price);
   const estimate = useMemo(() => (priceShannons && real > 0 ? estimateBudget(real, priceShannons, DEFAULT_SETTINGS) : null), [priceShannons, real]);
   const need = minGoldItems(DEFAULT_SETTINGS);
 
@@ -144,7 +147,8 @@ function NewProject() {
           taskType,
           labelSet: taskType !== "pairwise" ? labelSet : undefined,
           instructions,
-          priceCkb: price,
+          currency,
+          price,
           ...draftToRequest(fields),
           ...(sample
             ? { sample: sample.name }
@@ -276,9 +280,49 @@ function NewProject() {
         <ProjectFields draft={fields} set={setField} steps={{ about: 3, quality: 4 }} />
         <div id="step-price" className="scroll-mt-24">
           <Panel label="5 · Price">
-            <Field label={<span className="inline-flex items-center gap-2">Price per label <CkbMark /></span>} hint="Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top.">
-              <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
-            </Field>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-white">
+                  Paid in
+                  <Help align="left">
+                    CKB is the network&apos;s own coin. RUSD is a dollar stablecoin on CKB testnet (Stable++): 1 RUSD is meant to stay about 1 US dollar,
+                    so the price of a label does not move with the CKB price. Workers are paid in the currency you pick.
+                  </Help>
+                </span>
+                <Segmented<Currency>
+                  label="Currency the project is paid in"
+                  value={currency}
+                  onChange={(c) => {
+                    setCurrency(c);
+                    // The usual starting price of each currency, unless one was typed.
+                    if (c === "RUSD" && price === "0.5") setPrice("0.05");
+                    if (c === "CKB" && price === "0.05") setPrice("0.5");
+                  }}
+                  options={[
+                    { value: "CKB", label: "CKB" },
+                    { value: "RUSD", label: "RUSD (stablecoin)" },
+                  ]}
+                />
+              </div>
+              <Field
+                label={<span className="inline-flex items-center gap-2">Price per label {currency === "CKB" ? <CkbMark /> : <span className="text-xs font-semibold text-emerald-300/90">RUSD</span>}</span>}
+                hint={
+                  currency === "CKB" ? (
+                    "Testnet CKB. Workers keep 100% of it; the 12% platform fee is on top."
+                  ) : (
+                    <>
+                      Testnet RUSD. Workers keep 100%; the 12% fee is on top. Your node needs the budget in RUSD (
+                      <a href={RUSD_FAUCET_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                        Stable++ faucet
+                      </a>
+                      ).
+                    </>
+                  )
+                }
+              >
+                <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+              </Field>
+            </div>
           </Panel>
         </div>
       </div>
@@ -298,13 +342,13 @@ function NewProject() {
             <Row k="Items to label" v={String(real)} />
             <Row k="Gold check items" v={`${gold} (need ${need}+)`} warn={gold < need} />
             <Row k={`Labels (× ${DEFAULT_SETTINGS.expectedLabelsPerItem}, an estimate)`} v={estimate ? `${estimate.expectedLabels}` : "—"} />
-            <Row k="Worker rewards" v={estimate ? <CkbAmount value={ckb(estimate.labels, 4)} /> : "—"} />
-            <Row k="Gold overhead (~10%)" v={estimate ? <CkbAmount value={ckb(estimate.goldOverhead, 4)} /> : "—"} />
-            <Row k="Platform fee (12%)" v={estimate ? <CkbAmount value={ckb(estimate.fee, 4)} /> : "—"} />
+            <Row k="Worker rewards" v={estimate ? <Amount value={ckb(estimate.labels, 4)} currency={currency} /> : "—"} />
+            <Row k="Gold overhead (~10%)" v={estimate ? <Amount value={ckb(estimate.goldOverhead, 4)} currency={currency} /> : "—"} />
+            <Row k="Platform fee (12%)" v={estimate ? <Amount value={ckb(estimate.fee, 4)} currency={currency} /> : "—"} />
             <div className="border-t border-white/10 pt-3">
               <div className="flex items-baseline justify-between">
                 <span className="font-sans font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">Fund once</span>
-                <span className="font-display text-3xl text-white tabular">{estimate ? ckb(estimate.total, 2) : "—"}</span>
+                <span className="font-display text-3xl text-white tabular">{estimate ? <Amount value={ckb(estimate.total, 2)} currency={currency} /> : "—"}</span>
               </div>
               <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">You pay only for labels that were paid to workers, plus 12%. The rest is refunded over Fiber when you close the project.</p>
             </div>
@@ -329,7 +373,7 @@ function NewProject() {
               ["Items", `${real} to label · ${gold} hidden check items`],
               ["Workers", `${fields.qualificationPass} of ${DEFAULT_SETTINGS.qualificationItems} to qualify · ${pct(fields.minAccuracy)} minimum accuracy · ${fields.batchMinutes} minutes a batch`],
               ["Visibility", fields.visibility === "public" ? "Public: in every worker's list" : "Unlisted: only people with the link"],
-              ["Price", priceShannons ? `${ckb(priceShannons, 4)} CKB per label · 12% platform fee on top` : "—"],
+              ["Price", priceShannons ? `${ckb(priceShannons, 4)} ${currency} per label · 12% platform fee on top` : "—"],
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 py-2.5">
@@ -339,7 +383,7 @@ function NewProject() {
           ))}
           <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-4 py-3">
             <dt className="text-muted-foreground">Fund once</dt>
-            <dd className="text-2xl font-semibold tabular text-white">{estimate ? <CkbAmount value={ckb(estimate.total, 2)} /> : "—"}</dd>
+            <dd className="text-2xl font-semibold tabular text-white">{estimate ? <Amount value={ckb(estimate.total, 2)} currency={currency} /> : "—"}</dd>
           </div>
         </dl>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">

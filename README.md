@@ -12,6 +12,8 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 - **Requesters** fund a project once over Fiber, watch it fill up, and download only results that have been paid for.
   They close the project to get the unspent budget refunded over Fiber. From the pages, or from code: API keys,
   webhooks and their own fnn node ([docs/API.md](docs/API.md), `/developers`).
+- **CKB or RUSD.** A project is priced and paid in CKB or in RUSD, a dollar stablecoin on CKB testnet, each over its
+  own Fiber channels.
 - **Rules, not reviewers.** Qualification (8/10), hidden gold items, rolling accuracy ≥ 80%, trust tiers, a 20% audit,
   trust-weighted tiebreaks, needs-review. docs/PRD.md has the details.
 
@@ -93,6 +95,8 @@ see docs/DEPLOY.md.
 ### Known limitations
 
 - CKB testnet only. The faucet gives one address at most 300,000 testnet CKB a month.
+- RUSD needs RUSD on the platform node (for workers' channels) and on the requester's node, which opens its own RUSD
+  channel to fund a project: get it from the Stable++ testnet faucet. Cash out closes CKB channels only.
 - A worker's Fiber node runs in the browser tab: closing or reloading the tab stops it, and payouts wait until it is
   back. It needs Chrome or Edge, Firefox 145+, or Safari 16.4+.
 - Locally, the browser node reaches the platform node at 127.0.0.1, so open the site on the computer that runs it,

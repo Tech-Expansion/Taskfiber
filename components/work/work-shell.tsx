@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAccount } from "~/components/app/account-provider";
 import { stickyAside, usePoll } from "~/components/app/kit";
 import { SectionNav, type SectionNavGroup } from "~/components/app/section-nav";
-import { STANDING, useAutoPayoutSetup, type WorkerProject } from "~/components/work/worker-side";
+import { payoutCurrencies, STANDING, useAutoPayoutSetup, type WorkerProject } from "~/components/work/worker-side";
 import { api } from "~/lib/api";
 import { cn } from "~/lib/utils";
 
@@ -22,8 +22,7 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const projects = usePoll(() => (id ? api<{ projects: WorkerProject[] }>("/api/work/projects").then((r) => r.projects) : Promise.resolve(null)), 10_000, [id, pathname]);
   const mine = (projects.data ?? []).filter((p) => p.standing.status === "active" || p.standing.status === "qualifying");
-  const qualified = !!projects.data?.some((p) => p.standing.status === "active" || p.standing.status === "blocked");
-  useAutoPayoutSetup(qualified);
+  useAutoPayoutSetup(payoutCurrencies(projects.data));
 
   const groups: SectionNavGroup[] = [
     {

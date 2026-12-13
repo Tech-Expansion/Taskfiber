@@ -148,7 +148,7 @@ describe("a worker's RUSD payout channel", () => {
     const opened = await requestChannel(w.ctx, account.id, "worker", "worker", { currency: "RUSD" });
     expect(opened).toMatchObject({ currency: "RUSD", peerShare: 0n, autoAccept: true });
     const listed = w.payments.channelList.find((c) => c.channelId === opened.temporaryChannelId)!;
-    expect(listed).toMatchObject({ currency: "RUSD", localBalance: 100n * RUSD });
+    expect(listed).toMatchObject({ currency: "RUSD", localBalance: 50n * RUSD });
     expect(one<{ currency: string; ref: string }>(w.ctx.db, "SELECT currency, ref FROM channel_opens WHERE temporary_channel_id = ?", opened.temporaryChannelId)).toEqual({
       currency: "RUSD",
       ref: "worker:RUSD",
@@ -163,7 +163,7 @@ describe("a worker's RUSD payout channel", () => {
       opened.temporaryChannelId,
     );
     view = await setupView(w.ctx, account.id, "worker", "worker", "RUSD");
-    expect(view.channel).toMatchObject({ status: "ready", platformCanSend: 100n * RUSD });
+    expect(view.channel).toMatchObject({ status: "ready", platformCanSend: 50n * RUSD });
     await expect(requestChannel(w.ctx, account.id, "worker", "worker", { currency: "RUSD" })).rejects.toThrow(/already has an RUSD channel with TaskFiber that is ready/);
   });
 

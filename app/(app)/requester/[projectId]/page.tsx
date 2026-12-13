@@ -14,7 +14,8 @@ import { usePlatformChannels } from "~/components/node/node-wallet";
 import { Qr } from "~/components/requester/qr";
 import { api, errorText } from "~/lib/api";
 import { ago, ckb, pct, plural, short } from "~/lib/format";
-import { CkbAmount, CkbMark } from "~/components/app/ckb-mark";
+import { Amount, CkbMark } from "~/components/app/ckb-mark";
+import { RUSD_FAUCET_URL } from "~/server/domain/assets";
 import { DetailsPanel, type RequesterDetails, type RequesterRules } from "~/components/requester/details-panel";
 import { TASK_NAMES, type TaskType } from "~/server/domain/categories";
 
@@ -25,7 +26,10 @@ interface Dashboard {
     taskType: TaskType;
     labelSet: string[];
     status: "funding" | "active" | "closing" | "closed";
+    /** Per label, in `currency`. */
     price: string;
+    /** What the project is priced, funded and paid out in (absent from servers before RUSD: CKB). */
+    currency?: Currency;
     instructions: string;
     details: RequesterDetails;
     settings: RequesterRules;
@@ -39,6 +43,9 @@ interface Dashboard {
   payouts: { paid: number; pending: number };
   model: { agreed: number; compared: number } | null;
 }
+
+type Currency = "CKB" | "RUSD";
+const currencyOf = (d: Dashboard): Currency => d.project.currency ?? "CKB";
 
 interface ResultRow {
   itemId: string;
@@ -104,7 +111,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         title={p.title}
         description={
           <>
-            {TASK_NAMES[p.taskType]} · <CkbAmount value={ckb(p.price, 4)} /> per label
+            {TASK_NAMES[p.taskType]} · <Amount value={ckb(p.price, 4)} currency={currencyOf(d)} /> per label
           </>
         }
         actions={
@@ -121,8 +128,14 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         // pays it. The node's panel moves to Settings once the project is live.
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <FundingPanel d={d} onChange={reload} />
-          {/* A channel that can pay this budget: the budget, plus the reserve the channel keeps (about 100 CKB) and some room. */}
-          {!demo && <NodePanel purpose="requester" suggestShareCkb={Math.ceil(Number(BigInt(d.estimate.total)) / 1e8 + 105)} />}
+          {/* A channel that can pay this budget: the budget, plus the reserve the channel keeps (about 100 CKB) and some room. An
+              RUSD project's channel is opened by the node itself with its RUSD (FundingPanel), not from "Open channel". */}
+          {!demo &&
+            (currencyOf(d) === "CKB" ? (
+              <NodePanel purpose="requester" suggestShareCkb={Math.ceil(Number(BigInt(d.estimate.total)) / 1e8 + 105)} />
+            ) : (
+              <NodePanel purpose="requester" currency={currencyOf(d)} />
+            ))}
         </div>
       )}
 
@@ -133,7 +146,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
         </Kpi>
         <Kpi label="Labels paid" value={d.counts.labelsPaid} sub={`${plural(d.payouts.paid, "payout")} · ${d.payouts.pending} on the way`} />
         <Kpi label="Workers" value={d.workers.active} sub={`qualified · ${d.workers.blocked} blocked`} />
-        <Kpi label="Budget spent" value={<CkbAmount value={ckb(spent, 2)} />} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} left`}>
+        <Kpi label="Budget spent" value={<Amount value={ckb(spent, 2)} currency={currencyOf(d)} />} sub={`of ${ckb(d.escrow.funded, 2)} · ${ckb(d.escrow.available, 2)} left`}>
           <Bar className="mt-2" value={Number(spent)} max={Number(BigInt(d.escrow.funded) || 1n)} />
         </Kpi>
         <Kpi label="Finishes in" value={pace.eta} sub={pace.note} />
@@ -195,7 +208,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
 
         <TabsContent value="workers">
           <Panel label="Workers on this project" right={<span className="text-xs text-muted-foreground">codes are per project; no account is shown</span>}>
-            <WorkersTable rows={insights.data?.workers ?? null} />
+            <WorkersTable rows={insights.data?.workers ?? null} currency={currencyOf(d)} />
           </Panel>
         </TabsContent>
 
@@ -209,7 +222,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
                     <Dot tone={e.level === "error" ? "bad" : e.level === "warn" ? "warn" : e.kind.endsWith(".paid") ? "ok" : "idle"} />
                   </span>
                   {/* Wraps rather than cuts: on a phone a line is longer than the panel. */}
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{describe(e)}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{describe(e, currencyOf(d))}</span>
                 </li>
               ))}
             </ul>
@@ -229,7 +242,7 @@ function ProjectDashboard({ projectId }: { projectId: string }) {
               </Panel>
             ) : (
               <>
-                {p.status === "active" && <TopUpPanel projectId={projectId} onChange={reload} />}
+                {p.status === "active" && <TopUpPanel projectId={projectId} currency={currencyOf(d)} onChange={reload} />}
                 <ClosePanel d={d} refunds={data.refunds} onChange={reload} />
               </>
             )}
@@ -380,7 +393,7 @@ function EscrowPanel({ d }: { d: Dashboard }) {
         ).map(([k, v]) => (
           <div key={k} className="flex justify-between">
             <span className="text-muted-foreground">{k}</span>
-            <CkbAmount className="tabular" value={ckb(v, 4)} />
+            <Amount className="tabular" value={ckb(v, 4)} currency={currencyOf(d)} />
           </div>
         ))}
       </div>
@@ -436,7 +449,7 @@ const WORKER_STATUS: Record<Insights["workers"][number]["status"], { text: strin
 };
 
 /** Each worker's standing and pay on this project (Labelbox's Performance tab, Label Studio's members table). */
-function WorkersTable({ rows }: { rows: Insights["workers"] | null }) {
+function WorkersTable({ rows, currency }: { rows: Insights["workers"] | null; currency: Currency }) {
   if (!rows) return <Spinner />;
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No worker has taken the qualification test yet.</p>;
   return (
@@ -473,7 +486,7 @@ function WorkersTable({ rows }: { rows: Insights["workers"] | null }) {
               <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">{w.labels}</td>
               <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">{w.accuracy === null ? "—" : pct(w.accuracy)}</td>
               <td className="whitespace-nowrap px-1 py-2.5 text-right tabular">
-                <CkbAmount value={ckb(w.paid, 2)} />
+                <Amount value={ckb(w.paid, 2)} currency={currency} />
               </td>
               <td className="whitespace-nowrap px-1 py-2.5 text-right text-muted-foreground">{ago(w.lastActiveAt)}</td>
             </tr>
@@ -484,11 +497,11 @@ function WorkersTable({ rows }: { rows: Insights["workers"] | null }) {
   );
 }
 
-function describe(e: { kind: string; data: string | null }): string {
+function describe(e: { kind: string; data: string | null }, currency: Currency): string {
   const d = e.data ? (JSON.parse(e.data) as Record<string, unknown>) : {};
   switch (e.kind) {
     case "funding.paid":
-      return `Funded ${ckb(String(d.amount ?? 0), 4)} CKB over Fiber`;
+      return `Funded ${ckb(String(d.amount ?? 0), 4)} ${currency} over Fiber`;
     case "batch.issued":
       return `Batch issued (${d.real} items + ${d.gold} hidden checks)`;
     case "batch.passed":
@@ -496,13 +509,13 @@ function describe(e: { kind: string; data: string | null }): string {
     case "batch.failed":
       return `Batch not paid: ${d.failure === "low_accuracy" ? "accuracy below 80%" : "a hidden check was wrong"}`;
     case "payout.paid":
-      return `Worker paid ${ckb(String(d.amount ?? 0), 4)} CKB · ${short(String(d.paymentHash ?? ""), 6, 4)}`;
+      return `Worker paid ${ckb(String(d.amount ?? 0), 4)} ${currency} · ${short(String(d.paymentHash ?? ""), 6, 4)}`;
     case "worker.blocked":
       return `A worker was blocked (accuracy ${pct(Number(d.accuracy))})`;
     case "worker.audit_miss":
       return "An audit disagreed with a high-trust label";
     case "refund.paid":
-      return `Refunded ${ckb(String(d.amount ?? 0), 4)} CKB over Fiber`;
+      return `Refunded ${ckb(String(d.amount ?? 0), 4)} ${currency} over Fiber`;
     case "item.needs_review":
       return "An item needs your review (three different labels)";
     default:
@@ -519,7 +532,8 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
   const [invoice, setInvoice] = useState<{ invoice: string; amount: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const setup = n.setup[`requester:${d.project.id}`];
-  const { canPay } = usePlatformChannels();
+  const currency = currencyOf(d);
+  const { canPay } = usePlatformChannels(currency);
   const covered = canPay >= BigInt(d.estimate.total);
 
   const getInvoice = async () => {
@@ -550,10 +564,13 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
     <Panel label="Fund the project">
       <div className="space-y-4" data-funding-panel>
         <div className="font-display text-4xl text-white tabular">
-          <CkbAmount value={ckb(d.estimate.total, 4)} />
+          <Amount value={ckb(d.estimate.total, 4)} currency={currency} />
         </div>
         <div className="space-y-1 text-xs text-muted-foreground">
-          <div>{d.counts.items} items × {1.4} labels (estimate) × <CkbAmount value={ckb(d.project.price, 4)} /> = <CkbAmount value={ckb(d.estimate.labels, 4)} /></div>
+          <div>
+            {d.counts.items} items × {1.4} labels (estimate) × <Amount value={ckb(d.project.price, 4)} currency={currency} /> ={" "}
+            <Amount value={ckb(d.estimate.labels, 4)} currency={currency} />
+          </div>
           <div>+ gold overhead {ckb(d.estimate.goldOverhead, 4)} + platform fee 12% {ckb(d.estimate.fee, 4)}</div>
           <div>Unspent budget is refunded over Fiber when you close the project.</div>
         </div>
@@ -569,10 +586,20 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
             </Btn>
             <p className="text-xs leading-relaxed text-muted-foreground" data-funding-route={covered ? "channel" : "setup"}>
               {covered ? (
-                <>Your channels with TaskFiber can pay <CkbAmount value={ckb(canPay, 2)} />: the budget goes over them at once.</>
+                <>
+                  Your {currency} channels with TaskFiber can pay <Amount value={ckb(canPay, 2)} currency={currency} />: the budget goes over them at once.
+                </>
+              ) : currency === "RUSD" ? (
+                <>
+                  Your node opens an RUSD channel to TaskFiber with the budget, then pays from it. It needs the RUSD on chain (from the{" "}
+                  <a href={RUSD_FAUCET_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    Stable++ faucet
+                  </a>
+                  , to the address in Your Fiber node), and TaskFiber sends it about 250 testnet CKB for the channel.
+                </>
               ) : (
                 <>
-                  Your channels with TaskFiber can pay <CkbAmount value={ckb(canPay, 2)} />, less than the budget. TaskFiber first sends your
+                  Your channels with TaskFiber can pay <Amount value={ckb(canPay, 2)} />, less than the budget. TaskFiber first sends your
                   node testnet CKB and opens a channel sized to it (about a minute), then your node pays. Or open a channel from your
                   node&apos;s own CKB in Your Fiber node.
                 </>
@@ -580,7 +607,8 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
             </p>
           </div>
         )}
-        {setup && setup.step !== "ready" && setup.step !== "error" && (
+        {setup && setup.step === "need-funds" && <Notice tone="warn">{setup.detail}</Notice>}
+        {setup && setup.step !== "ready" && setup.step !== "error" && setup.step !== "need-funds" && (
           <p className="text-xs text-muted-foreground">
             <Spinner className="mr-2 align-middle" />
             {setup.detail ?? setup.step}
@@ -616,7 +644,7 @@ function FundingPanel({ d, onChange }: { d: Dashboard; onChange: () => void }) {
  * otherwise after a channel sized to the top-up (grant, then the platform's channel, ref "topup:<fundingId>").
  * Or from any other Fiber node, with the invoice shown.
  */
-function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () => void }) {
+function TopUpPanel({ projectId, currency, onChange }: { projectId: string; currency: Currency; onChange: () => void }) {
   const n = useFiberNode();
   const [amount, setAmount] = useState("10");
   const [funding, setFunding] = useState<{ id: string; invoice: string } | null>(null);
@@ -625,7 +653,7 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
   const topUp = async () => {
     setBusy(true);
     try {
-      const r = await api<{ funding: { id: string; invoice: string } }>(`/api/projects/${projectId}/funding`, { body: { amountCkb: amount } });
+      const r = await api<{ funding: { id: string; invoice: string } }>(`/api/projects/${projectId}/funding`, { body: { amount } });
       setFunding(r.funding);
       if (n.state.phase !== "running") return;
       let paid = await n.pay(r.funding.invoice);
@@ -635,7 +663,7 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
         paid = ready ? await n.pay(r.funding.invoice) : { ok: false, error: "the channel for the top-up is not ready" };
       }
       if (paid.ok) {
-        toast.success(`Topped up ${amount} CKB over Fiber.`);
+        toast.success(`Topped up ${amount} ${currency} over Fiber.`);
         setFunding(null);
         onChange();
       } else toast.error(`Payment failed: ${paid.error}. You can pay the invoice from another Fiber node.`);
@@ -650,7 +678,7 @@ function TopUpPanel({ projectId, onChange }: { projectId: string; onChange: () =
       <div className="flex gap-2">
         <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
         <Btn onClick={() => void topUp()} disabled={busy}>
-          {busy ? "Working" : <>Add <CkbMark /></>}
+          {busy ? "Working" : currency === "CKB" ? <>Add <CkbMark /></> : <>Add {currency}</>}
         </Btn>
       </div>
       {progress && progress.step !== "ready" && (
@@ -690,7 +718,8 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
       {d.project.status === "active" ? (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Stops new batches. Once open batches finish, the <CkbAmount value={ckb(d.escrow.available, 4)} /> not spent goes back to your Fiber node.
+            Stops new batches. Once open batches finish, the <Amount value={ckb(d.escrow.available, 4)} currency={currencyOf(d)} /> not spent goes back to your Fiber
+            node.
           </p>
           <Btn tone="danger" onClick={() => void close()} disabled={busy}>
             Close project
@@ -703,7 +732,7 @@ function ClosePanel({ d, refunds, onChange }: { d: Dashboard; refunds: ProjectDa
             <div key={r.id} className="space-y-1">
               <div className="flex items-center gap-2 text-xs">
                 <Dot tone={r.status === "paid" ? "ok" : "busy"} />
-                Refund <CkbAmount value={ckb(r.amount, 4)} /> · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
+                Refund <Amount value={ckb(r.amount, 4)} currency={currencyOf(d)} /> · {r.status === "paid" ? "paid" : r.status === "awaiting_invoice" ? "waiting for your node's invoice" : r.status}
               </div>
               {r.paymentHash && <CopyValue value={r.paymentHash} display={short(r.paymentHash, 10, 6)} />}
               {r.status !== "paid" && n.state.phase !== "running" && (

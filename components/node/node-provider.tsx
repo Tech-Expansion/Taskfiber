@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNodeController } from "~/components/node/use-node-controller";
 import { useNodeKey, type NodeKey } from "@/components/app/fiber-node/use-node-key";
 import { readBrowserNodeConfig } from "@/lib/wallets/fiber-browser/config";
+import { CkbRpcClient } from "@/lib/wallets/fiber-browser/ckb-rpc";
 import { FIBER_CURRENCY } from "@/lib/wallets/fiber-browser/constants";
 import { acceptHubChannel, HUB_ACCEPT_MESSAGE } from "@/lib/wallets/fiber-browser/hub-accept";
 import { dialHub } from "@/lib/wallets/fiber-browser/hub-link";
@@ -23,7 +24,9 @@ import { openingDetail } from "~/components/node/setup-text";
  * - registers it with the platform (node id and funding lock, for grants);
  * - keeps it connected to the platform's node over WebSocket;
  * - answers invoice requests: every payout and refund waiting for this account gets an invoice made by this node;
- * - sets up the channel the platform pays into (grant → open → accept, docs/ARCHITECTURE.md "Node setup");
+ * - sets up the channel the platform pays into (grant → open → accept, docs/ARCHITECTURE.md "Node setup"), one per
+ *   currency: a worker's RUSD channel is accepted by the node by itself (fnn's RUSD whitelist), and a requester's RUSD
+ *   channel is opened by this node with its own RUSD (server/services/nodes.ts);
  * - pays the platform's funding invoices.
  * The keys never leave the browser: they are encrypted with the visitor's password (CKBolt keystore).
  */
@@ -35,7 +38,13 @@ export interface PlatformInfo {
   payments: "fiber" | "fake";
 }
 
-export type SetupStep = "idle" | "grant" | "grant-sent" | "channel" | "accepting" | "opening" | "ready" | "error";
+export type SetupStep = "idle" | "grant" | "grant-sent" | "channel" | "accepting" | "need-funds" | "opening" | "ready" | "error";
+
+export type Currency = "CKB" | "RUSD";
+
+/** The key of a setup in `setup`: "worker", "worker:RUSD", or "requester:<ref>". */
+export const setupKey = (purpose: "worker" | "requester", ref?: string, currency: Currency = "CKB"): string =>
+  purpose === "worker" ? (currency === "CKB" ? "worker" : `worker:${currency}`) : `requester:${ref}`;
 
 export interface SetupProgress {
   step: SetupStep;
@@ -62,9 +71,10 @@ interface NodeCtx {
   setup: Record<string, SetupProgress>;
   /**
    * Sets up the channel for a purpose and ref. A ref "own:<id>" is a channel paid with the node's own CKB ("Open
-   * channel"): no grant, and `shareCkb` is what the node puts in.
+   * channel"): no grant, and `shareCkb` is what the node puts in. A worker's `currency` picks its CKB or RUSD payout
+   * channel; a requester's is the project's.
    */
-  ensureSetup: (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number }) => Promise<boolean>;
+  ensureSetup: (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number; currency?: Currency }) => Promise<boolean>;
   pay: (invoice: string) => Promise<{ ok: boolean; error: string | null }>;
   invoicesAnswered: number;
   responderError: string | null;
@@ -77,10 +87,20 @@ const Ctx = createContext<NodeCtx | null>(null);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hex32 = () => "0x" + Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
 const SETUP_TIMEOUT_MS = 15 * 60_000;
+/** After this node opens a requester's RUSD channel, how long the run waits for TaskFiber's node to list it before trying again. */
+const SELF_OPEN_WAIT_MS = 3 * 60_000;
+/** Base units (8 decimals, CKB and RUSD alike) → "12.5". */
+const units = (n: bigint): string => {
+  const frac = (n % 100_000_000n).toString().padStart(8, "0").replace(/0+$/, "");
+  return `${n / 100_000_000n}${frac ? `.${frac}` : ""}`;
+};
+
+type UdtScript = { codeHash: string; hashType: "type" | "data" | "data1" | "data2"; args: string };
 
 export function NodeProvider({ children }: { children: ReactNode }) {
   const { account } = useAccount();
   const config = useMemo(() => readBrowserNodeConfig(), []);
+  const rpc = useMemo(() => new CkbRpcClient(config.ckbRpcUrl), [config]);
   const key = useNodeKey(config.network);
   const { controller, state } = useNodeController(config);
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
@@ -168,7 +188,9 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     const loop = async () => {
       while (!stop) {
         try {
-          const { requests } = await api<{ requests: { transferId: string; amount: string; description: string }[] }>("/api/invoice-requests");
+          const { requests } = await api<{ requests: { transferId: string; amount: string; description: string; udtTypeScript: UdtScript | null }[] }>(
+            "/api/invoice-requests",
+          );
           for (const r of requests) {
             if (inFlight.current.has(r.transferId)) continue;
             inFlight.current.add(r.transferId);
@@ -179,7 +201,8 @@ export function NodeProvider({ children }: { children: ReactNode }) {
                 preimage: hex32(),
                 expirySeconds: 3_600,
                 description: r.description,
-                udtTypeScript: null,
+                // An RUSD payout or refund: the invoice names RUSD's type script (the server checks it).
+                udtTypeScript: r.udtTypeScript ?? null,
               });
               await api(`/api/transfers/${r.transferId}/invoice`, { body: { invoice: created.invoice } });
               setInvoicesAnswered((n) => n + 1);
@@ -214,23 +237,63 @@ export function NodeProvider({ children }: { children: ReactNode }) {
     setSetup((s) => (s[k]?.step === step && s[k]?.detail === detail ? s : { ...s, [k]: { step, detail } }));
   }, []);
 
+  /**
+   * A requester's RUSD channel: this node opens it to TaskFiber's node with its own RUSD (the platform's node accepts it
+   * by itself from 10 RUSD). First checks the node holds the RUSD and the CKB for its reserve on chain, and says what is
+   * missing (the run keeps looking, so RUSD sent from the faucet meanwhile is picked up). Answers whether it opened.
+   */
+  const selfOpen = useCallback(
+    async (k: string, plan: NonNullable<SetupView["selfOpen"]>): Promise<boolean> => {
+      const n = controller.node;
+      if (!n || !platform || !plan.udtTypeScript) return false;
+      const lock = (await n.info()).fundingLockScript;
+      const share = BigInt(plan.share);
+      const [rusd, ckbBalance] = await Promise.all([rpc.tokenAmount(lock, plan.udtTypeScript), rpc.spendableCapacity(lock)]);
+      if (rusd < share) {
+        progress(
+          k,
+          "need-funds",
+          `Your node needs ${units(share)} RUSD on chain to open this channel (it has ${units(rusd)}). Get testnet RUSD at the Stable++ faucet for your node's address (in the node menu); this page goes on once it arrives.`,
+        );
+        return false;
+      }
+      if (ckbBalance < BigInt(plan.ckbNeeded)) {
+        progress(k, "need-funds", `Your node needs ${units(BigInt(plan.ckbNeeded))} CKB on chain for its side's reserve (it has ${units(ckbBalance)}).`);
+        return false;
+      }
+      progress(k, "channel", "Your node is opening an RUSD channel to TaskFiber's node.");
+      try {
+        await n.openChannel({ peerId: platform.nodeId.replace(/^0x/, "").toLowerCase(), fundingAmount: share, isPublic: false, udtTypeScript: plan.udtTypeScript });
+      } catch (e) {
+        progress(k, "error", `Your node could not open the RUSD channel: ${errorText(e)}`);
+        return false;
+      }
+      progress(k, "opening", "Your node opened the channel. Its funding transaction is confirming on CKB testnet.");
+      return true;
+    },
+    [controller, platform, rpc, progress],
+  );
+
   /** Grant → channel → accept, until the platform's channel to this node is ready. Safe to call again: one run per key. */
   const ensureSetup = useCallback(
-    (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number }) => {
-      const k = purpose === "worker" ? "worker" : `requester:${ref}`;
+    (purpose: "worker" | "requester", ref?: string, opts?: { shareCkb?: number; currency?: Currency }) => {
+      const currency: Currency = opts?.currency ?? "CKB";
+      const k = setupKey(purpose, ref, currency);
       const running = setupRuns.current.get(k);
       if (running) return running;
       // A channel paid with the node's own CKB: no grant to ask for, and nothing to wait out when the node lacks CKB.
       const own = purpose === "requester" && (ref ?? "").startsWith("own:");
       const run = (async () => {
         const end = Date.now() + SETUP_TIMEOUT_MS;
-        const query = purpose === "worker" ? "purpose=worker" : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
+        const query = purpose === "worker" ? `purpose=worker&currency=${currency}` : `purpose=requester&ref=${encodeURIComponent(ref ?? "")}`;
         let accepted: string | null = null;
         let askedRefill = false;
         // When this run first saw the channel opening, to say so if it takes far longer than usual (setup-text.ts).
         let openingSince: number | null = null;
         // A channel TaskFiber opened that this node could not accept yet (its open arrived late): accepted again next round.
         let pendingAccept: { temporaryChannelId: string; fundingAmount: bigint } | null = null;
+        // When this run opened a requester's RUSD channel itself: not again while TaskFiber's node has not listed it yet.
+        let selfOpenedAt: number | null = null;
         while (Date.now() < end) {
           if (!controller.node) {
             progress(k, "error", "Start your Fiber node first.");
@@ -248,17 +311,31 @@ export function NodeProvider({ children }: { children: ReactNode }) {
               progress(k, "opening", openingDetail(Date.now() - openingSince));
             } else if (action === "ask-grant") {
               progress(k, "grant", "Asking TaskFiber for testnet CKB for your node's channel reserve.");
-              await api("/api/node/grant", { body: { purpose, ref } });
+              await api("/api/node/grant", { body: { purpose, ref, currency } });
             } else if (action === "wait-grant") {
               progress(k, "grant-sent", view.grant?.txHash ? `Grant transaction ${view.grant.txHash.slice(0, 12)}… is confirming.` : "The grant is queued.");
+            } else if (action === "self-open" && view.selfOpen) {
+              if (selfOpenedAt !== null && Date.now() - selfOpenedAt < SELF_OPEN_WAIT_MS) {
+                progress(k, "opening", "Your node opened the channel. Its funding transaction is confirming on CKB testnet.");
+              } else if (await selfOpen(k, view.selfOpen)) {
+                selfOpenedAt = Date.now();
+              }
             } else {
               try {
                 let target: { temporaryChannelId: string; fundingAmount: bigint } | null = pendingAccept;
                 if (action === "open-channel" || !target) {
                   progress(k, "channel", "Asking TaskFiber's node to open a channel to yours.");
-                  const { temporaryChannelId, peerShare } = await api<{ temporaryChannelId: string; peerShare: string }>("/api/node/channel", {
-                    body: { purpose, ref, ...(opts?.shareCkb === undefined ? {} : { shareCkb: opts.shareCkb }) },
-                  });
+                  const { temporaryChannelId, peerShare, autoAccept } = await api<{ temporaryChannelId: string; peerShare: string; autoAccept?: boolean }>(
+                    "/api/node/channel",
+                    { body: { purpose, ref, ...(purpose === "worker" ? { currency } : {}), ...(opts?.shareCkb === undefined ? {} : { shareCkb: opts.shareCkb }) } },
+                  );
+                  // An RUSD channel: this node's fnn accepts it by itself (its RUSD whitelist), putting in no RUSD.
+                  if (autoAccept) {
+                    accepted = temporaryChannelId;
+                    progress(k, "opening", "TaskFiber opened an RUSD channel to your node, which accepts it by itself. Its funding transaction is confirming on CKB testnet.");
+                    await sleep(4_000);
+                    continue;
+                  }
                   target = { temporaryChannelId, fundingAmount: BigInt(peerShare) };
                 }
                 progress(k, "accepting", "Your node is accepting the channel.");
@@ -316,7 +393,7 @@ export function NodeProvider({ children }: { children: ReactNode }) {
       void run.finally(() => setupRuns.current.delete(k));
       return run;
     },
-    [controller, progress, dialAddrs],
+    [controller, progress, dialAddrs, selfOpen],
   );
 
   const pay = useCallback(

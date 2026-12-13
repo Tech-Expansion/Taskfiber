@@ -25,6 +25,14 @@ describe("nextSetupAction", () => {
     expect(nextSetupAction(view({ status: "requested", temp: "0xa" }), { accepted: null, pendingAccept: "0xa" })).toBe("accept-again");
   });
 
+  it("has a requester's node open its RUSD channel itself, after the grant for its reserve", () => {
+    const selfOpen = { share: "1000000000", ckbNeeded: "24200000000", udtTypeScript: { codeHash: "0x" + "1".repeat(64), hashType: "type" as const, args: "0x01" } };
+    expect(nextSetupAction({ ...view({ grant: null }), currency: "RUSD", selfOpen }, none)).toBe("ask-grant");
+    expect(nextSetupAction({ ...view({}), currency: "RUSD", selfOpen }, none)).toBe("self-open");
+    expect(nextSetupAction({ ...view({ status: "opening" }), currency: "RUSD", selfOpen }, none)).toBe("opening");
+    expect(nextSetupAction({ ...view({ status: "ready" }), currency: "RUSD", selfOpen }, none)).toBe("ready");
+  });
+
   it("goes straight to the channel when it is paid with the node's own CKB (no grant)", () => {
     const own = { ...view({ grant: null }), grantNeeded: false };
     expect(nextSetupAction(own, none)).toBe("open-channel");
