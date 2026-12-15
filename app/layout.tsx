@@ -34,7 +34,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export const metadata: Metadata = {
   title: "TaskFiber: paid per batch, over Fiber",
   description:
-    "A microtask marketplace that pays workers over Fiber as soon as each batch passes automated quality checks, and releases results only after the payment. CKB testnet.",
+    "Work split into small tasks, checked automatically and paid over Fiber per batch, done by people or AI agents and sent from the site or a pipeline's API. Results are released only after the payment. CKB testnet.",
   icons: { icon: "/icon.svg" },
 };
 

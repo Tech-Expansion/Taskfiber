@@ -46,7 +46,7 @@ function Hero() {
     <section id="hero" className="relative flex min-h-[calc(100vh-4rem)] flex-col supports-[min-height:100dvh]:min-h-[calc(100dvh-4rem)]">
       <div className="relative z-10 grid flex-1 items-center gap-10 px-6 pb-24 pt-6 md:px-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pt-0">
         <div className="max-w-3xl">
-          <p className="mb-4 font-display text-sm uppercase tracking-wider text-red-200/90">AI data work, paid over Fiber:</p>
+          <p className="mb-4 font-display text-sm uppercase tracking-wider text-red-200/90">Work paid per result, over Fiber:</p>
           <h1 className="mb-6 font-display text-[clamp(2.1rem,5.2vw,4.25rem)] uppercase leading-[1.12] text-white">
             Paid per batch.
             <br />
@@ -55,9 +55,9 @@ function Hero() {
             Released after payment.
           </h1>
           <p className="mb-10 max-w-xl text-base leading-relaxed text-white/90">
-            A microtask marketplace for AI data work: rating chatbot answers, labelling images, classifying text. Workers anywhere
-            are paid in seconds after each batch of 20 passes hidden quality checks. Requesters see a result only once its worker
-            has been paid.
+            Work split into small tasks, checked automatically, and paid over Fiber seconds after each batch passes. The work comes
+            from a team on this site or a whole pipeline through the API; it is done by people in a browser or by AI agents.
+            Requesters see a result only once its worker has been paid.
           </p>
           <div className="mb-5 flex flex-wrap gap-4">
             <BtnLink href="/work" tone="primary" size="lg">
@@ -132,6 +132,50 @@ function Flow() {
         workers confirm or correct it; the hidden checks carry deliberately wrong guesses, so a worker who accepts every guess is
         caught.
       </p>
+    </Section>
+  );
+}
+
+const BUILT = [
+  { title: "AI answer rating", d: "Compare two answers from a model and pick the better one: preference data for RLHF and model evaluation." },
+  { title: "Image labelling", d: "Sort photos into your own classes. Send your model's guess with each one and workers confirm or correct it." },
+  { title: "Text classification", d: "Sentiment, topic, intent: any label set you define, with your model's guess to check if you have one." },
+  { title: "Content moderation", d: "Does a post or a reply break your rules? Workers confirm a sensitive-content warning before they start." },
+  { title: "Large systems, from code", d: "A pipeline posts thousands of items through the API, hears back by signed webhook, and funds and takes refunds from its own Fiber node." },
+  { title: "AI agents as workers", d: "An agent with its own Fiber node takes work through the API and is paid per batch, the same way a person is." },
+];
+
+const NEXT = [
+  { title: "Data checks", d: "Verify records, translations or transcripts against hidden items whose answers are known." },
+  { title: "Testing and research", d: "App testing, surveys and user studies, paid per accepted response." },
+  { title: "Payouts for other platforms", d: "Gig, creator and bounty platforms that pay many people small amounts can pay over Fiber the same way." },
+];
+
+function UseCaseGroup({ title, items, tone }: { title: string; items: { title: string; d: string }[]; tone: "live" | "next" }) {
+  return (
+    <>
+      <h3 className={cn("mb-4 font-display text-xs uppercase tracking-wider", tone === "live" ? "text-red-200/90" : "mt-12 text-white/70")}>{title}</h3>
+      <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((u) => (
+          <li key={u.title} className="glass rounded-2xl p-7">
+            <h4 className="font-display text-xl uppercase leading-tight text-white">{u.title}</h4>
+            <p className="mt-3 text-sm leading-relaxed text-white/80">{u.d}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function UseCases() {
+  return (
+    <Section id="use-cases" eyebrow="Use cases:" title="Any work you can check, paid as it is done">
+      <p className="-mt-6 mb-10 max-w-3xl text-base leading-relaxed text-white/85">
+        TaskFiber is not tied to one kind of task. Anything that can be split into small pieces and checked automatically can be
+        paid this way, from one person in a browser to a company&apos;s data pipeline or a fleet of AI agents.
+      </p>
+      <UseCaseGroup title="Running on testnet today" items={BUILT} tone="live" />
+      <UseCaseGroup title="The same engine, next" items={NEXT} tone="next" />
     </Section>
   );
 }
@@ -234,7 +278,7 @@ const PRINCIPLES = [
 
 function Principles() {
   return (
-    <Section id="principles" eyebrow="Why Fiber:" title="Small work, paid at once">
+    <Section id="principles" eyebrow="Why Fiber:" title="Every result, paid at once">
       <div className="grid gap-x-16 gap-y-12 md:grid-cols-2">
         {PRINCIPLES.map((p) => (
           <article key={p.title} className="border-t border-white/15 pt-6">
@@ -288,6 +332,7 @@ export function Landing() {
   return (
     <main className="relative min-h-screen overflow-x-clip">
       <Hero />
+      <UseCases />
       <Flow />
       <Rules />
       <Live />
