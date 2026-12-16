@@ -3,9 +3,9 @@ import { DEFAULT_SETTINGS, type QcSettings } from "./config";
 
 /**
  * What a requester tells workers about a project, beyond its title, instructions and price, after the posting forms of
- * work platforms (MTurk, Toloka, Sapien, Dework, Gitcoin, Superteam Earn, LaborX). Stored as JSON in projects.details. The close date, the
- * batch cap and the visibility are enforced (services/work.ts, views.ts, engine/jobs.ts); the rest is shown to workers,
- * except the internal note, which only the requester sees.
+ * work platforms (MTurk, Toloka, Sapien, Dework, Gitcoin, Superteam Earn, LaborX). Stored as JSON in
+ * projects.details. The close date, the batch cap and the visibility are enforced (services/work.ts, views.ts,
+ * engine/jobs.ts); the rest is shown to workers, except the internal note, which only the requester sees.
  */
 
 import { CATEGORIES, type Category } from "./categories";

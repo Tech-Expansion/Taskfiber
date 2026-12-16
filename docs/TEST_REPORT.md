@@ -129,7 +129,8 @@ not recover the one stall tried.
   unconfirmed change, so a second channel funded within a minute failed (`capacity not enough`, `FUNDING_ABORTED`; seen
   in Chrome) and the app waited the 10-minute accept timeout. **Fix:** `watchChannels` gives up after a minute on a
   channel the platform no longer lists, and the page asks for a new one (unit-tested). Splitting the platform's balance
-  into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort. Run on 2026-12-02: 8 cells of 700 CKB from the grant wallet, locally (tx `0x475cb7f5…`) and on vps229 (tx
+  into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort. Run on 2026-12-02:
+  8 cells of 700 CKB from the grant wallet, locally (tx `0x475cb7f5…`) and on vps229 (tx
   `0x0c511465…`); both platform nodes now hold 9 cells. Then two requesters funding at the same moment, Chrome and
   WebKit: both funded (89 s and 107 s) and refunded.
 

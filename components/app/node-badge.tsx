@@ -22,7 +22,7 @@ export function openNodeMenu(): void {
 }
 
 /**
- * The browser Fiber node, from the header. The button shows the node's state; a click opens the whole node card under it: create or unlock, the
+ * The browser Fiber node, from the header (it used to be a card on every page). The button shows the node's state; a click opens the whole node card under it: create or unlock, the
  * wallet and channels, the payout channel and cash-out. It closes on a click outside or Escape. Pages that need the node
  * (a payout waiting, a refund) open it with openNodeMenu().
  *

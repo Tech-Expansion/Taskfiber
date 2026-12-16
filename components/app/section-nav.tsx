@@ -29,7 +29,8 @@ function isCurrent(pathname: string, item: SectionNavItem): boolean {
 }
 
 /**
- * A section's own navigation, styled like the API reference's sidebar: group titles, then links, the current one on a soft background. Laptops show it as a
+ * A section's own navigation, styled like the API reference's sidebar and the big
+ * labelling platforms: group titles, then links, the current one on a soft background. Laptops show it as a
  * column; phones and tablets as one row of pills that scrolls sideways, so it never pushes the page down.
  */
 export function SectionNav({ groups, label }: { groups: SectionNavGroup[]; label: string }) {

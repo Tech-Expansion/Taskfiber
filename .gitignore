@@ -24,3 +24,6 @@ interface.zip
 
 # Recorded videos (large; shared outside git)
 submission/video/
+
+# Screenshots from scripts/e2e/screenshots.mjs run in the repository root
+/shot-*.png

@@ -20,7 +20,7 @@ interface KeyRow {
 const MAX_KEYS = 5;
 
 /**
- * The account's API keys, as the big consoles do it: the keys as a list and one
+ * The account's API keys, as the big developer consoles do it: the keys as a list and one
  * "Create new key" button. The button opens a dialog that asks for a name; after "Create key" the same dialog shows the
  * key once, with a copy button and how to send it, until "Done". Rows stack their facts, so a narrow column never cuts
  * them off.

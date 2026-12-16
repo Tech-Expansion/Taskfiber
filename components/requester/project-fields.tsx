@@ -9,8 +9,8 @@ import { cn } from "~/lib/utils";
 
 /**
  * The new-project form's extra fields, after the posting forms of work platforms (MTurk, Toloka, Sapien, Dework,
- * Gitcoin, Superteam Earn, LaborX). Two collapsible
- * groups, so the form stays short on a phone; every field has a default.
+ * Gitcoin, Superteam Earn, LaborX). Two collapsible groups, so the form stays short on a phone; every field has a
+ * default.
  */
 
 function Group({ title, note, open, id, children }: { title: string; note: string; open?: boolean; id?: string; children: ReactNode }) {

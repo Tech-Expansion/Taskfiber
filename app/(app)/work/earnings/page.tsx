@@ -34,7 +34,8 @@ function toCsv(rows: TransferRow[], title: (id: string) => string): string {
 }
 
 /**
- * Everything a worker was paid, in one place. Like Prolific's balance and Outlier's earnings tab, plus what only TaskFiber has: each payout's Fiber
+ * Everything a worker was paid, in one place (the earnings used to be spread over the Work page and the
+ * dashboard). Like Prolific's balance and Outlier's earnings tab, plus what only TaskFiber has: each payout's Fiber
  * payment hash and preimage, the receipt.
  */
 function Earnings() {

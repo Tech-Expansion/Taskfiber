@@ -297,8 +297,8 @@ export function useHydrated(): boolean {
 }
 
 /**
- * A "?" that opens a short explanation on click (or tap), so panels show one line and the details stay one click away
- *. The note is placed against the window, under the "?", so a scrolling
+ * A "?" that opens a short explanation on click (or tap), so panels show one line and the details stay one click away.
+ * The note is placed against the window, under the "?", so a scrolling
  * column (the sticky sidebar) cannot clip it. Escape, a click elsewhere, scrolling or resizing closes it.
  */
 export function Help({ children, label = "What is this?", className }: { children: ReactNode; label?: string; className?: string; align?: "left" | "right" }) {
