@@ -138,4 +138,4 @@ product does not use them.
 
 TaskFiber's own code is under the MIT licence (`LICENSE`). The vendored CKBolt files in `vendor/ckbolt/` keep
 their own licence, the Business Source License 1.1 (`vendor/ckbolt/LICENSE`, test networks only). Third-party
-libraries, fonts and images: docs/THIRD_PARTY.md..
+libraries, fonts and images: docs/THIRD_PARTY.md.
