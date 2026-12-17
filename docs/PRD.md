@@ -1,6 +1,6 @@
 # TaskFiber: product requirements
 
-Status: written 2026-11-30, approved the same day.
+Written 2026-11-30; current as of 2026-12-17.
 
 ## One line
 
@@ -48,8 +48,8 @@ payout per batch of 20 items becomes possible instead of a payout per week.
   no approve or reject button.
 - **Workers pay no fee.** The requester pays worker rewards plus a 12% platform fee (configurable). There is no
   surcharge for multiple workers per item.
-- **Testnet only.** All amounts are CKB testnet. Prices are in CKB, because USDI is discontinued and RUSD is testnet
-  only.
+- **Testnet only.** All amounts are on CKB testnet. A project is priced and paid in CKB or in RUSD (a dollar
+  stablecoin on CKB, testnet here); USDI is discontinued.
 
 ## Verification algorithm
 

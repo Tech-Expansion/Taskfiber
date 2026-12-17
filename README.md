@@ -27,7 +27,6 @@ It is a hackathon entry for "Show Me the Use Case: Fiber Network Product Hackath
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying on a VPS with Docker Compose and Cloudflare Tunnel |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | Libraries, vendored CKBolt code, datasets, services |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | Similar projects |
-| [docs/LESSONS.md](docs/LESSONS.md) | Mistakes made while building it, and the rules they led to |
 
 ## Run it locally
 

@@ -12,7 +12,7 @@
  *   [BROWSER=chrome|edge|firefox|webkit|iphone|pixel] node scripts/e2e/own-channel-flow.mjs [--headed] [baseUrl]
  *
  * Needs the app with real payments (.env.local: grant wallet) and the local nodes running. SHOTS_DIR: where the
- * screenshots go (outside the project while `next dev` runs: docs/LESSONS.md N7).
+ * screenshots go (outside the project while `next dev` runs).
  */
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";

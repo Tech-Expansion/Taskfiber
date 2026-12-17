@@ -193,7 +193,7 @@ try {
 
   // 3. Requester: released results, close and refund.
   k = req.at();
-  // No reload: a full load stops the browser node (LESSONS F7), and the refund is paid to it. The dashboard polls.
+  // No reload: a full load stops the browser node, and the refund is paid to it. The dashboard polls.
   await req.page.getByText(/Results released/i).first().scrollIntoViewIfNeeded();
   await caption(req, "The requester sees only results whose worker has been paid");
   // The project page is in tabs (Overview, Results, Workers, Activity, Settings): results, then closing, are a tab each.

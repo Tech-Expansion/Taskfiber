@@ -439,7 +439,7 @@ export function Select({ value, onChange, label, children, className }: { value:
 /**
  * A modal dialog on the browser's own <dialog> (showModal): the page behind is inert and focus stays inside, Escape and a
  * click on the backdrop close it. Not Radix's dialog: its scroll lock sets overflow: hidden on <body>, which makes body a
- * scroll container and unsticks every sticky element behind it (LESSONS N9; the API page's sidebar vanished, 2026-12-09).
+ * scroll container and unsticks every sticky element behind it (the API page's sidebar vanished, 2026-12-09).
  */
 export function Modal({ open, onClose, title, children, className }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);

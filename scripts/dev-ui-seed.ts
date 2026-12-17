@@ -15,7 +15,7 @@
  *   DATABASE_PATH=../taskfiber-ui-state/taskfiber.db npx tsx scripts/dev-ui-seed.ts
  *   PAYMENTS_DRIVER=fake DATABASE_PATH=../taskfiber-ui-state/taskfiber.db DEMO_LOGIN=true INSECURE_COOKIES=1 npm run dev
  *
- * The database must be new (delete the folder to start again) and outside the repository (LESSONS N7).
+ * The database must be new (delete the folder to start again) and outside the repository.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
@@ -34,7 +34,7 @@ import { demoFile } from "../server/uploads";
 
 const dbPath = process.env.DATABASE_PATH;
 if (!dbPath) throw new Error("Set DATABASE_PATH to a file outside the repository.");
-if (!relative(resolve("."), resolve(dbPath)).startsWith("..")) throw new Error("DATABASE_PATH must be outside the repository (LESSONS N7).");
+if (!relative(resolve("."), resolve(dbPath)).startsWith("..")) throw new Error("DATABASE_PATH must be outside the repository.");
 if (existsSync(dbPath)) throw new Error(`${dbPath} exists: delete its folder to seed again.`);
 mkdirSync(dirname(dbPath), { recursive: true });
 

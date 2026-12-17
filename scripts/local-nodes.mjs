@@ -48,7 +48,7 @@ const NODES = {
 
 // Whole CKB each node gets from the wallet. The platform gets several cells: fnn funds a channel from one cell and
 // cannot spend the change before it confirms, so each cell lets one more channel open at the same time. The worker
-// node adds 100 CKB to a channel it accepts and must keep a 61 CKB change cell (docs/LESSONS.md F1).
+// node adds 100 CKB to a channel it accepts and must keep a 61 CKB change cell.
 const SHARES = { platform: Array(8).fill(1_250), requester: [1_500], worker: [200] };
 const CHANNELS = [
   { from: "requester", to: "platform", ckb: 1_000 },

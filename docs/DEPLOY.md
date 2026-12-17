@@ -91,7 +91,7 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 9. **Check from outside.**
    - `https://taskfiber.texlabs.org/api/platform` answers the node id; `/work` starts a browser node that shows
      "Node online".
-   - `/api/demo/login` answers 307 with `location: /requester` (relative: LESSONS P5).
+   - `/api/demo/login` answers 307 with `location: /requester` (relative).
    - `node scripts/e2e/browser-requester-flow.mjs https://taskfiber.texlabs.org`
    - The worker flow needs the gold answers (test only). Dump them on the server, then pass the file:
 

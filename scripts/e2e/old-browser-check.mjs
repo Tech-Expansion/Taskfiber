@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Old-browser check: a browser without Atomics.waitAsync (Firefox before 145, Safari before 16.4) cannot run fiber-js
- * 0.10.1 (docs/LESSONS.md F8), so the worker must see a clear "update your browser" message instead of a node that
+ * 0.10.1, so the worker must see a clear "update your browser" message instead of a node that
  * hangs. Simulated in the system's Chrome by deleting Atomics.waitAsync before the page's scripts run.
  *
  *   node scripts/e2e/old-browser-check.mjs [baseUrl]

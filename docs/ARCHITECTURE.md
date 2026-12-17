@@ -1,6 +1,6 @@
 # TaskFiber architecture
 
-Status: plan of 2026-11-30. The code is the source of truth once it exists; this document is updated with it.
+Current as of 2026-12-17, CKB testnet. Where this document and the code differ, the code is right.
 
 ## Components
 
@@ -42,7 +42,7 @@ flowchart LR
   - The engine runs each job in turn every 2 s, so two jobs never act on the same row at once.
 - **Platform fnn.** A separate fnn v0.10.1 instance with its own keys, not CKBolt's `fnn-hub`.
   - Locally this is the `platform` node that scripts/local-nodes.mjs runs.
-  - On vps229 it will run in its own container, with WSS through Cloudflare.
+  - On vps229 it runs in its own container, with WSS through Cloudflare.
   - Its P2P port also serves the WebSocket that browser nodes dial (ckbolt-hub deploy/README.md: "fnn's port also
     serves WebSocket for browser Fiber nodes").
 - **Browser Fiber node.** The worker's and the requester's own Fiber node, running in the tab.

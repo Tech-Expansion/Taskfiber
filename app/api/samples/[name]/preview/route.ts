@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Three real items of a sample, for New project's "Preview as worker": what a worker will see, never a gold item or a
- * gold answer (LESSONS P1).
+ * gold answer.
  */
 export const GET = route<{ name: string }>(async (_req, { params }) => {
   const sample = loadSample(params.name);

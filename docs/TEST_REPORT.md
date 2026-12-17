@@ -1,6 +1,7 @@
 # Test report
 
-Status: 2026-11-30 (late evening). Everything below ran on **CKB testnet with real Fiber payments**, on the local stack:
+Runs from 2026-11-30 to 2026-12-16. Everything below ran on **CKB testnet with real Fiber payments**. The first runs
+used the local stack:
 - the TaskFiber app as a production build (`next build`, standalone server);
 - the platform, worker and requester fnn v0.10.1 nodes (the spike nodes);
 - the system Chrome for browser runs.
@@ -58,8 +59,8 @@ new hostnames as missing, so Chrome was given `--host-resolver-rules` mapping th
 | Requester, real browser (`browser-requester-flow.mjs`) | Node online 11 s after the page opened → funded from the browser node at 157 s (grant from the server's grant wallet, channel, payment: 24.1472 CKB) → closed, refund of 24.1472 CKB paid 4.8 s later. |
 | Worker, real browser (`browser-worker-flow.mjs`, gold answers from GOLD_JSON) | Node online 14.5 s → qualified 30 s → payout channel ready 121 s → batch paid into the browser node 1.8 s after submit (the worker page said "Paid · 1.5 s after you submitted"). |
 | Public pages | `/`, `/work`, `/requester` answer 200 with COOP/COEP/CORP; the node hostname answers a WebSocket upgrade with 101. `/api/stats` after these runs: 7 payouts, 70 CKB paid, 140 labels paid, 2 workers blocked, median payout 1.9 s. |
-| Demo login | **Bug found and fixed:** it redirected to `https://0.0.0.0:3200/requester` (an absolute URL from `req.url`, which is the container's address behind the tunnel). It now sends a relative `Location` (LESSONS P5). |
-| Shared demo requester | **Gap found and fixed:** every judge shares the demo requester, and any of them could have closed its projects for all the others (LESSONS P6). Its session is now read-only: the server refuses every write except starting a new account or signing out (403 `demo_read_only`), and its pages hide close, top-up, review and node setup. |
+| Demo login | **Bug found and fixed:** it redirected to `https://0.0.0.0:3200/requester` (an absolute URL from `req.url`, which is the container's address behind the tunnel). It now sends a relative `Location`. |
+| Shared demo requester | **Gap found and fixed:** every judge shares the demo requester, and any of them could have closed its projects for all the others. Its session is now read-only: the server refuses every write except starting a new account or signing out (403 `demo_read_only`), and its pages hide close, top-up, review and node setup. |
 
 ### After the restyle (2026-12-02)
 
@@ -209,7 +210,7 @@ header for another one.
 ### The README from a fresh clone (2026-12-06, commits 7786619 and bfd446e)
 
 The organisers' email asks teams to run the README's commands from a fresh checkout. The old steps had never been run
-that way, and could not work (LESSONS P14). `scripts/local-nodes.mjs` replaced them; each run below started from
+that way, and could not work. `scripts/local-nodes.mjs` replaced them; each run below started from
 `git clone` into an empty folder, then followed the README word for word.
 
 | Run | Result |
@@ -256,7 +257,7 @@ trivial "Simple sums" project (40 check items, 60 real, labels 2–10), funded o
 Why: a project on the hosted app stayed "Waiting for funding" overnight. The hosted database showed no
 requester grant and no channel request for it, only one funding invoice made at 02:30 UTC and expired unpaid an hour
 later: the page had offered "Show invoice" while the node was locked, and nothing showed the node's address, balance or
-channels (LESSONS P16). Now "Your Fiber node" shows them, with "Open channel" from the node's own CKB, and sits beside
+channels. Now "Your Fiber node" shows them, with "Open channel" from the node's own CKB, and sits beside
 "Fund the project" while a project waits for funding.
 
 | Run | Browser | Result |
@@ -291,6 +292,25 @@ Reruns after the fixes (new build, local testnet):
 | `own-channel-flow.mjs` | Chrome | 232 CKB on chain in 32 s; channel ready 90 s after "Open channel"; funded 4 s later with no grant; refunded 7 s after close |
 | `own-channel-flow.mjs` | iPhone profile (WebKit) | 232 CKB on chain in 26 s; channel ready 101 s after "Open channel"; funded 9 s later; refunded 8 s after close |
 
+### Paid in RUSD (2026-12-13, hosted, CKB testnet)
+
+| Run | Result |
+| --- | --- |
+| Funding an RUSD project over Fiber | An fnn node of TEX Labs holding testnet RUSD opened an RUSD channel to the platform node, which accepted it by itself; the node paid the project's funding invoice (0.3696 RUSD) and the project went active. |
+| Worker, real browser (headless Chrome), `browser-worker-flow.mjs --project` | Qualified at 32.6 s; a 250 CKB grant for the reserve, then the platform opened a 15 RUSD channel and the browser node accepted it by itself; payout channel ready at 146.4 s; **batch paid 0.3 RUSD 2.8 s after the submit click** (the page said 1.9 s). |
+| Found and fixed | A worker who joined an unlisted project through its link got no payout channel setup and no "Your projects" entry: the project was missing from `/api/work/projects`. Fixed, with a unit test. |
+
+### An AI agent as a worker on the hosted site (2026-12-16)
+
+gemma3:4b in Ollama on a laptop (Apple M1 Pro), with its own fnn v0.10.1 node funded from the testnet faucet, ran
+`scripts/e2e/ai-worker-api.mjs` against https://taskfiber.texlabs.org with an API key:
+- it picked "Cat, dog or other?" (0.2 CKB an item) and passed the qualification 10/10;
+- the platform opened a channel that the node accepted (ready 72 s after the accept);
+- **a batch of 20 was paid 4 CKB 3.1 s after submit**.
+
+The agent's node reached the platform node through an SSH tunnel to its TCP port: fnn 0.10.1 cannot dial the public
+WebSocket address, and a public TCP address for agent nodes is not open yet.
+
 ## Edge cases
 
 | Case | How it was tested | Result |
@@ -307,7 +327,7 @@ Reruns after the fixes (new build, local testnet):
 
 ## Issues found and fixed during testing
 
-The full list, with the rule each one led to, is in docs/LESSONS.md. The ones that changed product behaviour:
+The ones that changed product behaviour:
 - **Liquidity math (F5).** Channel balances already exclude the reserve; it was being subtracted twice.
 - **Payout latency.** First 14.8 s, mostly polling. The API now pays as soon as the invoice arrives, and the worker page wakes its invoice responder after a passed batch: the worker page now shows "Paid · 1.0 s after you submitted", and bots are paid in about 2 s.
 - **Gold answers in public files (P1).** Samples moved server-side; image names randomized.
@@ -321,6 +341,7 @@ The full list, with the rule each one led to, is in docs/LESSONS.md. The ones th
   (docs/PHONE_CHECKLIST.md is the real-device check).
 - Firefox before 145 cannot run fiber-js 0.10.1 (no `Atomics.waitAsync`; measured on Firefox 141 on 2026-11-30); the
   app tells its users to update. Firefox 159 runs the full product (above).
+- A requester's own browser node opening an RUSD channel with its own RUSD (the worker side and RUSD funding ran).
 - Load: many workers at once. The engine pays sequentially (spike S5: 50 payments, p50 137 ms; 10 in parallel, 100/100).
 
 ## Known limitations found while testing

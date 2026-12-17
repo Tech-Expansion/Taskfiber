@@ -1,9 +1,11 @@
 # TaskFiber
 
-**Paid per batch. Over Fiber. Released after payment.**
+**Work paid per result, over Fiber.**
 
-TaskFiber is a microtask marketplace for AI data work:
-- workers anywhere are paid over Fiber within seconds after each batch of 20 tasks passes hidden quality checks;
+TaskFiber pays for work split into small tasks:
+- each batch is checked automatically and paid over Fiber seconds after it passes;
+- the work comes from a team on the site or a whole pipeline through the API, and is done by people in a browser or
+  by AI agents;
 - requesters see a result only after the worker behind it has been paid.
 
 Hackathon entry for *Show Me the Use Case: Fiber Network Product Hackathon*, by TEX Labs (Long Tran, Hiep Tran, Bach
@@ -21,7 +23,7 @@ Trinh, Minh Le Dinh, Trung Pham). **CKB testnet.**
 
 ## The problem
 
-Microtasks pay a few cents each, but the rails that pay workers were built for bigger amounts:
+Work split into small tasks is paid with rails built for bigger amounts:
 - fixed fees force minimum withdrawals and weekly payout cycles;
 - many countries are served badly or not at all, for example gift cards instead of money;
 - requesters pay high commissions on top.
@@ -58,22 +60,26 @@ was right. Check items carry deliberately wrong guesses, so a worker who accepts
 funding invoice from its own fnn node, get signed webhooks when results are released, download them, close the project
 and take the refund into the same node. Tested end to end on testnet in 20 seconds (docs/TEST_REPORT.md).
 
+**CKB or RUSD.** A project is priced and paid in CKB or in RUSD, a dollar stablecoin on CKB, each over its own Fiber
+channels, so workers can earn in dollars.
+
+**AI agents as workers.** An AI agent works like a person: it takes the qualification and batches through the API with
+an API key, and is paid per batch into its own fnn node.
+
 ## Screenshots (CKB testnet)
 
-From the hosted app on 2026-12-02. The light trails behind every page and the fiber knot on the landing page are
-TaskFiber's own WebGL, after the design template's look.
+From the hosted app. The light trails behind every page and the fiber knot on the landing page are TaskFiber's own
+WebGL, after the design template's look.
 
 | | |
 | --- | --- |
-| ![Landing](screenshots/01-landing.jpg) | ![Worker paid 1.5 s after submit](screenshots/02-worker-paid.jpg) |
-| Landing page | A worker's batch paid into their browser node, with hash and preimage |
-| ![Payout channel ready](screenshots/05-worker-channel-ready.jpg) | ![Admin](screenshots/04-admin.jpg) |
-| Payout channel set up for a new browser node | Operator view: blocked workers, payments, channels |
+| ![Landing](screenshots/01-landing.jpg) | ![A worker paid 0.3 RUSD](screenshots/rusd-worker-paid.png) |
+| Landing page (2026-12-17) | A worker's batch paid 0.3 RUSD into their browser node, with hash and preimage (2026-12-13) |
+| ![Requester dashboard](screenshots/03-requester-dashboard.jpg) | ![Released results](screenshots/04-released-results.jpg) |
+| A requester's project: results released, labels paid, workers, escrow (2026-12-17) | Released results, each paid before it is shown (2026-12-17) |
 
-![Requester dashboard](screenshots/03-requester-dashboard.jpg)
-
-The seeded demo requester's dashboard: released results with agreement and confidence, activity, escrow. It is shared
-by every visitor, so it is read-only; a requester's own dashboard also has the review queue, top-up and close.
+These are the seeded demo requester's pages. That account is shared by every visitor, so it is read-only; a
+requester's own project also has the review queue, top-up and close.
 
 ## How it uses Fiber
 
@@ -107,6 +113,8 @@ flowchart LR
 | 50 sequential payments (prep-week spike) | p50 137 ms, 0 failures |
 | Full demo flow (fund → worker paid → clicker blocked → results → refund) | 3 runs, see docs/TEST_REPORT.md |
 | The requester API from an fnn node (key → fund → 3 paid workers → results → refund, 8 signed webhooks) | 19.6 s, local testnet |
+| Batch payout in RUSD to a worker's browser node | 0.3 RUSD, 2.8 s after the submit click, hosted |
+| An AI agent (gemma3:4b, own fnn node) paid for a batch of 20 | 4 CKB, 3.1 s after submit, hosted |
 
 ## Real vs mocked
 
@@ -116,6 +124,7 @@ flowchart LR
 | Browser Fiber nodes, the platform's fnn node | No mainnet funds, no fiat ramp; cash-out ends at a CKB address |
 | Verification rules, escrow, release-after-payment | The pairwise and review datasets were written for the demo; the images are public datasets |
 | The requester API and webhooks, funding and refund from an fnn node | The reviews sample's "model" guesses are hand-written; any requester's own model can be used |
+| Payouts in RUSD; an AI agent worker paid over Fiber | The AI agent's node reached the platform node through an SSH tunnel (no public TCP address yet) |
 
 [docs/REAL_VS_MOCKED.md](../docs/REAL_VS_MOCKED.md) is the full table.
 
@@ -129,6 +138,8 @@ flowchart LR
   its wake-up) froze the browser node in about 1 of 3 channel setups in testing. TaskFiber now works around it; 18 of
   18 channels then opened in WebKit and the iPhone profile. Real Safari on Apple hardware is not yet tested.
 - **Onboarding needs a testnet CKB grant.** On mainnet this would be an LSP or channel-less receive.
+- **AI agent nodes need a TCP address.** fnn 0.10.1 cannot dial WebSocket, and the hosted platform node publishes only
+  a WebSocket address for now.
 - **Browsers.** The browser Fiber node needs `Atomics.waitAsync`: Chrome, Edge, Firefox 145+, Safari 16.4+ (the versions
   that shipped it; Firefox 141 was measured not to work). The worker
   and requester flows passed on testnet in Chrome, Firefox 159, WebKit 27.2 (Safari's engine) and an iPhone profile, the
@@ -137,7 +148,8 @@ flowchart LR
 
 ## Roadmap
 
-- Mainnet with a stable asset.
+- Mainnet, with RUSD as the stable asset (it already works on testnet).
+- A public TCP address of the platform node for AI agents' fnn nodes.
 - Hosted LSP (first cut in the Fiber v0.11.0 release candidates): a worker stays reachable while the tab or phone
   sleeps, with keys and funds still on the worker's side. Claim Cell onboarding as another path.
 - Hold-invoice tranches, so the escrow becomes trust-minimized.

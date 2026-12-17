@@ -1,6 +1,6 @@
 # TaskFiber: market
 
-Draft of 2026-11-30. Every figure has a source; all sources were accessed on 2026-11-30. The raw notes, with exact
+Researched on 2026-11-30. Every figure has a source; all sources were accessed on 2026-11-30. The raw notes, with exact
 quotes and the gaps we could not verify, are in [docs/research/market-notes.md](../docs/research/market-notes.md).
 
 Labels:

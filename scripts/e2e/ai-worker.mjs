@@ -193,7 +193,7 @@ try {
   step(`paid to the AI worker's browser node: ${Number(BigInt(earnings.earnings?.paid ?? earnings.paid ?? 0)) / 1e8} CKB`);
 } catch (e) {
   step(`FAILED: ${String(e).slice(0, 300)}`);
-  // Outside the project: a file written inside it while `next dev` runs reloads the page (docs/LESSONS.md N7).
+  // Outside the project: a file written inside it while `next dev` runs reloads the page.
   await page.screenshot({ path: join(process.env.SHOTS_DIR ?? tmpdir(), "ai-worker-failed.png"), fullPage: true }).catch(() => {});
   process.exitCode = 1;
 } finally {
