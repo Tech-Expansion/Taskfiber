@@ -17,6 +17,7 @@ import { api, ApiError, errorText } from "~/lib/api";
 import { useAccount } from "~/components/app/account-provider";
 import { nextSetupAction, ownRequestEnds, type SetupView } from "~/components/node/setup-plan";
 import { openingDetail } from "~/components/node/setup-text";
+import type { Currency } from "~/server/domain/assets";
 
 /**
  * The visitor's own Fiber node, running in this tab (fiber-js 0.10.1 WASM through CKBolt's library), and everything
@@ -39,8 +40,6 @@ export interface PlatformInfo {
 }
 
 export type SetupStep = "idle" | "grant" | "grant-sent" | "channel" | "accepting" | "need-funds" | "opening" | "ready" | "error";
-
-export type Currency = "CKB" | "RUSD";
 
 /** The key of a setup in `setup`: "worker", "worker:RUSD", or "requester:<ref>". */
 export const setupKey = (purpose: "worker" | "requester", ref?: string, currency: Currency = "CKB"): string =>
