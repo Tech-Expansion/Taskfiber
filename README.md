@@ -1,4 +1,4 @@
-# TaskFiber
+# TaskFiber 
 
 A microtask marketplace that pays each worker over [Fiber](https://github.com/nervosnetwork/fiber) (CKB's payment
 channel network) as soon as a batch of their work passes automated quality checks. The requester sees a result only
