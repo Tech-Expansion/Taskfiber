@@ -14,7 +14,7 @@
 import dns from "node:dns";
 import { readFileSync } from "node:fs";
 
-dns.setDefaultResultOrder("ipv4first"); // this machine's IPv6 route to Cloudflare is flaky
+dns.setDefaultResultOrder("ipv4first"); // IPv4 first: some networks have a flaky IPv6 route to Cloudflare
 const base = process.argv.find((a) => a.startsWith("http")) ?? "https://taskfiber.texlabs.org";
 const t0 = Date.now();
 const step = (msg) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s] ${msg}`);

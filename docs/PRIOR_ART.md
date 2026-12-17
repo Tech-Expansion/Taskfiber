@@ -37,7 +37,7 @@ FiberTap, Trickle, Scryve tips.
 TEX Labs' own Fiber products are **not** prior art for this idea, but they are the code we would reuse:
 - CKBolt: Lightning↔Fiber swaps.
 - Fiberfly: a tap-to-fly game that pays each collected item as a Fiber payment to the player's browser node. It is
-  deployed on vps229 and uses "reserve grants" so that new players can accept the game's channel.
+  live on testnet and uses "reserve grants" so that new players can accept the game's channel.
 
 ## Bitcoin Lightning analogues
 

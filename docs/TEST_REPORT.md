@@ -6,7 +6,7 @@ used the local stack:
 - the platform, worker and requester fnn v0.10.1 nodes (the spike nodes);
 - the system Chrome for browser runs.
 
-On 2026-12-01 the same flows ran against the hosted deployment on vps229 (see "Hosted runs" below).
+On 2026-12-01 the same flows ran against the hosted deployment (see "Hosted runs" below).
 
 ## Automated tests
 
@@ -46,7 +46,7 @@ Every step passed, three times in a row, with no manual fix in between. The slow
 Everything that happens over Fiber is fast: a payout lands 1.0–1.3 s after submit, and a refund 6–7 s after closing,
 most of that waiting for the closing round to finish.
 
-### Hosted runs (vps229, behind Cloudflare)
+### Hosted runs (behind Cloudflare)
 
 2026-12-01, 14:30–14:40 UTC, against https://taskfiber.texlabs.org. The browser nodes dialled the platform node at
 `/dns4/taskfiber-node.texlabs.org/tcp/443/wss/p2p/…`, through Cloudflare Tunnel. The local resolver still cached the
@@ -131,7 +131,7 @@ not recover the one stall tried.
   in Chrome) and the app waited the 10-minute accept timeout. **Fix:** `watchChannels` gives up after a minute on a
   channel the platform no longer lists, and the page asks for a new one (unit-tested). Splitting the platform's balance
   into several cells (`scripts/split-platform-cells.ts`, docs/DEPLOY.md) avoids the abort. Run on 2026-12-02:
-  8 cells of 700 CKB from the grant wallet, locally (tx `0x475cb7f5…`) and on vps229 (tx
+  8 cells of 700 CKB from the grant wallet, locally (tx `0x475cb7f5…`) and on the hosted node (tx
   `0x0c511465…`); both platform nodes now hold 9 cells. Then two requesters funding at the same moment, Chrome and
   WebKit: both funded (89 s and 107 s) and refunded.
 
@@ -162,7 +162,7 @@ ready.
 | Requester flow (WebKit) | Funded 112.9 s, top-up 195.5 s, refund 202.3 s. |
 | `scene-check.mjs`, stricter contrast | Text and halo hidden, 95th percentile of the background over three shots, the text's real colour: landing h1 19.4–19.9:1, paragraph 14.3–15.9:1, the worker page's intro (small muted text) 10.3–10.6:1, in Chrome, Firefox, WebKit, iPhone and Pixel profiles. |
 | `phone-audit.mjs` (iPhone, Pixel) | All pages pass with the new form (selects, checkbox, radio cards, date input). |
-| Hosted, code b8fe506 (re-checked 2026-12-02 night) | `scene-check.mjs` all pass in Chrome, Firefox, WebKit, iPhone and Pixel profiles; `phone-audit.mjs` 11 of 11 on iPhone and Pixel. Two test faults found on the way, not product faults: the scene check ran its page in the background in headless Chrome, and this machine's IPv6 route timed out. |
+| Hosted, code 3b1fbf9 (re-checked 2026-12-02 night) | `scene-check.mjs` all pass in Chrome, Firefox, WebKit, iPhone and Pixel profiles; `phone-audit.mjs` 11 of 11 on iPhone and Pixel. Two test faults found on the way, not product faults: the scene check ran its page in the background in headless Chrome, and the test machine's IPv6 route timed out. |
 | Reference video (`scripts/e2e/record-demo.mjs`, local testnet) | Requester funds an unlisted project from a browser node, a worker qualifies and is paid "PAID 4 CKB" with hash and preimage, the requester closes the project and gets the refund, then the operator view: 2:05 with captions, waits cut. |
 
 ### Requester API, webhooks, model suggestions, text classification (2026-12-04)
@@ -175,13 +175,13 @@ ready.
 | `phone-audit.mjs` (iPhone, Pixel) | 13 of 13 each, with `/developers` signed out, with a key and a webhook, and as the demo requester. Before the fix: the two panels were cut off at the screen edge (a CSS grid item's default minimum width let the new key widen the column), the "Reveal" button was 37 px wide, and the new "API" header link pushed "Exit" off a Pixel held sideways (the link now shows from 1024 px; the requester page and the landing footer link to the page on every screen). |
 | `scene-check.mjs` (Chrome) | All pass, `/developers` added to the "does not scroll sideways at 390 px" list. |
 | Production build | `next build` passes. |
-| Hosted deploy (vps229, code 7d94795) | Database backed up first (`/root/taskfiber-backups/backup-2026-12-04-pre-api.db`: 6 projects, 748 items). Migrations ran to 6; the same 6 projects and 748 items, `foreign_key_check` empty, the four new tables present. |
+| Hosted deploy (code 0f9b874) | Database backed up first (6 projects, 748 items). Migrations ran to 6; the same 6 projects and 748 items, `foreign_key_check` empty, the four new tables present. |
 | Hosted API check (`scripts/e2e/api-hosted-check.mjs`, moves no money) | **All pass:** a key made from a session, refused on keys and the webhook (403); a text project with guesses created by the key (60 real, 40 check items); guesses on only some real items refused (400); another account's key refused on the project and on closing it (403); the funding invoice for the budget; `https://127.0.0.1/…` refused when saved; `http://` refused; `https://10.0.0.1.nip.io/…` (a public name whose answer is 10.0.0.1) saved but never contacted: "refused: 10.0.0.1.nip.io resolves to a private address (10.0.0.1)"; webhook removed with nothing pending; the revoked key refused (401). |
 | Hosted text project for the demo (`seed.ts --sample reviews`, `simulate-workers.ts`) | "Product review sentiment" funded 51.744 CKB over Fiber from `demo-fnn`. One bot round: the random clicker passed the test (8/10) and was **blocked in its first batch** (checks 1/2, 75%, too fast); one careful bot was paid 10 CKB; the other failed a batch on one check item (the rules at work). Demo dashboard: 14 released, the model agreed on 11 of 14; the CSV has `suggestion,agrees_with_suggestion`. |
 | Hosted worker on the text project, real browser (`browser-worker-flow.mjs --project …`) | Chrome: qualified 26 s, channel ready 155 s, batch **paid 1.9 s after submit**. iPhone profile: **failed first** (it taps answers by name, and the guess tag inside the button made its name start with "Model's guess"; screen readers heard the same). Fixed (the tag is last in the button) and deployed: qualified 33 s, channel 160 s, **paid 4.5 s after submit**. |
 | Hosted `phone-audit.mjs` (iPhone, Pixel), `scene-check.mjs` (Chrome, WebKit) | All pass, `/developers` included. |
 
-### Independent review of the API work, one fix pass (2026-12-04, commit 4a934d6)
+### Independent review of the API work, one fix pass (2026-12-04, commit 4364440)
 
 | Run | Result |
 | --- | --- |
@@ -189,10 +189,10 @@ ready.
 | Unit tests | **153 pass**; `tsc --noEmit` clean. |
 | API flow, local testnet (`api-requester-flow.mjs`) | **Passed again in 24.9 s** with the fixes: the key registered the spike requester node (its first), the fnn refund invoice (it names its payee) was accepted from the key and paid; 8 webhooks, all signed, none twice; model agreed on 38 of 47. |
 | `phone-audit.mjs` local and hosted (iPhone, Pixel) | 13 of 13 each, including the "copy it now" secret box after saving a webhook on the page (screenshot checked at 390 px). |
-| Hosted deploy (vps229, code 4a934d6) | Database backed up first (`/root/taskfiber-backups/backup-2026-12-04-pre-review.db`). Schema 6, 8 projects and 948 items, `foreign_key_check` empty. |
+| Hosted deploy (code 4364440) | Database backed up first. Schema 6, 8 projects and 948 items, `foreign_key_check` empty. |
 | Hosted API check, extended (`api-hosted-check.mjs`) | **24 of 24 pass**, adding: the key registers the first node, is refused (403) swapping it, the node unchanged, a session can change it; a new webhook answers its secret and a read gives only the last 4 characters; the nip.io refusal now reads "refused: 10.0.0.1.nip.io resolves to a private address" (no address in brackets); a new test event replaces the failed one. |
 
-### Navigation: the node keeps running, one header (2026-12-04, commits 8608e34 and 203f5b9)
+### Navigation: the node keeps running, one header (2026-12-04, commits 31e8823 and c8c1c91)
 
 Found by hand: the node locked itself after moving to another page, and clicking Work swapped the landing page's
 header for another one.
@@ -201,13 +201,13 @@ header for another one.
 | --- | --- |
 | Reproduction, hosted (Chrome) | Node started on /work; Request, API, Work and Back kept it online; the TASKFIBER logo (landing page) and Admin unmounted it: back on /work, "Node locked", same document (no reload). |
 | `scripts/e2e/site-navigation.mjs` before the fixes | Red: node locked after the landing page (hosted); the landing page and `/admin` without the shared header, "Node locked" shown to a first-time visitor (local); the fullest header (signed in, a node) cut off Exit at 360 px and the node and Exit at 320 px (local). |
-| The same, after (local and hosted 203f5b9) | **Chrome, Pixel and iPhone profile, 15 of 15 each, hosted:** the same header (TaskFiber, Work, Request, API) on `/`, `/work`, `/requester`, `/developers`, `/admin`, with no node state for a first-time visitor; the node online through Request, API, Work, Back, the logo, the footer's Operator link and Work again, never reloaded; the fullest header inside the screen at 390, 360 and 320 px. |
+| The same, after (local and hosted) | **Chrome, Pixel and iPhone profile, 15 of 15 each, hosted:** the same header (TaskFiber, Work, Request, API) on `/`, `/work`, `/requester`, `/developers`, `/admin`, with no node state for a first-time visitor; the node online through Request, API, Work, Back, the logo, the footer's Operator link and Work again, never reloaded; the fullest header inside the screen at 390, 360 and 320 px. |
 | Real worker payout after the provider moved | Local (Chrome): qualified, channel ready, **paid 3.9 s after submit**. Hosted, iPhone profile, the text project: qualified 28 s, channel ready 165 s, **paid 7.0 s after submit** (4.5 s in the morning; this machine was slow that afternoon). |
 | `phone-audit.mjs` (iPhone, Pixel), local and hosted | 13 of 13 each. |
 | Unit tests, typecheck | 153 pass; clean. |
 | `scene-check.mjs` (Chrome, local) | Every check passed (scene, knot, isolation, contrast, reduced motion, no sideways scroll at 390 px on five pages), then Chrome never exited at `browser.close()`. The same hang with the layouts from before these changes and against the hosted site: this machine that afternoon, not the change. The "without WebGL" check after it did not run; loaded by hand without WebGL, the landing page opened in 0.4 s. |
 
-### The README from a fresh clone (2026-12-06, commits 7786619 and bfd446e)
+### The README from a fresh clone (2026-12-06, in commit c8c1c91)
 
 The organisers' email asks teams to run the README's commands from a fresh checkout. The old steps had never been run
 that way, and could not work. `scripts/local-nodes.mjs` replaced them; each run below started from
@@ -223,7 +223,7 @@ that way, and could not work. `scripts/local-nodes.mjs` replaced them; each run 
 ### An AI model as a worker (2026-12-07, local, CKB testnet)
 
 Can an AI model pick projects and do the whole worker job by itself? Two free local models
-in Ollama 0.40.21 on this laptop (RTX 3050, 4 GB): gemma3:4b and qwen3.5:2b. Two ways in:
+in Ollama 0.40.21 on a laptop (RTX 3050, 4 GB): gemma3:4b and qwen3.5:2b. Two ways in:
 `scripts/e2e/ai-worker.mjs` drives the site in Chrome with a browser Fiber node (grant and channel set up by
 TaskFiber, as for a person); `scripts/e2e/ai-worker-api.mjs` uses the API only, with the local worker fnn node as its
 wallet (it needs a channel with the platform already). The model sees what a worker sees and never an answer; the

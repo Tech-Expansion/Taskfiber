@@ -9,14 +9,14 @@ State at submission.
 | **Mocked** | UI only |
 | **Planned** | Not built yet |
 
-Last update: 2026-12-17. The product is deployed at https://taskfiber.texlabs.org (vps229, CKB testnet), and
+Last update: 2026-12-17. The product is deployed at https://taskfiber.texlabs.org (CKB testnet), and
 the requester and worker flows passed there in a real browser (docs/TEST_REPORT.md, "Hosted runs"). Locally it runs
 against three fnn nodes that `node scripts/local-nodes.mjs up` sets up on CKB testnet (README, "Run it locally").
 
 | Part | Status | Evidence and notes |
 | --- | --- | --- |
-| Platform Fiber node (fnn v0.10.1, its own keys) | **Real** | On vps229, its own container and keys, funded from the testnet faucet; browser nodes reach it over WSS through Cloudflare Tunnel. Locally, the spike `platform` node. |
-| Hosted deployment | **Real** | Docker Compose on vps229 behind Cloudflare Tunnel. Hosted runs: requester funded from a browser node and refunded; worker paid 1.8 s after submit. |
+| Platform Fiber node (fnn v0.10.1, its own keys) | **Real** | Hosted: its own container and keys, funded from the testnet faucet; browser nodes reach it over WSS through Cloudflare Tunnel. Locally, the spike `platform` node. |
+| Hosted deployment | **Real** | Docker Compose on a VPS behind Cloudflare Tunnel. Hosted runs: requester funded from a browser node and refunded; worker paid 1.8 s after submit. |
 | Requester funds the budget: platform invoice paid over Fiber | **Real** | Testnet integration test: 3.4496 CKB settled in 261 ms. Seed: 60.368 CKB paid by the requester's fnn node. |
 | Per-batch payout to an invoice from the worker's own node | **Real** | Integration test: 2 CKB paid 1.27 s after submit. Simulator: three 10 CKB payouts. Every payout has its payment hash and preimage. |
 | Results released only after payment | **Real** | `releasedResults` lists an item only when every label behind it is paid. Unit and integration tests cover it. |

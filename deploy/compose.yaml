@@ -1,11 +1,11 @@
-# TaskFiber on vps229 (CKB testnet). docs/DEPLOY.md has the steps. Nothing here is published on the host's public
+# TaskFiber on the VPS (CKB testnet). docs/DEPLOY.md has the steps. Nothing here is published on the host's public
 # interfaces: the app and the node's WebSocket are reached through Cloudflare Tunnel (two hostnames), and the operator
 # reaches the app's port and the node's RPC through SSH on 127.0.0.1 only. Other projects on the host are not touched.
 name: taskfiber
 
 services:
   fnn:
-    # The fnn v0.10.1 image already built on vps229 by the CKBolt stack (allowed reuse of TEX Labs infrastructure,
+    # The fnn v0.10.1 image already built on the host by the CKBolt stack (allowed reuse of TEX Labs infrastructure,
     # docs/ARCHITECTURE.md "Reuse from CKBolt"): the official release binary, SHA-256 checked. TaskFiber's node has its own keys and volume.
     image: ckbolt/fnn:v0.10.1
     pull_policy: never
@@ -50,7 +50,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   cloudflared:
-    # The same pinned image the CKBolt stack already runs on vps229.
+    # The same pinned image the CKBolt stack already runs on the host.
     image: cloudflare/cloudflared:2026.8.2@sha256:0aa26e284f05e6c77ae375b8c9c11d9eb6a448fb7bcd8d40f31cb6176189eb38
     restart: unless-stopped
     command: tunnel --no-autoupdate run

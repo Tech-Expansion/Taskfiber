@@ -35,13 +35,13 @@ Measured on 2026-11-30 where marked [M]; [E] means evidence from TEX Labs' runni
 
 ## Evidence from running products [E]
 
-- **Fiberfly** (vps229, `fiber-bird-*` containers, fnn v0.9.1, deployed 2026-11-27). The game pays each collected
+- **Fiberfly** (TEX Labs, fnn v0.9.1, deployed 2026-11-27). The game pays each collected
   item as a Fiber payment to the player's browser node.
   - Read-only RPC on 2026-11-30: **21** ChannelReady channels to players; the last 100 queried payments were all
     `Success`, 0 failed.
   - It sends players "reserve grants" (constants: contribution + 61 CKB change + 1 CKB fee room) and opens inbound
     channels to them.
-- **CKBolt** (vps229, fnn v0.10.1; fiber-js 0.10.1 in ckbolt-web). The hub opens inbound channels to visitors'
+- **CKBolt** (TEX Labs, fnn v0.10.1; fiber-js 0.10.1 in ckbolt-web). The hub opens inbound channels to visitors'
   browser nodes and pays their invoices (testing-testnet.md, scenario S4 "BTC to CKB into the browser node").
 
 ## Custody and risks of (b), to state in the docs

@@ -1,6 +1,6 @@
 # Deploying TaskFiber (CKB testnet)
 
-Status: **deployed on vps229 on 2026-12-01** at https://taskfiber.texlabs.org (node WebSocket:
+Status: **deployed on 2026-12-01** at https://taskfiber.texlabs.org (node WebSocket:
 `taskfiber-node.texlabs.org`). The requester and worker browser flows passed there (docs/TEST_REPORT.md, "Hosted
 runs"). The steps below are the ones that ran, with what was measured.
 
@@ -14,7 +14,7 @@ Checked before, locally on 2026-11-30 with Docker Desktop:
 - the container starts with `PAYMENTS_DRIVER=fake`, the engine starts, and `/`, `/work`, `/requester`, `/admin` and
   `/api/samples` answer 200 with the cross-origin isolation headers.
 
-The target is vps229, a host shared with other projects:
+The target is a VPS shared with other projects:
 - TaskFiber runs as its own Compose project, `taskfiber`, in `/opt/taskfiber`.
 - It publishes no public port. Its own Cloudflare Tunnel (`taskfiber`, not CKBolt's) carries HTTPS and WSS.
 - It never touches the other projects' containers, nginx (80/443), volumes or networks.
@@ -23,8 +23,8 @@ The target is vps229, a host shared with other projects:
 
 | Service | Image | Reachable from |
 | --- | --- | --- |
-| `fnn` | `ckbolt/fnn:v0.10.1`, already on vps229 (fnn's release binary). Its own keys and volume. | The WebSocket (P2P port 8228) through the node hostname. RPC 8227 on the Docker network, and on `127.0.0.1:18327` for the operator over SSH. |
-| `app` | `taskfiber/app:local`, built from `deploy/Dockerfile` (516 MB on vps229) | The app hostname through the tunnel. `127.0.0.1:13200` for the operator. |
+| `fnn` | `ckbolt/fnn:v0.10.1`, already on the host (fnn's release binary). Its own keys and volume. | The WebSocket (P2P port 8228) through the node hostname. RPC 8227 on the Docker network, and on `127.0.0.1:18327` for the operator over SSH. |
+| `app` | `taskfiber/app:local`, built from `deploy/Dockerfile` (516 MB) | The app hostname through the tunnel. `127.0.0.1:13200` for the operator. |
 | `cloudflared` | `cloudflare/cloudflared:2026.8.2` (pinned by digest, same as CKBolt's) | Outbound only |
 | `demo-fnn` (profile `demo`) | `ckbolt/fnn:v0.10.1`, its own keys and volume | The Docker network only. Plays the seeded "Demo Lab" requester's node and the simulated workers' node. |
 | `tools` (profile `demo`, one-off) | `taskfiber/tools:local`, the Dockerfile's `build` stage (full source and dev tools) | Runs the seed and the simulator against the app's database volume |
@@ -32,8 +32,6 @@ The target is vps229, a host shared with other projects:
 Resources, set by `mem_limit` in compose.yaml:
 - about 2.3 GB of RAM at most with the demo node;
 - 2–3 GB of disk, for the images and the fnn stores.
-
-vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 
 ## Steps
 
@@ -46,7 +44,7 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
 
    ```sh
    git archive --format=tar.gz HEAD > taskfiber.tgz
-   scp taskfiber.tgz vps229:/tmp/ && ssh vps229 'mkdir -p /opt/taskfiber && tar -xzf /tmp/taskfiber.tgz -C /opt/taskfiber'
+   scp taskfiber.tgz <host>:/tmp/ && ssh <host> 'mkdir -p /opt/taskfiber && tar -xzf /tmp/taskfiber.tgz -C /opt/taskfiber'
    ```
 
    8.7 MB took 67 s from the operator's machine.
@@ -62,7 +60,7 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
      lock's `ckt1…` address (CCC `Address.fromScript`).
    - Put `PLATFORM_DIAL_ADDRS=/dns4/taskfiber-node.texlabs.org/tcp/443/wss/p2p/<peer id>` in `deploy/app.env`.
 
-5. **Build and start the app:** `docker compose -f deploy/compose.yaml build app` (about 6 minutes on vps229), then
+5. **Build and start the app:** `docker compose -f deploy/compose.yaml build app` (about 6 minutes on the VPS), then
    `up -d app`. `curl 127.0.0.1:13200/api/platform` answers the node id and the dial address.
 
 6. **Fund the node and the grant wallet** from the testnet faucet API (`POST https://faucet-api.nervos.org/claim_events`
@@ -96,7 +94,7 @@ vps229 had 15 GB of disk and about 4 GB of RAM free on 2026-11-30.
    - The worker flow needs the gold answers (test only). Dump them on the server, then pass the file:
 
      ```sh
-     ssh vps229 'cd /opt/taskfiber && docker compose -f deploy/compose.yaml exec -T app node -e "const db = new (require(\"better-sqlite3\"))(\"/data/taskfiber.db\", { readonly: true }); console.log(JSON.stringify(Object.fromEntries(db.prepare(\"SELECT id, gold_answer FROM items WHERE gold_answer IS NOT NULL\").all().map((r) => [r.id, r.gold_answer]))))"' > gold.json
+     ssh <host> 'cd /opt/taskfiber && docker compose -f deploy/compose.yaml exec -T app node -e "const db = new (require(\"better-sqlite3\"))(\"/data/taskfiber.db\", { readonly: true }); console.log(JSON.stringify(Object.fromEntries(db.prepare(\"SELECT id, gold_answer FROM items WHERE gold_answer IS NOT NULL\").all().map((r) => [r.id, r.gold_answer]))))"' > gold.json
      GOLD_JSON=gold.json node scripts/e2e/browser-worker-flow.mjs https://taskfiber.texlabs.org
      ```
 
