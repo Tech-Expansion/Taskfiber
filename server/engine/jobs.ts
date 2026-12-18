@@ -9,7 +9,7 @@ import { markPaid, toTransfer, TRANSFER_SELECT, transfersOf, type Transfer } fro
 import { webhookJob } from "../services/webhooks";
 import { applyFinalization, expireBatch, settleWaitingItems } from "../services/work";
 import { idleChannelJob } from "./idle-channels";
-import { logEvent, newId } from "../util";
+import { errorMessage, logEvent, newId } from "../util";
 import type { OutgoingPayment } from "../payments/port";
 
 /**
@@ -88,7 +88,7 @@ export async function sendGrants(ctx: AppContext): Promise<void> {
     for (const g of batch) run(ctx.db, "UPDATE grants SET status = 'sent', tx_hash = ?, error = NULL, updated_at = ? WHERE id = ?", txHash, now, g.id);
     logEvent(ctx, "info", "grant.sent", { data: { txHash, grants: batch.length, total: batch.reduce((t, g) => t + BigInt(g.amount), 0n) } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     for (const g of batch) run(ctx.db, "UPDATE grants SET error = ?, updated_at = ? WHERE id = ?", message.slice(0, 500), ctx.now(), g.id);
     logEvent(ctx, "error", "grant.send_failed", { data: { error: message } });
   }
@@ -204,7 +204,7 @@ async function sendDueTransfers(ctx: AppContext): Promise<void> {
       if (t.status === "sending") await followPayment(ctx, t);
       else await startPayment(ctx, t);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       setTransfer(ctx, t.id, { status: "sending", last_error: message.slice(0, 500), next_attempt_at: ctx.now() + RETRY_DELAYS_MS[0] });
       logEvent(ctx, "error", `${t.kind}.error`, { projectId: t.projectId, accountId: t.accountId, ref: t.id, data: { error: message } });
     }
@@ -380,7 +380,7 @@ export async function tick(ctx: AppContext): Promise<void> {
       lastFailure.delete(name);
     } catch (error) {
       // A node that is down fails every tick: log the first failure and then once a minute, not every 2 s.
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       const last = lastFailure.get(name);
       if (!last || last.message !== message || ctx.now() - last.at > 60_000) {
         lastFailure.set(name, { message, at: ctx.now() });

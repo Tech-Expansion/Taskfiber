@@ -61,5 +61,8 @@ export function logEvent(
   }
 }
 
+/** The message of anything thrown: an Error's message, otherwise its string form. */
+export const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 /** JSON.stringify replacer: bigints as decimal strings. */
 export const bigintJson = (_key: string, value: unknown): unknown => (typeof value === "bigint" ? value.toString() : value);

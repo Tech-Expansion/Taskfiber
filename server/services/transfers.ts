@@ -1,6 +1,6 @@
 import type { AppContext } from "../context";
 import { all, one, run, tx } from "../db/db";
-import { AppError, badRequest, conflict, forbidden, logEvent, notFound, sha256Hex } from "../util";
+import { AppError, badRequest, conflict, errorMessage, forbidden, logEvent, notFound, sha256Hex } from "../util";
 import { udtScriptOf, type Currency, type UdtScript } from "../domain/assets";
 import { nodeOf } from "./accounts";
 import { ledgerWrite } from "./projects";
@@ -157,7 +157,7 @@ export async function attachInvoice(ctx: AppContext, accountId: string, transfer
   try {
     info = await ctx.payments.parseInvoice(text);
   } catch (error) {
-    throw badRequest(`This is not a valid Fiber invoice: ${error instanceof Error ? error.message : String(error)}`);
+    throw badRequest(`This is not a valid Fiber invoice: ${errorMessage(error)}`);
   }
   if (info.currency !== t.currency) {
     throw badRequest(t.currency === "CKB" ? "The invoice must be in CKB (no UDT type script)." : `The invoice must be in ${t.currency}: give it ${t.currency}'s type script (udt_type_script).`);

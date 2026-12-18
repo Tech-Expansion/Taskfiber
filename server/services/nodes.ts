@@ -4,7 +4,7 @@ import { aCurrency, RUSD_AUTO_ACCEPT, UDT_RESERVE_CKB, udtScriptOf, type Currenc
 import { formatCkb, SHANNONS_PER_CKB } from "../domain/money";
 import { CHANGE_AND_FEE_CKB, MAX_OWN_CHANNELS, MIN_OWN_SHARE_CKB, shareProblem } from "../domain/own-channel";
 import type { PlatformChannel } from "../payments/port";
-import { AppError, conflict, forbidden, logEvent, newId } from "../util";
+import { AppError, conflict, errorMessage, forbidden, logEvent, newId } from "../util";
 import { nodeOf, type NodeRecord } from "./accounts";
 import { budgetEstimate, currencyOf, requireOwner } from "./projects";
 
@@ -469,7 +469,7 @@ async function openFor(
   } catch (error) {
     if (currency === "CKB") throw error;
     // fnn cannot fund it: most likely the platform's node holds too little RUSD on chain. The operator needs to know.
-    logEvent(ctx, "error", "channel.platform_cannot_fund", { accountId, ref, data: { currency, amount: platformShare, error: error instanceof Error ? error.message : String(error) } });
+    logEvent(ctx, "error", "channel.platform_cannot_fund", { accountId, ref, data: { currency, amount: platformShare, error: errorMessage(error) } });
     throw new AppError(503, "platform_liquidity", `TaskFiber's node cannot open ${aCurrency(currency)} channel right now. Try again later; TaskFiber has been told.`);
   }
   const now = ctx.now();
