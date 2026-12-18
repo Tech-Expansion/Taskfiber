@@ -6,7 +6,7 @@ import { getApp, type AppContext } from "./context";
 import { demoRequesterId } from "./demo";
 import { accountForToken, type Account } from "./services/accounts";
 import { isApiKey } from "./services/api-keys";
-import { AppError, bigintJson, logEvent } from "./util";
+import { AppError, bigintJson, errorMessage, logEvent } from "./util";
 
 /** Route handler helpers: errors as JSON, bigints as strings, the session cookie, same-origin POSTs, the admin token. */
 
@@ -34,7 +34,7 @@ export function route<P = Record<string, string>>(handler: Handler<P>) {
       return await handler(req, { app, params: await context.params });
     } catch (error) {
       if (error instanceof AppError) return json({ error: { code: error.code, message: error.message } }, { status: error.status });
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       logEvent(app, "error", "http.error", { data: { path: req.nextUrl.pathname, method: req.method, error: message } });
       return json({ error: { code: "internal", message: "Something went wrong on our side. Try again in a moment." } }, { status: 500 });
     }

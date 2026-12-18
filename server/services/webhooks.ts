@@ -5,7 +5,7 @@ import { all, one, run, tx } from "../db/db";
 import { isPublicAddress, safePost } from "../net/safe-post";
 import { currencyOf, getProject } from "./projects";
 import { releaseCounts } from "./results";
-import { badRequest, conflict, logEvent, newId } from "../util";
+import { badRequest, conflict, errorMessage, logEvent, newId } from "../util";
 
 /**
  * Webhooks (docs/API.md): one endpoint per account. The engine turns event-log rows into deliveries (collectWebhookEvents,
@@ -432,7 +432,7 @@ export async function deliverWebhooks(ctx: AppContext, post: PostFn = defaultPos
         status = (await post(hook.url, d.payload, headers)).status;
         if (status < 200 || status > 299) error = `HTTP ${status}`;
       } catch (e) {
-        error = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+        error = errorMessage(e).slice(0, 200);
       }
       const attempts = d.attempts + 1;
       if (!error) {
@@ -470,7 +470,7 @@ export function webhookJob(ctx: AppContext): void {
   if (delivering) return;
   delivering = true;
   void deliverWebhooks(ctx)
-    .catch((e) => logEvent(ctx, "error", "webhook.deliver_error", { data: { error: e instanceof Error ? e.message : String(e) } }))
+    .catch((e) => logEvent(ctx, "error", "webhook.deliver_error", { data: { error: errorMessage(e) } }))
     .finally(() => {
       delivering = false;
     });

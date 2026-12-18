@@ -1,6 +1,6 @@
 import type { AppContext } from "../context";
 import { all, one, run } from "../db/db";
-import { logEvent } from "../util";
+import { errorMessage, logEvent } from "../util";
 
 /**
  * Closes the worker channels nobody uses, so the platform's side of each (WORKER_CHANNEL_CKB, 500 CKB by default) comes
@@ -73,7 +73,7 @@ export async function closeIdleWorkerChannels(ctx: AppContext): Promise<number> 
     try {
       await ctx.payments.closeChannel(c.channelId, { force });
     } catch (error) {
-      logEvent(ctx, "warn", "channel.idle_close_failed", { accountId: c.accountId, ref: c.id, data: { channelId: c.channelId, force, error: error instanceof Error ? error.message : String(error) } });
+      logEvent(ctx, "warn", "channel.idle_close_failed", { accountId: c.accountId, ref: c.id, data: { channelId: c.channelId, force, error: errorMessage(error) } });
       continue;
     }
     markClosed(ctx, c.id, force ? "idle, force-closed (node offline)" : "idle, closed cooperatively");
