@@ -2,7 +2,8 @@
 
 import { useEffect, type ReactNode } from "react";
 import { Block, CopyValue, Dot, Help, Notice, Pager, Panel, Spinner, Stat, usePaged, type DotTone } from "~/components/app/kit";
-import { setupKey, useFiberNode, type Currency, type SetupStep } from "~/components/node/node-provider";
+import { setupKey, useFiberNode, type SetupStep } from "~/components/node/node-provider";
+import type { Currency } from "~/server/domain/assets";
 import { ago, ckb, plural, short } from "~/lib/format";
 import { Amount } from "~/components/app/ckb-mark";
 import type { Category, TaskType } from "~/server/domain/categories";
